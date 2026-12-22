@@ -309,6 +309,8 @@ public class DeviceSettingsPreferenceConst {
     public static final String PREF_WORKOUT_DETECTION_CATEGORIES = "workout_detection_categories";
     public static final String PREF_WORKOUT_DETECTION_ALERT = "workout_detection_alert";
     public static final String PREF_WORKOUT_DETECTION_SENSITIVITY = "workout_detection_sensitivity";
+    public static final String PREF_WORKOUT_AUTO_PAUSE = "workout_auto_pause";
+    public static final String PREF_WORKOUT_AUTO_END = "workout_auto_end";
 
     public static final String PREF_GPS_MODE_PRESET = "pref_gps_mode_preset";
     public static final String PREF_GPS_BAND = "pref_gps_band";
@@ -430,6 +432,7 @@ public class DeviceSettingsPreferenceConst {
     public static final String PREF_HEADPHONES_EQUALIZER = "pref_headphones_equalizer";
     public static final String PREF_HEADPHONES_LOW_LATENCY = "pref_headphones_low_latency";
     public static final String PREF_NOTHING_EAR1_SPATIAL_AUDIO = "pref_nothing_spatial_audio";
+    public static final String PREF_NOTHING_EAR1_LDAC = "pref_nothing_ldac";
 
     public static final String PREF_UGREEN_ANC_MODE = "ugreen_anc_mode";
     public static final String PREF_UGREEN_LAST_ACTIVE_ANC = "ugreen_last_active_anc";
@@ -501,13 +504,13 @@ public class DeviceSettingsPreferenceConst {
     public static final String PREF_GALAXY_BUDS_3_PRO_ANSWER_CALL="pref_galaxy_buds_3_pro_answer_call";
     public static final String PREF_GALAXY_BUDS_3_PRO_DECLINE_CALL="pref_galaxy_buds_3_pro_decline_call";
     public static final String PREF_GALAXY_BUDS_3_PRO_EARBUD_LIGHTS="pref_galaxy_buds_3_pro_earbud_lights";
-    
+
     // Galaxy Buds3 Pro checkbox-based noise control switching (left earbud)
     public static final String PREF_GALAXY_BUDS_TOUCH_LEFT_SWITCH_ANC="pref_galaxy_buds_touch_left_switch_anc";
     public static final String PREF_GALAXY_BUDS_TOUCH_LEFT_SWITCH_AMBIENT="pref_galaxy_buds_touch_left_switch_ambient";
     public static final String PREF_GALAXY_BUDS_TOUCH_LEFT_SWITCH_ADAPTIVE="pref_galaxy_buds_touch_left_switch_adaptive";
     public static final String PREF_GALAXY_BUDS_TOUCH_LEFT_SWITCH_OFF="pref_galaxy_buds_touch_left_switch_off";
-    
+
     // Galaxy Buds3 Pro checkbox-based noise control switching (right earbud)
     public static final String PREF_GALAXY_BUDS_TOUCH_RIGHT_SWITCH_ANC="pref_galaxy_buds_touch_right_switch_anc";
     public static final String PREF_GALAXY_BUDS_TOUCH_RIGHT_SWITCH_AMBIENT="pref_galaxy_buds_touch_right_switch_ambient";
@@ -624,6 +627,27 @@ public class DeviceSettingsPreferenceConst {
     public static final String PREF_SENNHEISER_MOMENTUM_VOICE_PROMPTS = "pref_sennheiser_momentum_voice_prompts";
     public static final String PREF_SENNHEISER_MOMENTUM_VOICE_ANSWER = "pref_sennheiser_momentum_voice_answer";
     public static final String PREF_SENNHEISER_MOMENTUM_SWAP_VOLUME_BUTTONS = "pref_sennheiser_momentum_swap_volume_buttons";
+    public static final String PREF_SENNHEISER_MOMENTUM_3_EQUALIZER = "pref_sennheiser_momentum_3_equalizer";
+    public static final String PREF_SENNHEISER_MOMENTUM_3_EQUALIZER_BASS = "pref_sennheiser_momentum_3_equalizer_bass";
+    public static final String PREF_SENNHEISER_MOMENTUM_3_EQUALIZER_MID = "pref_sennheiser_momentum_3_equalizer_mid";
+    public static final String PREF_SENNHEISER_MOMENTUM_3_EQUALIZER_TREBLE = "pref_sennheiser_momentum_3_equalizer_treble";
+    public static final String PREF_SENNHEISER_MOMENTUM_3_HIGH_END = "pref_sennheiser_momentum_3_high_end";
+    public static final String PREF_SENNHEISER_MOMENTUM_3_NOISE_CONTROL = "pref_sennheiser_momentum_3_noise_control";
+    public static final String PREF_SENNHEISER_MOMENTUM_3_TRANSPARENT_PAUSE = "pref_sennheiser_momentum_3_transparent_pause";
+    public static final String PREF_SENNHEISER_GAIA_NOISE_CONTROL = "pref_sennheiser_gaia_noise_control";
+    public static final String PREF_SENNHEISER_GAIA_ANTI_WIND = "pref_sennheiser_gaia_anti_wind";
+    public static final String PREF_SENNHEISER_GAIA_TRANSPARENCY_LEVEL = "pref_sennheiser_gaia_transparency_level";
+    public static final String PREF_SENNHEISER_GAIA_EQUALIZER = "pref_sennheiser_gaia_equalizer";
+    public static final String PREF_SENNHEISER_GAIA_EQUALIZER_BAND_1 = "pref_sennheiser_gaia_equalizer_band_1";
+    public static final String PREF_SENNHEISER_GAIA_EQUALIZER_BAND_2 = "pref_sennheiser_gaia_equalizer_band_2";
+    public static final String PREF_SENNHEISER_GAIA_EQUALIZER_BAND_3 = "pref_sennheiser_gaia_equalizer_band_3";
+    public static final String PREF_SENNHEISER_GAIA_EQUALIZER_BAND_4 = "pref_sennheiser_gaia_equalizer_band_4";
+    public static final String PREF_SENNHEISER_GAIA_EQUALIZER_BAND_5 = "pref_sennheiser_gaia_equalizer_band_5";
+    public static final String PREF_SENNHEISER_GAIA_BASS_BOOST = "pref_sennheiser_gaia_bass_boost";
+    public static final String PREF_SENNHEISER_GAIA_SMART_PAUSE = "pref_sennheiser_gaia_smart_pause";
+    public static final String PREF_SENNHEISER_GAIA_CALL_TRANSPARENCY = "pref_sennheiser_gaia_call_transparency";
+    public static final String PREF_SENNHEISER_GAIA_AUTO_ANSWER = "pref_sennheiser_gaia_auto_answer";
+    public static final String PREF_SENNHEISER_GAIA_TOUCH_LOCK = "pref_sennheiser_gaia_touch_lock";
 
     public static final String PREF_SONY_AMBIENT_SOUND_CONTROL_BUTTON_MODE = "pref_sony_ambient_sound_control_button_mode";
     public static final String PREF_SONY_FOCUS_VOICE = "pref_sony_focus_voice";

@@ -18,6 +18,7 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.imp
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
@@ -483,4 +484,201 @@ public class WorkoutSummaryParserTest {
         assertEquals(0.3, num(data, ActivitySummaryEntries.TRAINING_EFFECT_AEROBIC), 0.01);
         assertEquals(127, num(data, ActivitySummaryEntries.CALORIES_TOTAL), 0.001);
     }
+
+    /** Outdoor walking v1 v4 (Redmi Watch 2 Lite), 7 Dec 2026, 1.22 km walk (#7422). */
+    private static final String OUTDOOR_WALKING_V1_V4_07DEC =
+            "ok4WawwEiQD/+AP/+KJOFmuEURZr2gIAAMAEAABnAEgCAAAAAAAA3RAaQdUFAACuAIScagAAAAAAAAAAAAAA"
+                    + "AAAAAAAAAAAAAABIQgAyAQAAAAAAOAAAAK0BAADTAAAAIQAAAHUAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                    + "AAAAAACo8V7Y";
+
+    /** The values the watch and the official app show for this walk: 12:10, 1.22 km, 103 active
+     *  and 117 total kcal, 1493 steps, HR 132 avg and 156 max, 9'45" best km, cadence peak 174,
+     *  zones 33 s, 3:31, 7:09, 56 s, 0 s. */
+    @Test
+    public void outdoorWalkingV1V4_matchesWatch() {
+        final BaseActivitySummary summary = new BaseActivitySummary();
+        summary.setRawSummaryData(Base64.getDecoder().decode(OUTDOOR_WALKING_V1_V4_07DEC));
+        new WorkoutSummaryParser(mock(Context.class, RETURNS_DEEP_STUBS)).parseBinaryData(summary, true);
+        assertEquals(ActivityKind.WALKING.getCode(), summary.getActivityKind());
+        assertEquals(1796624772000L, summary.getEndTime().getTime());
+
+        final ActivitySummaryData data = ActivitySummaryData.fromJson(summary.getSummaryData());
+        assertEquals(730, num(data, ActivitySummaryEntries.ACTIVE_SECONDS), 0.001);
+        assertEquals(1216, num(data, ActivitySummaryEntries.DISTANCE_METERS), 0.001);
+        assertEquals(103, num(data, ActivitySummaryEntries.CALORIES_BURNT), 0.001);
+        assertEquals(117, num(data, ActivitySummaryEntries.CALORIES_TOTAL), 0.001);
+        assertEquals(584, num(data, ActivitySummaryEntries.PACE_MAX), 0.001);
+        assertEquals(1493, num(data, ActivitySummaryEntries.STEPS), 0.001);
+        assertEquals(174, num(data, ActivitySummaryEntries.CADENCE_MAX), 0.001);
+        assertEquals(132, num(data, ActivitySummaryEntries.HR_AVG), 0.001);
+        assertEquals(156, num(data, ActivitySummaryEntries.HR_MAX), 0.001);
+        assertEquals(106, num(data, ActivitySummaryEntries.HR_MIN), 0.001);
+        assertEquals(0, num(data, ActivitySummaryEntries.HR_ZONE_EXTREME), 0.001);
+        assertEquals(56, num(data, ActivitySummaryEntries.HR_ZONE_ANAEROBIC), 0.001);
+        assertEquals(429, num(data, ActivitySummaryEntries.HR_ZONE_AEROBIC), 0.001);
+        assertEquals(211, num(data, ActivitySummaryEntries.HR_ZONE_FAT_BURN), 0.001);
+        assertEquals(33, num(data, ActivitySummaryEntries.HR_ZONE_WARM_UP), 0.001);
+        assertNull(data.getNumber(ActivitySummaryEntries.TRAINING_EFFECT_AEROBIC, null));
+        assertNull(data.getNumber(ActivitySummaryEntries.RECOVERY_TIME, null));
+    }
+
+    /** Freestyle v11 (Smart Band 10 Pro), 14 Nov 2026, weightlifting, paused between sets. */
+    private static final String FREESTYLE_V11_WEIGHTLIFTING =
+            "bJX4agQLoQD+Bv/384AfbJX4ak2Y+Gr+AAAAIQB+m2IAAAAAAAAzMzM/AQAlAAAAAAAFAAAAUgAA" +
+            "AH8AAAAeAAAAAAAAAAApAP4AAAAAAAAAAQAAAAAAOwEAAAAAAAAAAAMAAAMAAAAAAAAAAAAAAAAA" +
+            "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAABEP7VU";
+
+    /** Freestyle v11 (Smart Band 10 Pro), 14 Nov 2026, cross training. */
+    private static final String FREESTYLE_V11_CROSS_TRAINING =
+            "n534agQLoQD+Bv/384Afn534auae+Gq0AAAAHwCSoYIAAAAAAADNzIw/AgAlAAAAAABRAAAAVwAA" +
+            "AAkAAAAAAAAAAAAAAAAlALQAAAAAAAAAAQAAAAAANQEAAAAAAAAAAAUAAAIAAAAAAAAAAAAAAAAA" +
+            "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAACYiQ/j";
+
+    /** Freestyle v12 (Smart Band 11), 8 Dec 2026, somatosensory game, 74 min. */
+    private static final String FREESTYLE_V12_SOMATOSENSORY =
+            "fm8Ya/QMoQD+Bv/3+4APfm8Ya9eAGGtYEQAAJgOHqVUAAAAAAABToTdAAwAUAAAAAABtAAAA9gkA" +
+            "ALYFAAD6AAAAAAAAAADGA1gRAAAAAAAAAQAAAAAAKgMAAIwKAAAAAFMAAi0AAAAAAAAAAAAAAAAA" +
+            "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAABunilQ";
+
+    /** Jump rope v7 (Smart Band 10 Pro), 14 Nov 2026, 567 jumps in 5 sets, 7 trips. */
+    private static final String JUMP_ROPE_V7_14NOV =
+            "m6D4agQHuQD/v//Bfj+coPhqO6L4ap8BAABcAJyreM3MDEADAC8AEQAAADQBAABMAAAADgAAAAAA" +
+            "AAAAAAAAAGsANwIAAFEAAACsAAAAcwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABZ8BAADNzMw+AQAA" +
+            "AAAAAAAAAAAAAAAAAAcAEgAAAgAAANRgpWE=";
+
+    /** Treadmill v13 (Smart Band 10 Pro), 18 Nov 2026, 1.87 km (calibrated to 1.98 km). */
+    private static final String TREADMILL_V13_18NOV =
+            "A9b9agQNjQD7/4/+C/gf/AAADP8E1v1qEdv9avIEAABLBwAA5gCmAgAAKAIAANsDAAAtCQAATgBw" +
+            "AHgAfotJmpnZPwAAAAAHAAAAAAAAAAAANAAAAPoDAACwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+            "AAAAABMB8gQAAAAAAAAAAAAAAAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC8BwAAEAAAAAAAAAAD" +
+            "AAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAEAL0AQAAAAAAAEMAMgBNADUAJwA/AJMCAAAAAAAA" +
+            "AAAAAAAAAAAAAAAAAEzwbmg=";
+
+    @Test
+    public void freestyleV11_weightlifting() {
+        final BaseActivitySummary summary = parseSummary(FREESTYLE_V11_WEIGHTLIFTING);
+        assertEquals(ActivityKind.WEIGHTLIFTING.getCode(), summary.getActivityKind());
+        assertEquals(1794676813_000L, summary.getEndTime().getTime());
+
+        final ActivitySummaryData data = ActivitySummaryData.fromJson(summary.getSummaryData());
+        assertEquals(254, num(data, ActivitySummaryEntries.ACTIVE_SECONDS), 0.001);
+        assertEquals(33, num(data, ActivitySummaryEntries.CALORIES_BURNT), 0.001);
+        assertEquals(41, num(data, ActivitySummaryEntries.CALORIES_TOTAL), 0.001);
+        assertEquals(126, num(data, ActivitySummaryEntries.HR_AVG), 0.001);
+        assertEquals(155, num(data, ActivitySummaryEntries.HR_MAX), 0.001);
+        assertEquals(98, num(data, ActivitySummaryEntries.HR_MIN), 0.001);
+        assertEquals(0.7, num(data, ActivitySummaryEntries.TRAINING_EFFECT_AEROBIC), 0.01);
+        assertEquals(37, num(data, ActivitySummaryEntries.RECOVERY_TIME), 0.001);
+        assertEquals(5, num(data, ActivitySummaryEntries.HR_ZONE_ANAEROBIC), 0.001);
+        assertEquals(82, num(data, ActivitySummaryEntries.HR_ZONE_AEROBIC), 0.001);
+        assertEquals(127, num(data, ActivitySummaryEntries.HR_ZONE_FAT_BURN), 0.001);
+        assertEquals(30, num(data, ActivitySummaryEntries.HR_ZONE_WARM_UP), 0.001);
+        assertEquals(3, num(data, ActivitySummaryEntries.WORKOUT_LOAD), 0.001);
+        assertEquals(3, num(data, ActivitySummaryEntries.VITALITY_GAIN), 0.001);
+    }
+
+    @Test
+    public void freestyleV11_crossTraining() {
+        final BaseActivitySummary summary = parseSummary(FREESTYLE_V11_CROSS_TRAINING);
+        assertEquals(ActivityKind.CROSS_TRAINING.getCode(), summary.getActivityKind());
+
+        final ActivitySummaryData data = ActivitySummaryData.fromJson(summary.getSummaryData());
+        assertEquals(180, num(data, ActivitySummaryEntries.ACTIVE_SECONDS), 0.001);
+        assertEquals(31, num(data, ActivitySummaryEntries.CALORIES_BURNT), 0.001);
+        assertEquals(146, num(data, ActivitySummaryEntries.HR_AVG), 0.001);
+        assertEquals(161, num(data, ActivitySummaryEntries.HR_MAX), 0.001);
+        assertEquals(130, num(data, ActivitySummaryEntries.HR_MIN), 0.001);
+        assertEquals(1.1, num(data, ActivitySummaryEntries.TRAINING_EFFECT_AEROBIC), 0.01);
+        assertEquals(81, num(data, ActivitySummaryEntries.HR_ZONE_ANAEROBIC), 0.001);
+        assertEquals(87, num(data, ActivitySummaryEntries.HR_ZONE_AEROBIC), 0.001);
+        assertEquals(9, num(data, ActivitySummaryEntries.HR_ZONE_FAT_BURN), 0.001);
+        assertEquals(5, num(data, ActivitySummaryEntries.WORKOUT_LOAD), 0.001);
+        assertEquals(2, num(data, ActivitySummaryEntries.VITALITY_GAIN), 0.001);
+    }
+
+    /** Expected values as shown on the band. */
+    @Test
+    public void freestyleV12_somatosensoryGame() {
+        final BaseActivitySummary summary = parseSummary(FREESTYLE_V12_SOMATOSENSORY);
+        assertEquals(ActivityKind.SOMATOSENSORY_GAME.getCode(), summary.getActivityKind());
+
+        final ActivitySummaryData data = ActivitySummaryData.fromJson(summary.getSummaryData());
+        assertEquals(4440, num(data, ActivitySummaryEntries.ACTIVE_SECONDS), 0.001);
+        assertEquals(806, num(data, ActivitySummaryEntries.CALORIES_BURNT), 0.001);
+        assertEquals(2700, num(data, ActivitySummaryEntries.TIME_GOAL), 0.001);
+        assertEquals(135, num(data, ActivitySummaryEntries.HR_AVG), 0.001);
+        assertEquals(169, num(data, ActivitySummaryEntries.HR_MAX), 0.001);
+        assertEquals(83, num(data, ActivitySummaryEntries.WORKOUT_LOAD), 0.001);
+        assertEquals(20, num(data, ActivitySummaryEntries.RECOVERY_TIME), 0.001);
+        assertEquals(45, num(data, ActivitySummaryEntries.VITALITY_GAIN), 0.001);
+        assertEquals(0, num(data, ActivitySummaryEntries.HR_ZONE_EXTREME), 0.001);
+        assertEquals(109, num(data, ActivitySummaryEntries.HR_ZONE_ANAEROBIC), 0.001);
+        assertEquals(2550, num(data, ActivitySummaryEntries.HR_ZONE_AEROBIC), 0.001);
+        assertEquals(1462, num(data, ActivitySummaryEntries.HR_ZONE_FAT_BURN), 0.001);
+        assertEquals(250, num(data, ActivitySummaryEntries.HR_ZONE_WARM_UP), 0.001);
+    }
+
+    @Test
+    public void jumpRopeV7() {
+        final BaseActivitySummary summary = parseSummary(JUMP_ROPE_V7_14NOV);
+        assertEquals(ActivityKind.JUMP_ROPING.getCode(), summary.getActivityKind());
+
+        final ActivitySummaryData data = ActivitySummaryData.fromJson(summary.getSummaryData());
+        assertEquals(415, num(data, ActivitySummaryEntries.ACTIVE_SECONDS), 0.001);
+        assertEquals(92, num(data, ActivitySummaryEntries.CALORIES_BURNT), 0.001);
+        assertEquals(107, num(data, ActivitySummaryEntries.CALORIES_TOTAL), 0.001);
+        assertEquals(156, num(data, ActivitySummaryEntries.HR_AVG), 0.001);
+        assertEquals(171, num(data, ActivitySummaryEntries.HR_MAX), 0.001);
+        assertEquals(120, num(data, ActivitySummaryEntries.HR_MIN), 0.001);
+        assertEquals(2.2, num(data, ActivitySummaryEntries.TRAINING_EFFECT_AEROBIC), 0.01);
+        assertEquals(0.4, num(data, ActivitySummaryEntries.TRAINING_EFFECT_ANAEROBIC), 0.01);
+        assertEquals(47, num(data, ActivitySummaryEntries.RECOVERY_TIME), 0.001);
+        assertEquals(17, num(data, ActivitySummaryEntries.HR_ZONE_EXTREME), 0.001);
+        assertEquals(308, num(data, ActivitySummaryEntries.HR_ZONE_ANAEROBIC), 0.001);
+        assertEquals(76, num(data, ActivitySummaryEntries.HR_ZONE_AEROBIC), 0.001);
+        assertEquals(14, num(data, ActivitySummaryEntries.HR_ZONE_FAT_BURN), 0.001);
+        assertEquals(567, num(data, ActivitySummaryEntries.JUMPS), 0.001);
+        assertEquals(81, num(data, ActivitySummaryEntries.JUMP_RATE_AVG), 0.001);
+        assertEquals(172, num(data, ActivitySummaryEntries.JUMP_RATE_MAX), 0.001);
+        assertEquals(7, num(data, ActivitySummaryEntries.JUMP_ROPE_INTERRUPTIONS), 0.001);
+        assertEquals(18, num(data, ActivitySummaryEntries.WORKOUT_LOAD), 0.001);
+        assertEquals(2, num(data, ActivitySummaryEntries.VITALITY_GAIN), 0.001);
+    }
+
+    @Test
+    public void treadmillV13() {
+        final BaseActivitySummary summary = parseSummary(TREADMILL_V13_18NOV);
+        assertEquals(ActivityKind.TREADMILL.getCode(), summary.getActivityKind());
+
+        final ActivitySummaryData data = ActivitySummaryData.fromJson(summary.getSummaryData());
+        assertEquals(1266, num(data, ActivitySummaryEntries.ACTIVE_SECONDS), 0.001);
+        assertEquals(1867, num(data, ActivitySummaryEntries.DISTANCE_METERS), 0.001);
+        assertEquals(1980, num(data, ActivitySummaryEntries.DISTANCE_METERS_CALIBRATED), 0.001);
+        assertEquals(230, num(data, ActivitySummaryEntries.CALORIES_BURNT), 0.001);
+        assertEquals(275, num(data, ActivitySummaryEntries.CALORIES_TOTAL), 0.001);
+        assertEquals(678, num(data, ActivitySummaryEntries.PACE_AVG_SECONDS_KM), 0.001);
+        assertEquals(2349, num(data, ActivitySummaryEntries.STEPS), 0.001);
+        assertEquals(78, num(data, ActivitySummaryEntries.STEP_LENGTH_AVG), 0.001);
+        assertEquals(112, num(data, ActivitySummaryEntries.CADENCE_AVG), 0.001);
+        assertEquals(120, num(data, ActivitySummaryEntries.CADENCE_MAX), 0.001);
+        assertEquals(126, num(data, ActivitySummaryEntries.HR_AVG), 0.001);
+        assertEquals(139, num(data, ActivitySummaryEntries.HR_MAX), 0.001);
+        assertEquals(73, num(data, ActivitySummaryEntries.HR_MIN), 0.001);
+        assertEquals(1.7, num(data, ActivitySummaryEntries.TRAINING_EFFECT_AEROBIC), 0.01);
+        assertEquals(7, num(data, ActivitySummaryEntries.RECOVERY_TIME), 0.001);
+        assertEquals(52, num(data, ActivitySummaryEntries.HR_ZONE_AEROBIC), 0.001);
+        assertEquals(1018, num(data, ActivitySummaryEntries.HR_ZONE_FAT_BURN), 0.001);
+        assertEquals(176, num(data, ActivitySummaryEntries.HR_ZONE_WARM_UP), 0.001);
+        assertEquals(16, num(data, ActivitySummaryEntries.WORKOUT_LOAD), 0.001);
+        assertEquals(2, num(data, ActivitySummaryEntries.VITALITY_GAIN), 0.001);
+    }
+
+    private static BaseActivitySummary parseSummary(final String base64) {
+        final BaseActivitySummary summary = new BaseActivitySummary();
+        summary.setRawSummaryData(Base64.getDecoder().decode(base64));
+        new WorkoutSummaryParser(mock(Context.class, RETURNS_DEEP_STUBS)).parseBinaryData(summary, true);
+        assertNotNull("parser should populate summaryData", summary.getSummaryData());
+        return summary;
+    }
+
 }

@@ -71,6 +71,7 @@ import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.THROWS_LOW;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.THROWS_MEDIUM;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.JUMPS;
+import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.JUMP_ROPE_INTERRUPTIONS;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.JUMP_RATE_AVG;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.JUMP_RATE_MAX;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.SWIM_STYLE;
@@ -299,6 +300,10 @@ public class WorkoutSummaryParser extends XiaomiActivityParser implements Activi
             case 10:
                 headerSize = 6;
                 break;
+            case 11:
+            case 12:  // Smart Band 11
+                headerSize = 7;
+                break;
             default:
                 LOG.warn("Unable to parse freestyle summary version {}", fileId.getVersion());
                 return null;
@@ -334,10 +339,16 @@ public class WorkoutSummaryParser extends XiaomiActivityParser implements Activi
             builder.addInt(TIME_GOAL, UNIT_SECONDS);
             builder.addShort(CALORIES_GOAL, UNIT_KCAL);
         } else {
+            if (version >= 11) {
+                builder.addUnknown(5); // reserved (5 bytes)
+            }
             builder.addShort(CALORIES_TOTAL, UNIT_KCAL);
             builder.addUnknown(4); // activeSeconds again?, UNIT_SECONDS
             builder.addFloat(TRAINING_EFFECT_ANAEROBIC, UNIT_NONE);
             builder.addUnknown(1);
+            if (version >= 11) {
+                builder.addUnknown(5); // reserved (5 bytes)
+            }
             builder.addShort(XIAOMI_WORKOUT_TYPE, XIAOMI_WORKOUT_TYPE);
             builder.addUnknown(2);
             builder.addInt(TIME_GOAL, UNIT_SECONDS);
@@ -433,47 +444,15 @@ public class WorkoutSummaryParser extends XiaomiActivityParser implements Activi
     @Nullable
     private XiaomiSimpleActivityParser getOutdoorWalkingV1Parser(final XiaomiActivityFileId fileId) {
         final int version = fileId.getVersion();
-        final int headerSize;
         switch (version) {
             case 3:   // Mi Watch Color Sport
                 return getOutdoorV3Parser(true);
-            case 4:
-                headerSize = 4;
-                break;
+            case 4:   // Redmi Watch 2 Lite
+                return getOutdoorV3Parser(5, true, false);
             default:
                 LOG.warn("Unable to parse outdoor walking v1 summary version {}", fileId.getVersion());
                 return null;
         }
-
-        final XiaomiSimpleActivityParser.Builder builder = new XiaomiSimpleActivityParser.Builder();
-        builder.setHeaderSize(headerSize);
-        builder.addInt(TIME_START, UNIT_UNIX_EPOCH_SECONDS);
-        builder.addInt(TIME_END, UNIT_UNIX_EPOCH_SECONDS);
-        builder.addInt(ACTIVE_SECONDS, UNIT_SECONDS);
-        builder.addInt(DISTANCE_METERS, UNIT_METERS);
-        builder.addInt(CALORIES_BURNT, UNIT_KCAL);
-        builder.addInt(PACE_MAX, UNIT_SECONDS_PER_M);
-        builder.addInt(PACE_MIN, UNIT_SECONDS_PER_M);
-        builder.addUnknown(4);
-        builder.addInt(STEPS, UNIT_STEPS);
-        builder.addUnknown(2); // pace?
-        builder.addByte(HR_AVG, UNIT_BPM);
-        builder.addByte(HR_MAX, UNIT_BPM);
-        builder.addByte(HR_MIN, UNIT_BPM);
-        // FIXME identify field lengths to align with the header
-        builder.addUnknown(20);
-        builder.addFloat(TRAINING_EFFECT_ANAEROBIC, UNIT_NONE);
-        builder.addUnknown(9);
-        builder.addByte(RECOVERY_TIME, UNIT_SECONDS);
-        builder.addUnknown(2);
-        builder.addInt(HR_ZONE_EXTREME, UNIT_SECONDS);
-        builder.addInt(HR_ZONE_ANAEROBIC, UNIT_SECONDS);
-        builder.addInt(HR_ZONE_AEROBIC, UNIT_SECONDS);
-        builder.addInt(HR_ZONE_FAT_BURN, UNIT_SECONDS);
-        builder.addInt(HR_ZONE_WARM_UP, UNIT_SECONDS);
-        builder.addInt(TIME_GOAL, UNIT_SECONDS);
-
-        return builder.build();
     }
 
     @Nullable
@@ -569,8 +548,8 @@ public class WorkoutSummaryParser extends XiaomiActivityParser implements Activi
             builder.addUnknown(7);
             builder.addShort(ActivitySummaryEntries.PROJECTED_TIME_5KM, UNIT_SECONDS);
             builder.addShort(ActivitySummaryEntries.PROJECTED_TIME_10KM, UNIT_SECONDS);
-            builder.addShort(ActivitySummaryEntries.PROJECTED_TIME_MARATHON, UNIT_SECONDS);
             builder.addShort(ActivitySummaryEntries.PROJECTED_TIME_HALF_MARATHON, UNIT_SECONDS);
+            builder.addShort(ActivitySummaryEntries.PROJECTED_TIME_MARATHON, UNIT_SECONDS);
             builder.addByte(VITALITY_GAIN, UNIT_NONE);
             builder.addUnknown(18);
             builder.addShort(AVG_GROUND_CONTACT_TIME, UNIT_MILLISECONDS);
@@ -968,6 +947,9 @@ public class WorkoutSummaryParser extends XiaomiActivityParser implements Activi
             case 11:
                 headerSize = 9;
                 break;
+            case 13:
+                headerSize = 12;
+                break;
             default:
                 LOG.warn("Unable to parse treadmill summary version {}", fileId.getVersion());
                 return null;
@@ -1025,6 +1007,10 @@ public class WorkoutSummaryParser extends XiaomiActivityParser implements Activi
             builder.addUnknown(7); // reserved (7 bytes)
             builder.addByte(VITALITY_GAIN, UNIT_NONE); // vitality
         }
+        if (version >= 12) {
+            builder.addUnknown(5); // reserved (5 bytes)
+            builder.addUnknown(20); // reserved (20 bytes)
+        }
         if (version >= 11) {
             // Trailing zone verified across four captured v11 treadmill workouts:
             //   distance goal:    4000 / 4000 / 2500 / 3000 m  (matches user-set goals)
@@ -1034,7 +1020,11 @@ public class WorkoutSummaryParser extends XiaomiActivityParser implements Activi
             builder.addShort(CALORIES_TOTAL, UNIT_KCAL);
             builder.addUnknown(4);
             builder.addFloat(TRAINING_EFFECT_ANAEROBIC, UNIT_NONE);
-            builder.addUnknown(5);
+            builder.addUnknown(1);
+            if (version >= 12) {
+                builder.addUnknown(5); // reserved (5 bytes)
+            }
+            builder.addUnknown(4);
             builder.addInt(TIME_GOAL, UNIT_SECONDS);
             builder.addShort(CALORIES_GOAL, UNIT_KCAL);
             builder.addInt(DISTANCE_GOAL, UNIT_METERS);
@@ -1049,8 +1039,8 @@ public class WorkoutSummaryParser extends XiaomiActivityParser implements Activi
             builder.addUnknown(7);
             builder.addShort(ActivitySummaryEntries.PROJECTED_TIME_5KM, UNIT_SECONDS);
             builder.addShort(ActivitySummaryEntries.PROJECTED_TIME_10KM, UNIT_SECONDS);
-            builder.addShort(ActivitySummaryEntries.PROJECTED_TIME_MARATHON, UNIT_SECONDS);
             builder.addShort(ActivitySummaryEntries.PROJECTED_TIME_HALF_MARATHON, UNIT_SECONDS);
+            builder.addShort(ActivitySummaryEntries.PROJECTED_TIME_MARATHON, UNIT_SECONDS);
             builder.addByte(VITALITY_GAIN, UNIT_NONE);
             builder.addUnknown(18);
             builder.addShort(AVG_GROUND_CONTACT_TIME, UNIT_MILLISECONDS);
@@ -1108,8 +1098,20 @@ public class WorkoutSummaryParser extends XiaomiActivityParser implements Activi
      * decode the captured files byte for byte.
      */
     private XiaomiSimpleActivityParser getOutdoorV3Parser(final boolean withSteps) {
+        return getOutdoorV3Parser(4, withSteps, true);
+    }
+
+    /**
+     * The v3 layout, also used by version 4 of the outdoor walking v1 summary (Redmi Watch 2 Lite),
+     * which has a 5-byte header and 18 trailing bytes that are always 0. That watch flags the
+     * aerobic training effect, VO2 max and recovery time as not valid and fills them with
+     * constants (aerobic training effect 50.0, recovery 1), so they are skipped when
+     * {@code withTrainingEffect} is false.
+     */
+    private XiaomiSimpleActivityParser getOutdoorV3Parser(final int headerSize, final boolean withSteps,
+                                                          final boolean withTrainingEffect) {
         final XiaomiSimpleActivityParser.Builder builder = new XiaomiSimpleActivityParser.Builder();
-        builder.setHeaderSize(4);
+        builder.setHeaderSize(headerSize);
         builder.addInt(TIME_START, UNIT_UNIX_EPOCH_SECONDS);
         builder.addInt(TIME_END, UNIT_UNIX_EPOCH_SECONDS);
         builder.addInt(ACTIVE_SECONDS, UNIT_SECONDS);
@@ -1130,10 +1132,14 @@ public class WorkoutSummaryParser extends XiaomiActivityParser implements Activi
         builder.addFloat(ALTITUDE_AVG, UNIT_METERS);
         builder.addFloat(ALTITUDE_MAX, UNIT_METERS);
         builder.addFloat(ALTITUDE_MIN, UNIT_METERS);
-        builder.addFloat(TRAINING_EFFECT_AEROBIC, UNIT_NONE);
-        builder.addByte(MAXIMUM_OXYGEN_UPTAKE, UNIT_ML_KG_MIN);
-        builder.addUnknown(1); // energy consumed
-        builder.addShort(RECOVERY_TIME, UNIT_HOURS);
+        if (withTrainingEffect) {
+            builder.addFloat(TRAINING_EFFECT_AEROBIC, UNIT_NONE);
+            builder.addByte(MAXIMUM_OXYGEN_UPTAKE, UNIT_ML_KG_MIN);
+            builder.addUnknown(1); // reserved (1 byte)
+            builder.addShort(RECOVERY_TIME, UNIT_HOURS);
+        } else {
+            builder.addUnknown(8);
+        }
         builder.addInt(HR_ZONE_EXTREME, UNIT_SECONDS);
         builder.addInt(HR_ZONE_ANAEROBIC, UNIT_SECONDS);
         builder.addInt(HR_ZONE_AEROBIC, UNIT_SECONDS);
@@ -1154,6 +1160,9 @@ public class WorkoutSummaryParser extends XiaomiActivityParser implements Activi
             case 3:
             case 5:
                 headerSize = 5;
+                break;
+            case 7:
+                headerSize = 6;
                 break;
             default:
                 LOG.warn("Unable to parse jump roping summary version {}", fileId.getVersion());
@@ -1181,7 +1190,10 @@ public class WorkoutSummaryParser extends XiaomiActivityParser implements Activi
         builder.addInt(HR_ZONE_AEROBIC, UNIT_SECONDS);
         builder.addInt(HR_ZONE_FAT_BURN, UNIT_SECONDS);
         builder.addInt(HR_ZONE_WARM_UP, UNIT_SECONDS);
-        builder.addUnknown(2);
+        if (version >= 7) {
+            builder.addUnknown(5); // reserved (5 bytes)
+        }
+        builder.addShort(CALORIES_TOTAL, UNIT_KCAL);
         builder.addInt(JUMPS, UNIT_JUMPS);
         builder.addShort(JUMP_RATE_AVG, UNIT_JUMPS_PER_MINUTE);
         builder.addUnknown(2);
@@ -1194,10 +1206,15 @@ public class WorkoutSummaryParser extends XiaomiActivityParser implements Activi
             builder.addUnknown(27);
             builder.addUnknown(4); // activeSeconds again?, UNIT_SECONDS
             builder.addFloat(TRAINING_EFFECT_ANAEROBIC, UNIT_NONE);
-            builder.addUnknown(3);
+            builder.addUnknown(1);
+            if (version >= 7) {
+                builder.addUnknown(5); // reserved (5 bytes)
+            }
+            builder.addUnknown(2);
             builder.addInt(TIME_GOAL, UNIT_SECONDS);
             builder.addShort(CALORIES_GOAL, UNIT_KCAL);
-            builder.addInt("configuredJumpsGoal", UNIT_JUMPS);
+            builder.addShort("configuredJumpsGoal", UNIT_JUMPS);
+            builder.addShort(JUMP_ROPE_INTERRUPTIONS, UNIT_NONE);
             builder.addShort(WORKOUT_LOAD, UNIT_NONE);
             builder.addUnknown(1);
             builder.addByte(VITALITY_GAIN, UNIT_NONE); // vitality, UNIT_NONE

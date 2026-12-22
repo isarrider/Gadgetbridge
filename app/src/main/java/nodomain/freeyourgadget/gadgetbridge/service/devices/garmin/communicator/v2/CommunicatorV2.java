@@ -137,6 +137,30 @@ public class CommunicatorV2 implements ICommunicator {
             }
         }
 
+        // Some watches (eg. Forerunner 235) expose only 281x, as a single characteristic that is
+        // both writable and notifiable - use it for both directions
+        for (final UUID uuid : UUID_CHARACTERISITC_GARMIN_ML_RX) {
+            final BluetoothGattCharacteristic characteristic = mSupport.getCharacteristic(uuid);
+            if (characteristic == null) {
+                continue;
+            }
+            final int properties = characteristic.getProperties();
+            final boolean writable = (properties & (BluetoothGattCharacteristic.PROPERTY_WRITE | BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE)) != 0;
+            final boolean notifiable = (properties & BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0;
+            if (writable && notifiable) {
+                LOG.info("Using single bidirectional ML characteristic {}", uuid);
+
+                characteristicReceive = characteristic;
+                characteristicSend = characteristic;
+
+                builder.notify(characteristicReceive, true);
+                builder.write(characteristicSend, closeAllServices());
+                closingAll = true;
+
+                return true;
+            }
+        }
+
         LOG.warn("Failed to find any known ML characteristics");
 
         return false;
@@ -366,7 +390,8 @@ public class CommunicatorV2 implements ICommunicator {
                     return;
                 }
                 final int handle = message.get() & 0xff;
-                final int reliable = message.get();
+                // Older devices (eg. Forerunner 235) omit the reliable byte - treat as plain ML
+                final int reliable = message.hasRemaining() ? message.get() : 0;
                 LOG.debug("Got register response for {}, handle={}, reliable={}", registeredService, handle, reliable);
 
                 serviceByHandle.put(handle, registeredService);
@@ -754,13 +779,18 @@ public class CommunicatorV2 implements ICommunicator {
         REALTIME_INTENSITY(10),
         REALTIME_HRV(12),
         REALTIME_STRESS(13),
+        AUTH_STATUS(14),
         ECHO(15),
         REALTIME_ACCELEROMETER(16),
+        REAL_TIME_SPAM(17),
+        REAL_TIME_BMX_RAW(18),
         REALTIME_SPO2(19),
         REALTIME_BODY_BATTERY(20),
         REALTIME_RESPIRATION(21),
         KEEP_ALIVE(22),
+        REAL_TIME_TRAINING_READINESS(25),
         REALTIME_ACTIVE_TIME(26),
+        REAL_TIME_PUSHES(29),
         FILE_TRANSFER_2(0x2018),
         FILE_TRANSFER_4(0x4018),
         FILE_TRANSFER_6(0x6018),

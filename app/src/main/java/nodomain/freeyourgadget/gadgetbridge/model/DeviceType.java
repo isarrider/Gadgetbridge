@@ -28,6 +28,10 @@
 package nodomain.freeyourgadget.gadgetbridge.model;
 
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinatorEntryPoint;
+import nodomain.freeyourgadget.gadgetbridge.devices.redmibuds.RedmiBuds8LiteCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.watches.RedmiWatch6ActiveCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.di.RootEntryPoints;
 import nodomain.freeyourgadget.gadgetbridge.devices.UnknownDeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.aawireless.AAWirelessCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.asteroidos.AsteroidOSDeviceCoordinator;
@@ -48,6 +52,46 @@ import nodomain.freeyourgadget.gadgetbridge.devices.casio.gbx100.CasioGBX100Devi
 import nodomain.freeyourgadget.gadgetbridge.devices.casio.gwb5600.CasioGMWB5000DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.casio.gwb5600.CasioGWB5600DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.casio.ggb100.CasioGGB100DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gwb5600.CasioGWB5000DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gwb5600.CasioMRGB5000DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gwb5600.CasioGWRB1000DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gwb5600.CasioGWGB1000DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gwb5600.CasioGWRB3000DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gwb5600.CasioGCWB5000DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gwb5600.CasioTRN50DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gwb5600.CasioPRJBW002DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gwb5600.CasioDWB5600DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.ecbs100.CasioECB10DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.ecbs100.CasioECB20DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.ecbs100.CasioECB30DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.ecbs100.CasioECB30DDeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.ecbs100.CasioECB40DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.ecbs100.CasioECB800DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gab2100.CasioGAB2100DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gab2100.CasioGMB2100DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gab2100.CasioGBM2100DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gab2100.CasioGMCB2100DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gab2100.CasioMRGB2100DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gab2100.CasioGAB001DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gab2100.CasioGAB010DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gab2100.CasioGBA800DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gab2100.CasioGBA900DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gab2100.CasioGBA950DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gstb100.CasioGSTB100DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gstb100.CasioGSTB200DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gstb100.CasioGSTB300DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gstb100.CasioGSTB400DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gstb100.CasioGSTB500DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gstb100.CasioGSTB600DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gstb100.CasioGSTB1000DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gstb100.CasioGSTW1000DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gstb100.CasioECB900DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gstb100.CasioECB950DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.msgb100.CasioMSGB100DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gb001.CasioGB001DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gb001.CasioPRJB001DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gprb1000.CasioGPRB1000DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.casio.gprb1000.CasioGPRH1000DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.cmfwatchpro.CmfWatchPro2Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.cmfwatchpro.CmfWatchPro3Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.cmfwatchpro.CmfWatchProCoordinator;
@@ -72,6 +116,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.fitcloud.ak102.Ak102Coordina
 import nodomain.freeyourgadget.gadgetbridge.devices.fitcloud.ak75.Ak75ProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.fitcloud.ak86.Ak86Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.fitcloud.colmi.ColmiI31Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.fitcloud.swissmilitary.SwissMilitaryDom4Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.fitpro.FitProDeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.fitpro.colacao.ColaCao21Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.fitpro.colacao.ColaCao23Coordinator;
@@ -462,9 +507,12 @@ import nodomain.freeyourgadget.gadgetbridge.devices.itag.ITagCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.jabra.JabraEvolve255Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.jabra.JabraEvolve265Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.jabra.JabraEvolve65Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.jbl.JblTuneBuds2Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.jbl.JblTuneFlex2Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.jyou.BFH16DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.jyou.TeclastH30.TeclastH30Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.jyou.y5.Y5Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.keephealth.Anko43721177Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.keephealth.C60DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.laxasfit.LaxasFitCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.lefun.BohemicSmartBraceletDeviceCoordinator;
@@ -490,6 +538,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.moondrop.MoondropSpaceTravel
 import nodomain.freeyourgadget.gadgetbridge.devices.moondrop.MoondropSpaceTravelCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.AdvanWatchSE1AICoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.AltVibeCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.Anko43725717Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.BettdowFB051Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.BlackviewR60Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.C20Coordinator;
@@ -506,6 +555,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.ITechActive3Coordina
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.KT80Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.KsixVentureCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.L70Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.LiuJoEnergyCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.MT55Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.MisirunC17Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.P22B1Coordinator;
@@ -521,6 +571,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.nothing.CmfBudsPro2Coordinat
 import nodomain.freeyourgadget.gadgetbridge.devices.nothing.Ear1Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.nothing.Ear2Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.nothing.EarACoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.nothing.EarOpenCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.nothing.EarStickCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.nut.NutCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.nxwear.NxWearB8Coordinator;
@@ -542,11 +593,15 @@ import nodomain.freeyourgadget.gadgetbridge.devices.bose.QC35Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.QHybridCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.qnscale.QnScaleCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsAir5ProCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsAir6Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsAir6ProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsT100Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsT110Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsT200Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsT300Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsT500ProCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.veryfit.ID208PlusCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.veryfit.RealmeWatch5Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.redmibuds.RedmiBuds3ProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.redmibuds.RedmiBuds4ActiveCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.redmibuds.RedmiBuds5ProCoordinator;
@@ -561,7 +616,9 @@ import nodomain.freeyourgadget.gadgetbridge.devices.roidmi.RoidmiF8Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.sbm_67.SanitasSBM67Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.sbm_67.SilverCrestSBM67Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.scannable.ScannableDeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.sennheiser.SennheiserMomentum3WirelessCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.sennheiser.SennheiserMomentumInEarWirelessCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.sennheiser.SennheiserMomentumTrueWireless4Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.shokz.ShokzOpenFitProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.shokz.ShokzOpenRunPro2Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.shokz.ShokzOpenSwimProCoordinator;
@@ -589,6 +646,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.sony.headphones.coordinators
 import nodomain.freeyourgadget.gadgetbridge.devices.sony.headphones.coordinators.SonyWISP600NCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.sony.reonpocket.SonyReonPocketProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.sony.wena3.SonyWena3Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.samsung_gearfit.GearFitCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.sonyswr12.SonySWR12DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.soundbrenner.SoundbrennerCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.SoundcoreP42iCoordinator;
@@ -768,6 +826,7 @@ public enum DeviceType {
     REDMIBUDS6ACTIVE(RedmiBuds6ActiveCoordinator::new),
     REDMIBUDS6LITE(RedmiBuds6LiteCoordinator::new),
     REDMIBUDS6PRO(RedmiBuds6ProCoordinator::new),
+    REDMIBUDS8LITE(RedmiBuds8LiteCoordinator::new),
     REDMIBUDS8ACTIVE(RedmiBuds8ActiveCoordinator::new),
     REDMIWATCH3ACTIVE(RedmiWatch3ActiveCoordinator::new),
     REDMIWATCH3(RedmiWatch3Coordinator::new),
@@ -781,6 +840,7 @@ public enum DeviceType {
     REDMIWATCH5ACTIVE(RedmiWatch5ActiveCoordinator::new),
     REDMIWATCH5LITE(RedmiWatch5LiteCoordinator::new),
     REDMIWATCH6(RedmiWatch6Coordinator::new),
+    REDMIWATCH6ACTIVE(RedmiWatch6ActiveCoordinator::new),
     REDMIWATCHMOVE(RedmiWatchMoveCoordinator::new),
     XIAOMI_WATCH_S1_ACTIVE(XiaomiWatchS1ActiveCoordinator::new),
     XIAOMI_WATCH_S1_PRO(XiaomiWatchS1ProCoordinator::new),
@@ -842,6 +902,8 @@ public enum DeviceType {
     XWATCH(XWatchCoordinator::new),
     ZETIME(ZeTimeCoordinator::new),
     ID115(ID115Coordinator::new),
+    REALME_WATCH_5(RealmeWatch5Coordinator::new),
+    ID208_PLUS(ID208PlusCoordinator::new),
     WATCH9(Watch9DeviceCoordinator::new),
     WATCHXPLUS(WatchXPlusDeviceCoordinator::new),
     ROIDMI(Roidmi1Coordinator::new),
@@ -855,6 +917,46 @@ public enum DeviceType {
     CASIOGWB5600(CasioGWB5600DeviceCoordinator::new),
     CASIOGMWB5000(CasioGMWB5000DeviceCoordinator::new),
     CASIOGGB100(CasioGGB100DeviceCoordinator::new),
+    CASIOGWB5000(CasioGWB5000DeviceCoordinator::new),
+    CASIOMRGB5000(CasioMRGB5000DeviceCoordinator::new),
+    CASIOGWRB1000(CasioGWRB1000DeviceCoordinator::new),
+    CASIOGWGB1000(CasioGWGB1000DeviceCoordinator::new),
+    CASIOGWRB3000(CasioGWRB3000DeviceCoordinator::new),
+    CASIOGCWB5000(CasioGCWB5000DeviceCoordinator::new),
+    CASIOTRN50(CasioTRN50DeviceCoordinator::new),
+    CASIOPRJBW002(CasioPRJBW002DeviceCoordinator::new),
+    CASIODWB5600(CasioDWB5600DeviceCoordinator::new),
+    CASIOECB10(CasioECB10DeviceCoordinator::new),
+    CASIOECB20(CasioECB20DeviceCoordinator::new),
+    CASIOECB30(CasioECB30DeviceCoordinator::new),
+    CASIOECB30D(CasioECB30DDeviceCoordinator::new),
+    CASIOECB40(CasioECB40DeviceCoordinator::new),
+    CASIOECB800(CasioECB800DeviceCoordinator::new),
+    CASIOGAB2100(CasioGAB2100DeviceCoordinator::new),
+    CASIOGMB2100(CasioGMB2100DeviceCoordinator::new),
+    CASIOGBM2100(CasioGBM2100DeviceCoordinator::new),
+    CASIOGMCB2100(CasioGMCB2100DeviceCoordinator::new),
+    CASIOMRGB2100(CasioMRGB2100DeviceCoordinator::new),
+    CASIOGAB001(CasioGAB001DeviceCoordinator::new),
+    CASIOGAB010(CasioGAB010DeviceCoordinator::new),
+    CASIOGBA800(CasioGBA800DeviceCoordinator::new),
+    CASIOGBA900(CasioGBA900DeviceCoordinator::new),
+    CASIOGBA950(CasioGBA950DeviceCoordinator::new),
+    CASIOGSTB100(CasioGSTB100DeviceCoordinator::new),
+    CASIOGSTB200(CasioGSTB200DeviceCoordinator::new),
+    CASIOGSTB300(CasioGSTB300DeviceCoordinator::new),
+    CASIOGSTB400(CasioGSTB400DeviceCoordinator::new),
+    CASIOGSTB500(CasioGSTB500DeviceCoordinator::new),
+    CASIOGSTB600(CasioGSTB600DeviceCoordinator::new),
+    CASIOGSTB1000(CasioGSTB1000DeviceCoordinator::new),
+    CASIOGSTW1000(CasioGSTW1000DeviceCoordinator::new),
+    CASIOECB900(CasioECB900DeviceCoordinator::new),
+    CASIOECB950(CasioECB950DeviceCoordinator::new),
+    CASIOMSGB100(CasioMSGB100DeviceCoordinator::new),
+    CASIOGB001(CasioGB001DeviceCoordinator::new),
+    CASIOPRJB001(CasioPRJB001DeviceCoordinator::new),
+    CASIOGPRB1000(CasioGPRB1000DeviceCoordinator::new),
+    CASIOGPRH1000(CasioGPRH1000DeviceCoordinator::new),
     MISMARTSCALE(MiSmartScaleCoordinator::new),
     MICOMPOSITIONSCALE(MiCompositionScaleCoordinator::new),
     ONEBYONE_SCALE(OneByoneScaleCoordinator::new),
@@ -882,6 +984,7 @@ public enum DeviceType {
     AK102(Ak102Coordinator::new),
     AK75_PRO(Ak75ProCoordinator::new),
     AK86(Ak86Coordinator::new),
+    SWISS_MILITARY_DOM4(SwissMilitaryDom4Coordinator::new),
     LAXASFIT_Q11(LaxasFitCoordinator::new),
     ITAG(ITagCoordinator::new),
     IKEA_IDASEN(IdasenCoordinator::new),
@@ -1085,6 +1188,7 @@ public enum DeviceType {
     AAWIRELESS(AAWirelessCoordinator::new),
     VIBRATISSIMO(VibratissimoCoordinator::new),
     SONY_SWR12(SonySWR12DeviceCoordinator::new),
+    SAMSUNG_GEAR_FIT(GearFitCoordinator::new),
     LIVEVIEW(LiveviewCoordinator::new),
     WASPOS(WaspOSCoordinator::new),
     UM25(UM25Coordinator::new),
@@ -1094,6 +1198,7 @@ public enum DeviceType {
     NOTHING_EAR1(Ear1Coordinator::new),
     NOTHING_EAR2(Ear2Coordinator::new),
     NOTHING_EAR_A(EarACoordinator::new),
+    NOTHING_EAR_OPEN(EarOpenCoordinator::new),
     NOTHING_EAR_STICK(EarStickCoordinator::new),
     NOTHING_CMF_BUDS_2(CmfBuds2Coordinator::new),
     NOTHING_CMF_BUDS_2A(CmfBuds2aCoordinator::new),
@@ -1271,7 +1376,9 @@ public enum DeviceType {
     REALME_BUDS_T100(RealmeBudsT100Coordinator::new),
     REALME_BUDS_T200(RealmeBudsT200Coordinator::new),
     REALME_BUDS_T300(RealmeBudsT300Coordinator::new),
+    REALME_BUDS_T500_PRO(RealmeBudsT500ProCoordinator::new),
     REALME_BUDS_AIR_5_PRO(RealmeBudsAir5ProCoordinator::new),
+    REALME_BUDS_AIR_6(RealmeBudsAir6Coordinator::new),
     REALME_BUDS_AIR_6_PRO(RealmeBudsAir6ProCoordinator::new),
     SOFLOW_SO6(SoFlowCoordinator::new),
     XIAOMI_SCOOTER_5_MAX(XiaomiScooter5MaxCoordinator::new),
@@ -1326,6 +1433,7 @@ public enum DeviceType {
     FIREBOLTT_NINJA_PHANTOM(FireBolttNinjaPhantomCoordinator::new),
     VIRAN_C29(ViranC29Coordinator::new),
     ZL02D(ZL02DCoordinator::new),
+    LIU_JO_ENERGY(LiuJoEnergyCoordinator::new),
     R50PRO(R50ProCoordinator::new),
     RAINBUVVY_T97(RainbuvvyT97Coordinator::new),
     MT55(MT55Coordinator::new),
@@ -1337,11 +1445,15 @@ public enum DeviceType {
     EARFUN_AIR_PRO_4(EarFunAirPro4Coordinator::new),
     EARFUN_FREE_PRO_3(EarFunFreePro3Coordinator::new),
     SENNHEISER_MOMENTUM_IN_EAR_WIRELESS(SennheiserMomentumInEarWirelessCoordinator::new),
+    SENNHEISER_MOMENTUM_3_WIRELESS(SennheiserMomentum3WirelessCoordinator::new),
+    SENNHEISER_MOMENTUM_TRUE_WIRELESS_4(SennheiserMomentumTrueWireless4Coordinator::new),
     SCANNABLE(ScannableDeviceCoordinator::new),
     CYCLING_SENSOR(CyclingSensorCoordinator::new),
     BLE_GATT_CLIENT(BleGattClientCoordinator::new),
     MARSTEK_B2500(MarstekB2500DeviceCoordinator::new),
     GENERIC_HEADPHONES(GenericHeadphonesCoordinator::new),
+    JBL_TUNE_BUDS_2(JblTuneBuds2Coordinator::new),
+    JBL_TUNE_FLEX_2(JblTuneFlex2Coordinator::new),
     GENERIC_THERMAL_PRINTER(ThermalPrinterCoordinator::new),
     GENERIC_HEART_RATE(GenericHeartRateCoordinator::new),
     ULTRAHUMAN_RING_AIR(UltrahumanDeviceCoordinator::new),
@@ -1381,9 +1493,9 @@ public enum DeviceType {
     F8SCALE(F8ScaleCoordinator::new),
     EIGHTBITDO_MICRO(EightBitDoMicroCoordinator::new),
     INNOVO_IP900BP_B(InnovoPulseOximeterCoordinator::new),
+    ANKO_43721177(Anko43721177Coordinator::new),
+    ANKO_43725717(Anko43725717Coordinator::new),
     TEST(TestDeviceCoordinator::new);
-
-    private DeviceCoordinator coordinator;
 
     private final CoordinatorBuilder coordinatorBuilder;
 
@@ -1414,9 +1526,8 @@ public enum DeviceType {
     }
 
     public DeviceCoordinator getDeviceCoordinator() {
-        if (coordinator == null) {
-            coordinator = coordinatorBuilder.build();
-        }
-        return coordinator;
+        return RootEntryPoints.INSTANCE.get(DeviceCoordinatorEntryPoint.class)
+                .deviceCoordinatorFactory()
+                .get(this, coordinatorBuilder::build);
     }
 }
