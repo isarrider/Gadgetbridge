@@ -106,6 +106,7 @@ public class XiaomiBleSupport extends XiaomiConnectionSupport {
         @Override
         public void onConnectionStateChange(final BluetoothGatt gatt, final int status, final int newState) {
             super.onConnectionStateChange(gatt, status, newState);
+            XiaomiBandSelfTest.onConnectionStateChange(gatt);
             if (newState == BluetoothProfile.STATE_DISCONNECTED && bleProtocol != null) {
                 bleProtocol.onDisconnected();
             }

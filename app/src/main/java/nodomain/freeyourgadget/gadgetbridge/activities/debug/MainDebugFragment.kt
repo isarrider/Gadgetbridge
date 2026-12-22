@@ -51,6 +51,13 @@ class MainDebugFragment : AbstractDebugFragment() {
         }
 
         onClick(PREF_DEBUG_SHARE_LOGS) { showLogSharingWarning() }
+        onClick(PREF_DEBUG_BAND_SELF_TEST) {
+            XiaomiBandSelfTestDialog.start(requireActivity()) {
+                if (isAdded) {
+                    showLogSharingWarning()
+                }
+            }
+        }
         val logToFilePreference = findPreference<SwitchPreferenceCompat>(LOG_TO_FILE)
         logToFilePreference?.let {
             it.setOnPreferenceChangeListener { _: Preference?, newVal: Any? ->
@@ -196,6 +203,7 @@ class MainDebugFragment : AbstractDebugFragment() {
         private const val LOG_TO_FILE = "log_to_file"
         private const val LOG_RESTART = "log_restart"
         private const val PREF_DEBUG_SHARE_LOGS = "pref_debug_share_logs"
+        private const val PREF_DEBUG_BAND_SELF_TEST = "pref_debug_band_self_test"
         private const val PREF_HEADER_DEBUG = "pref_header_debug"
         private const val PREF_DEBUG_NOTIFICATIONS = "pref_debug_notifications"
         private const val PREF_DEBUG_CALLS = "pref_debug_calls"

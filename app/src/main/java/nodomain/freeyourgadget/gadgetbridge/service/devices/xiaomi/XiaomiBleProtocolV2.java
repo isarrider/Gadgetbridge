@@ -346,6 +346,7 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
             if (deviceSendTimeout > 0) {
                 resendTimeoutMillis = deviceSendTimeout;
             }
+            XiaomiBandSelfTest.onSessionConfig(this, txWindow);
             LOG.debug("Using tx window {} and resend timeout {} ms", txWindow, resendTimeoutMillis);
         }
 
@@ -461,6 +462,7 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
             if (pendingFrames.isEmpty() && sendWindow.size() < txWindow) {
                 writeChunks(builder, frame);
                 sendWindow.onSent(sequenceNumber, frame);
+                XiaomiBandSelfTest.onPacketsWritten(this, 1, sendWindow.size(), false);
                 armResendTimeout();
                 return true;
             }
@@ -486,6 +488,7 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
                 writeChunks(builder, pending.bytes);
                 // track before queueing, so an ack that arrives right after the write finds the frame
                 sendWindow.onSent(pending.sequenceNumber, pending.bytes);
+                XiaomiBandSelfTest.onPacketsWritten(this, 1, sendWindow.size(), false);
                 builder.queue();
                 if (pending.callback != null) {
                     callbacks.add(pending.callback);
@@ -502,6 +505,7 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
 
     private void onAck(final int sequenceNumber) {
         if (sendWindow.onAck(sequenceNumber) > 0) {
+            XiaomiBandSelfTest.onAcked(this, sendWindow.size());
             onAckProgress();
             sendPendingFrames();
         }
@@ -537,6 +541,7 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
                 return;
             }
             LOG.debug("resending {} unacked packets", frames.size());
+            XiaomiBandSelfTest.onPacketsWritten(this, frames.size(), frames.size(), true);
             final TransactionBuilder builder = commsSupport.createTransactionBuilder(taskName);
             for (final byte[] frame : frames) {
                 writeChunks(builder, frame);

@@ -38,6 +38,13 @@
             android:persistent="false"
             android:title="@string/share_log" />
 
+        <Preference
+            android:icon="@drawable/ic_refresh"
+            android:key="pref_debug_band_self_test"
+            android:persistent="false"
+            android:summary="Xiaomi Smart Band 9 Active, takes about 7 minutes"
+            android:title="Band self-test" />
+
     </PreferenceCategory>
 
     <PreferenceCategory

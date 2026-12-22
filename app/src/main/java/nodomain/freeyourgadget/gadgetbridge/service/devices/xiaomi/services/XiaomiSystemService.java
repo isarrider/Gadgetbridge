@@ -57,6 +57,7 @@ import nodomain.freeyourgadget.gadgetbridge.model.WearingState;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.WearCommon;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.XiaomiProto;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.XiaomiSystem;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandSelfTest;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiPreferences;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiSupport;
 import nodomain.freeyourgadget.gadgetbridge.util.CheckSums;
@@ -319,6 +320,7 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
         LOG.debug("Setting current time");
 
         final Calendar now = GregorianCalendar.getInstance();
+        now.add(Calendar.MINUTE, XiaomiBandSelfTest.getClockOffsetMinutes()); // 0 unless a self-test is running
         final TimeZone tz = TimeZone.getDefault();
 
         final String timeFormat = getDevicePrefs().getTimeFormat();
