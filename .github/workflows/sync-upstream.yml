@@ -1,0 +1,76 @@
+# Fork-only: merges Gadgetbridge's master from Codeberg into this fork's master.
+# Not meant for upstream (Codeberg).
+#
+# This repository was imported, not forked, so GitHub offers no "Sync fork" button. This replaces it.
+# Start it from the Actions tab ("Sync upstream" > "Run workflow"), with the dropdown on master.
+#
+# It is deliberately cautious:
+#   - it merges, so the fork's own commits (such as these workflows) are kept
+#   - it never force-pushes, so existing history is never replaced
+#   - on a merge conflict it fails before pushing, so master stays as it was
+#   - it only touches master; feature branches are not changed
+
+name: Sync upstream
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write # needed to push the merge to master
+
+# Two syncs at once would race for the push, so let a running one finish first.
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_URL: https://codeberg.org/Freeyourgadget/Gadgetbridge.git
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out master
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          # The full history is needed to find the common ancestor for the merge.
+          fetch-depth: 0
+
+      - name: Fetch upstream master
+        # Only master and no tags, so nothing else is copied into the fork.
+        run: git fetch --no-tags "$UPSTREAM_URL" +refs/heads/master:refs/remotes/upstream/master
+
+      - name: Merge and push
+        run: |
+          before=$(git rev-parse HEAD)
+
+          # List the new commits on the run page before anything is changed.
+          {
+            echo "## Upstream commits not yet in this fork"
+            echo
+            echo "Upstream master: \`$(git rev-parse --short upstream/master)\`, new commits: $(git rev-list --count HEAD..upstream/master)"
+            echo
+            echo '~~~text'
+            git log --no-merges --max-count=300 --date=short --format='%h %ad %s' HEAD..upstream/master
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if ! git merge --no-edit -m "Merge upstream master from Codeberg" upstream/master; then
+            echo "::error::Merge conflict with upstream. Nothing was pushed, master is unchanged. Conflicting files:"
+            git diff --name-only --diff-filter=U
+            exit 1
+          fi
+
+          if [ "$(git rev-parse HEAD)" = "$before" ]; then
+            echo "::notice::Already up to date with upstream."
+            exit 0
+          fi
+
+          # A plain push: it is refused if master moved in the meantime.
+          git push origin HEAD:master
