@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -80,11 +81,17 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
         final String taskName;
         final int sequenceNumber;
         final byte[] bytes;
+        @Nullable
+        final XiaomiSendCallback callback;
 
-        PendingFrame(final String taskName, final int sequenceNumber, final byte[] bytes) {
+        PendingFrame(final String taskName,
+                     final int sequenceNumber,
+                     final byte[] bytes,
+                     @Nullable final XiaomiSendCallback callback) {
             this.taskName = taskName;
             this.sequenceNumber = sequenceNumber;
             this.bytes = bytes;
+            this.callback = callback;
         }
     }
 
@@ -287,9 +294,9 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
         final byte[] commandBytes = command.toByteArray();
         LOG.debug("sendCommand(): encoded command for task '{}': {}", builder.getTaskName(), GB.lazyHexdump(commandBytes));
         if (command.getType() == XiaomiAuthService.COMMAND_TYPE) {
-            sendDataPacket(builder, XiaomiChannelHandler.Channel.Authentication, commandBytes);
+            sendDataPacket(builder, XiaomiChannelHandler.Channel.Authentication, commandBytes, null);
         } else {
-            sendDataPacket(builder, XiaomiChannelHandler.Channel.ProtobufCommand, commandBytes);
+            sendDataPacket(builder, XiaomiChannelHandler.Channel.ProtobufCommand, commandBytes, null);
         }
         // do not queue here, that's the job of the caller
     }
@@ -298,13 +305,15 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
     public void sendDataChunk(final String taskName, final byte[] chunk, @Nullable final XiaomiSendCallback callback) {
         LOG.debug("sendDataChunk(): encoded data chunk for task '{}': {}", taskName, GB.lazyHexdump(chunk));
         // see sendCommand() for the lock
+        final boolean written;
         synchronized (sendLock) {
             final TransactionBuilder builder = this.commsSupport.createTransactionBuilder("send " + taskName);
-            sendDataPacket(builder, XiaomiChannelHandler.Channel.Data, chunk);
+            written = sendDataPacket(builder, XiaomiChannelHandler.Channel.Data, chunk, callback);
             builder.queue();
         }
 
-        if (callback != null) {
+        // for a held chunk, sendPendingFrames() calls it, so progress follows what was really sent
+        if (written && callback != null) {
             // callback puts a SetProgressAction onto the queue
             callback.onSend();
         }
@@ -432,14 +441,18 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
      * <p>
      * The caller should hold {@link #sendLock} until the builder is queued, to keep the packets in
      * sequence. Auth commands are the exception, as they are sent on a builder of the caller.
+     *
+     * @param callback called once a held packet is written; not called if it is written right away
+     * @return whether the packet was written to the builder
      */
-    private void sendDataPacket(final TransactionBuilder builder,
-                                final XiaomiChannelHandler.Channel channel,
-                                final byte[] payloadBytes) {
+    private boolean sendDataPacket(final TransactionBuilder builder,
+                                   final XiaomiChannelHandler.Channel channel,
+                                   final byte[] payloadBytes,
+                                   @Nullable final XiaomiSendCallback callback) {
         synchronized (sendLock) {
             if (disposed) {
                 LOG.warn("Not sending packet for task '{}', the connection is gone", builder.getTaskName());
-                return;
+                return false;
             }
 
             final int sequenceNumber = sendWindow.nextSequenceNumber();
@@ -449,11 +462,13 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
                 writeChunks(builder, frame);
                 sendWindow.onSent(sequenceNumber, frame);
                 armResendTimeout();
-            } else {
-                LOG.debug("tx window full ({} unacked), holding packet {} for task '{}'",
-                        sendWindow.size(), sequenceNumber, builder.getTaskName());
-                pendingFrames.addLast(new PendingFrame(builder.getTaskName(), sequenceNumber, frame));
+                return true;
             }
+
+            LOG.debug("tx window full ({} unacked), holding packet {} for task '{}'",
+                    sendWindow.size(), sequenceNumber, builder.getTaskName());
+            pendingFrames.addLast(new PendingFrame(builder.getTaskName(), sequenceNumber, frame, callback));
+            return false;
         }
     }
 
@@ -461,6 +476,7 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
      * Writes held packets, oldest first, while the device's window has room.
      */
     private void sendPendingFrames() {
+        final List<XiaomiSendCallback> callbacks = new ArrayList<>();
         synchronized (sendLock) {
             while (!pendingFrames.isEmpty() && sendWindow.size() < txWindow) {
                 final PendingFrame pending = pendingFrames.removeFirst();
@@ -471,9 +487,17 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
                 // track before queueing, so an ack that arrives right after the write finds the frame
                 sendWindow.onSent(pending.sequenceNumber, pending.bytes);
                 builder.queue();
+                if (pending.callback != null) {
+                    callbacks.add(pending.callback);
+                }
             }
         }
         armResendTimeout();
+
+        // outside of the lock, as the callbacks run code of the services
+        for (final XiaomiSendCallback callback : callbacks) {
+            callback.onSend();
+        }
     }
 
     private void onAck(final int sequenceNumber) {
