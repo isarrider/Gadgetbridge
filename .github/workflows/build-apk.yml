@@ -3,8 +3,13 @@
 # Start it from the Actions tab ("Build APK" > "Run workflow") and enter the branch to build.
 # The workflow file only has to exist on master; the branch being built does not need it.
 #
-# Builds the "mainline nightly" variant (app ID nodomain.freeyourgadget.gadgetbridge.nightly),
+# Builds the "mainline nopebble" variant (app ID nodomain.freeyourgadget.gadgetbridge.nightly_nopebble),
 # which installs next to a regular Gadgetbridge instead of replacing it.
+#
+# The "nightly" variant can't do that, although its app ID differs as well: it registers the same
+# Pebble content provider (com.getpebble.android.provider) as the regular app, and Android allows
+# each provider name only once, so it refuses the installation. "nopebble" is the same nightly with
+# that provider renamed. Only integrations of other apps with Pebble watches are affected.
 #
 # Signing: set these repository secrets so every build is signed with the same key and can be
 # installed as an update over the previous one:
@@ -68,7 +73,7 @@ jobs:
             echo "present=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build mainline nightly APK
+      - name: Build mainline nopebble APK
         env:
           GRADLE_OPTS: -Dorg.gradle.vfs.watch=true
           KEYSTORE_PASSWORD: ${{ secrets.NIGHTLY_KEYSTORE_PASSWORD }}
@@ -76,13 +81,13 @@ jobs:
           KEY_PASSWORD: ${{ secrets.NIGHTLY_KEY_PASSWORD }}
         run: |
           if [ "${{ steps.signing.outputs.present }}" = "true" ]; then
-            ./gradlew assembleMainlineNightly --stacktrace \
+            ./gradlew assembleMainlineNopebble --stacktrace \
               -Dnightly_store_file="$RUNNER_TEMP/nightly.p12" \
               -Dnightly_store_password="$KEYSTORE_PASSWORD" \
               -Dnightly_key_alias="$KEY_ALIAS" \
               -Dnightly_key_password="$KEY_PASSWORD"
           else
-            ./gradlew assembleMainlineNightly --stacktrace
+            ./gradlew assembleMainlineNopebble --stacktrace
           fi
 
       # Shows on the run page what decides whether the APK can be installed as an update: the app ID,
@@ -92,7 +97,7 @@ jobs:
         continue-on-error: true
         run: |
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
-          for apk in app/build/outputs/apk/mainline/nightly/*.apk; do
+          for apk in app/build/outputs/apk/mainline/nopebble/*.apk; do
             {
               echo "## $(basename "$apk")"
               echo '~~~text'
@@ -107,11 +112,11 @@ jobs:
         env:
           REF: ${{ inputs.ref }}
         run: |
-          echo "artifact=gadgetbridge-nightly-$(echo "$REF" | tr -c 'A-Za-z0-9._\n-' '-')-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          echo "artifact=gadgetbridge-nopebble-$(echo "$REF" | tr -c 'A-Za-z0-9._\n-' '-')-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.name.outputs.artifact }}
-          path: app/build/outputs/apk/mainline/nightly/*.apk
+          path: app/build/outputs/apk/mainline/nopebble/*.apk
           if-no-files-found: error
