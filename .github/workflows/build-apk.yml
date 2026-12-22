@@ -41,6 +41,10 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref }}
+          # Nightly builds use the number of commits as their versionCode. With the default depth
+          # of 1 every APK gets versionCode 1, and Android refuses it as a downgrade if a build
+          # with a higher number is installed.
+          fetch-depth: 0
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -80,6 +84,23 @@ jobs:
           else
             ./gradlew assembleMainlineNightly --stacktrace
           fi
+
+      # Shows on the run page what decides whether the APK can be installed as an update: the app ID,
+      # the version (must not be lower) and the signing key (must be the same).
+      # Informational only, so it never fails the build.
+      - name: Show version and signing key
+        continue-on-error: true
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          for apk in app/build/outputs/apk/mainline/nightly/*.apk; do
+            {
+              echo "## $(basename "$apk")"
+              echo '~~~text'
+              "$tools/aapt2" dump badging "$apk" | grep '^package:'
+              "$tools/apksigner" verify --print-certs "$apk" | grep 'certificate'
+              echo '~~~'
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
 
       - name: Name artifact
         id: name
