@@ -115,6 +115,7 @@ public class BluetoothNameTest extends TestBase {
             put("S10", DeviceType.QECNATO_S10);
             put("S52", DeviceType.S52);
             put("ZL02D", DeviceType.ZL02D);
+            put("LIUJO ENERGY", DeviceType.LIU_JO_ENERGY); // #7521
             put("R11C_B200", DeviceType.YAWELL_R11);
             put("R11_B200", DeviceType.YAWELL_R11);
             put("iP900BPB", DeviceType.INNOVO_IP900BP_B); // #7134
@@ -128,6 +129,9 @@ public class BluetoothNameTest extends TestBase {
             put("Domyos-TC-9610", DeviceType.DOMYOS_T540);
             put("MOMENTUM M2 IEBT", DeviceType.SENNHEISER_MOMENTUM_IN_EAR_WIRELESS);
             put("MOMENTUM M2 AEBT", null); // the over-ear MOMENTUM Wireless, not tested
+            put("MOMENTUM 3", DeviceType.SENNHEISER_MOMENTUM_3_WIRELESS);
+            put("MOMENTUM TW 4", DeviceType.SENNHEISER_MOMENTUM_TRUE_WIRELESS_4);
+            put("MOMENTUM 4", null); // the over-ear MOMENTUM 4, not supported
             put("Polar H10 96C0B12D", DeviceType.POLARH10);
             put("808S 0007734", DeviceType.COOSPO_H808S);
             put("H808S-1A2B3C", DeviceType.COOSPO_H808S);
@@ -150,12 +154,14 @@ public class BluetoothNameTest extends TestBase {
             put("Xiaomi Smart Band 10 8C9F", DeviceType.MIBAND10);
             put("Venu X1", DeviceType.GARMIN_VENU_X1);
             put("Redmi Watch 5 163A", DeviceType.REDMIWATCH5);
+            put("Redmi Watch 6 Active 1E9E", DeviceType.REDMIWATCH6ACTIVE);
             put("Descent Mk3 43mm", DeviceType.GARMIN_DESCENT_MK3);
             put("Descent G1", DeviceType.GARMIN_DESCENT_G1); // #5915
             put("Descent G2", DeviceType.GARMIN_DESCENT_G2);
             put("Active 2 NFC (Round)-4B84", DeviceType.AMAZFITACTIVE2NFC);
             put("Redmi Buds 6", DeviceType.REDMIBUDS6); // #6061
             put("Redmi Buds 6 Pro", DeviceType.REDMIBUDS6PRO);
+            put("REDMI Buds 8 Lite", DeviceType.REDMIBUDS8LITE); // #6047
             put("Xiaomi Watch S5 46mm AB01", DeviceType.XIAOMI_WATCH_S5); // #7197
             put("Xiaomi Watch S4 AB01", DeviceType.XIAOMI_WATCH_S4);
             put("Xiaomi Watch 5 AB01", DeviceType.XIAOMI_WATCH_5); // #6614
@@ -221,6 +227,7 @@ public class BluetoothNameTest extends TestBase {
             put("tactix 7", DeviceType.GARMIN_TACTIX_7); // #5782
             put("tactix 8 - 51mm", DeviceType.GARMIN_TACTIX_8); // #5772
             put("AK75 PRO", DeviceType.AK75_PRO); // #6446
+            put("DOM4", DeviceType.SWISS_MILITARY_DOM4);
             put("Forerunner 265S", DeviceType.GARMIN_FORERUNNER_265S);
             put("Forerunner 935", DeviceType.GARMIN_FORERUNNER_935); // #5870
             put("Forerunner 955", DeviceType.GARMIN_FORERUNNER_955); // #4124
@@ -280,6 +287,8 @@ public class BluetoothNameTest extends TestBase {
             put("realme Buds T110", DeviceType.REALME_BUDS_T110);
             put("realme Buds T200", DeviceType.REALME_BUDS_T200); // #6258
             put("realme Buds T300", DeviceType.REALME_BUDS_T300); // #6258
+            put("realme Buds T500 Pro", DeviceType.REALME_BUDS_T500_PRO);
+            put("realme Buds Air6", DeviceType.REALME_BUDS_AIR_6);
             put("realme Buds Air6 Pro", DeviceType.REALME_BUDS_AIR_6_PRO);
             put("Redmi Smart Band 2 604D", DeviceType.REDMISMARTBAND2); // #3274
             put("vívosmart 5", DeviceType.GARMIN_VIVOSMART_5); // #3269
@@ -297,6 +306,48 @@ public class BluetoothNameTest extends TestBase {
             put("Mi Smart Band 5", DeviceType.MIBAND5); // #1929
             put("CASIO STB-1000", DeviceType.CASIOGB6900); // #1902
             put("CASIO GG-B100", DeviceType.CASIOGGB100);
+            put("CASIO GW-B5000", DeviceType.CASIOGWB5000); // GShockAPI, unconfirmed
+            put("CASIO MRG-B5000", DeviceType.CASIOMRGB5000); // GShockAPI, unconfirmed
+            put("CASIO GWR-B1000", DeviceType.CASIOGWRB1000); // GShockAPI, unconfirmed
+            put("CASIO GWG-B1000", DeviceType.CASIOGWGB1000); // GShockAPI, unconfirmed
+            put("CASIO GWR-B3000", DeviceType.CASIOGWRB3000); // GShockAPI, unconfirmed
+            put("CASIO GCW-B5000", DeviceType.CASIOGCWB5000); // GShockAPI, unconfirmed
+            put("CASIO TRN-50", DeviceType.CASIOTRN50); // GShockAPI, unconfirmed
+            put("CASIO PRJ-BW002", DeviceType.CASIOPRJBW002); // GShockAPI, unconfirmed
+            put("CASIO DW-B5600", DeviceType.CASIODWB5600); // GShockAPI, unconfirmed
+            put("CASIO ECB-10", DeviceType.CASIOECB10); // GShockAPI, unconfirmed
+            put("CASIO ECB-20", DeviceType.CASIOECB20); // GShockAPI, unconfirmed
+            put("CASIO ECB-30", DeviceType.CASIOECB30); // GShockAPI, unconfirmed
+            put("CASIO ECB-30D", DeviceType.CASIOECB30D); // GShockAPI, unconfirmed
+            put("CASIO ECB-40", DeviceType.CASIOECB40); // GShockAPI, unconfirmed
+            put("CASIO ECB-800", DeviceType.CASIOECB800); // GShockAPI, unconfirmed
+            put("CASIO GA-B2100", DeviceType.CASIOGAB2100); // GShockAPI, unconfirmed
+            put("CASIO GM-B2100", DeviceType.CASIOGMB2100); // GShockAPI, unconfirmed
+            put("CASIO GBM-2100", DeviceType.CASIOGBM2100); // GShockAPI, unconfirmed
+            put("CASIO GMC-B2100", DeviceType.CASIOGMCB2100); // GShockAPI, unconfirmed
+            put("CASIO MRG-B2100", DeviceType.CASIOMRGB2100); // GShockAPI, unconfirmed
+            put("CASIO GA-B001", DeviceType.CASIOGAB001); // GShockAPI, unconfirmed
+            put("CASIO GA-B010", DeviceType.CASIOGAB010); // GShockAPI, unconfirmed
+            put("CASIO GBA-800", DeviceType.CASIOGBA800); // GShockAPI, unconfirmed
+            put("CASIO GBA-900", DeviceType.CASIOGBA900); // GShockAPI, unconfirmed
+            put("CASIO GBA-950", DeviceType.CASIOGBA950); // GShockAPI, unconfirmed
+            put("CASIO GST-B100", DeviceType.CASIOGSTB100); // GShockAPI, unconfirmed
+            put("CASIO GST-B200", DeviceType.CASIOGSTB200); // GShockAPI, unconfirmed
+            put("CASIO GST-B300", DeviceType.CASIOGSTB300); // GShockAPI, unconfirmed
+            put("CASIO GST-B400", DeviceType.CASIOGSTB400); // GShockAPI, unconfirmed
+            put("CASIO GST-B500", DeviceType.CASIOGSTB500); // GShockAPI, unconfirmed
+            put("CASIO GST-B600", DeviceType.CASIOGSTB600); // GShockAPI, unconfirmed
+            put("CASIO GST-B1000", DeviceType.CASIOGSTB1000); // GShockAPI, unconfirmed
+            put("CASIO GST-W1000", DeviceType.CASIOGSTW1000); // GShockAPI, unconfirmed
+            put("CASIO ECB-900", DeviceType.CASIOECB900); // GShockAPI, unconfirmed
+            put("CASIO ECB-950", DeviceType.CASIOECB950); // GShockAPI, unconfirmed
+            put("CASIO MSG-B100", DeviceType.CASIOMSGB100); // GShockAPI, unconfirmed
+            put("CASIO G-B001", DeviceType.CASIOGB001); // GShockAPI, unconfirmed
+            put("CASIO PRJ-B001", DeviceType.CASIOPRJB001); // GShockAPI, unconfirmed
+            put("CASIO GPR-B1000", DeviceType.CASIOGPRB1000); // GShockAPI, unconfirmed
+            put("CASIO GPR-H1000", DeviceType.CASIOGPRH1000); // GShockAPI, unconfirmed
+            put("CASIO GW-B5600", DeviceType.CASIOGWB5600); // GShockAPI, unconfirmed
+            put("CASIO ECB-S100", DeviceType.CASIOECBS100); // GShockAPI, unconfirmed
             put("Amazfit Bip 3 Pro", DeviceType.AMAZFITBIP3PRO); // #3249
             put("Redmi Band Pro AB01", DeviceType.REDMISMARTBANDPRO); // #3069
             put("HRM600:1234", DeviceType.GARMIN_HRM_600); // #5633
@@ -307,10 +358,15 @@ public class BluetoothNameTest extends TestBase {
             put("WF-1000XM4", DeviceType.SONY_WF_1000XM4); // #2925
             put("Xiaomi Smart Band 7 Pro", DeviceType.MIBAND7PRO); // #2781
             put("Galaxy Buds Pro (B352)", DeviceType.GALAXY_BUDS_PRO); // #2642
+            put("Gear Fit", DeviceType.SAMSUNG_GEAR_FIT);
+            put("Gear Fit (ABCD)", DeviceType.SAMSUNG_GEAR_FIT);
+            put("Gear Fit2", null); // Gear Fit 2 runs Tizen and is not supported
+            put("Gear Fit 2", null); // Gear Fit 2 runs Tizen and is not supported
             put("Redmi Watch 2 Lite 31A5", DeviceType.REDMIWATCH2LITE); // #2637
             put("honor Watch-7EE", DeviceType.HONORMAGICWATCH); // #5816
             put("HONOR Band 10-DEO", DeviceType.HONORBAND10); // #6027
             put("HUAWEI Band 6-A47", DeviceType.HUAWEIBAND6); // #2569
+            put("HUAWEI Band 10-CF0", DeviceType.HUAWEIBAND10); // #7483
             put("WATCH Ultimate 2-D96", DeviceType.HUAWEIWATCHULTIMATE2); // matrix
             put("716", DeviceType.FITPRO);
             put("LH716", DeviceType.FITPRO);
@@ -359,6 +415,10 @@ public class BluetoothNameTest extends TestBase {
             put("Stratos 4 Pro", DeviceType.ZEBLAZE_STRATOS_4_PRO); // #6884
             put("Stratos 4 Pro 2", null); // #6884
             put("X9 UItra", DeviceType.WEARFIT_X9_ULTRA); // #3700
+            put("Anko43721177", DeviceType.ANKO_43721177); // #6571
+            put("Anko72466568", DeviceType.ANKO_43721177); // #6571 (unconfirmed)
+            put("Anko43725717", DeviceType.ANKO_43725717); // #6572
+            put("Anko72495698", DeviceType.ANKO_43725717); // #6572 (unconfirmed)
         }};
 
         for (Map.Entry<String, DeviceType> e : bluetoothNameToExpectedType.entrySet()) {

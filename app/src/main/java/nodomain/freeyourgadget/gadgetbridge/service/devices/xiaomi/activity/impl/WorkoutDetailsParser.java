@@ -60,12 +60,20 @@ public class WorkoutDetailsParser extends XiaomiActivityParser {
     /** Records averaged, centred on each record, to turn the per-second distance into speed
      *  where no pace is available. */
     private static final int SPEED_WINDOW = 5;
+    /** Seconds of steps a derived cadence is averaged over, see setCadenceFromSteps. */
+    private static final int CADENCE_WINDOW = 10;
 
     private static final byte[] FREESTYLE_V3_BITMAP = {(byte) 0xFF, (byte) 0xBB};
     private static final byte[] OUTDOOR_CYCLING_BITMAP = {(byte) 0xDF, (byte) 0xCF, (byte) 0xFB};
     private static final byte[] ELLIPTICAL_V3_BITMAP = {(byte) 0xFF, (byte) 0xFF};
     private static final byte[] ROWING_V4_BITMAP = {(byte) 0xFF, (byte) 0xFF};
     private static final byte[] TREADMILL_V6_BITMAP = {(byte) 0xFF, (byte) 0xFF, (byte) 0x8B, (byte) 0xFF};
+    private static final byte[] TREADMILL_V9_BITMAP = {
+            (byte) 0xFF, (byte) 0xFF, (byte) 0x8B, (byte) 0xFF, (byte) 0xBB, (byte) 0xBF};
+    private static final byte[] JUMP_ROPE_V6_BITMAP = {(byte) 0xFF, (byte) 0xFB, (byte) 0xFF};
+    private static final byte[] OUTDOOR_WALKING_V1_BITMAP = {(byte) 0xEC, (byte) 0xFC};
+    private static final byte[] WALKING_V9_BITMAP = {
+            (byte) 0xFF, (byte) 0xFF, (byte) 0xF8, (byte) 0xBF, (byte) 0xFB, (byte) 0xBB, (byte) 0xBF};
     private static final byte[] INDOOR_CYCLING_V6_BITMAP = {(byte) 0xDF, (byte) 0xBB, (byte) 0xBB, (byte) 0xBF};
 
     /** Per-record output of {@link #parseBytes}. Fields are nullable when the version
@@ -94,6 +102,8 @@ public class WorkoutDetailsParser extends XiaomiActivityParser {
         /** Pace in s/km as the band displays it, 0 while stopped. Shapes {@link #speedMps}
          *  in {@link #setSpeedFromDistance}. */
         public Integer paceSecPerKm;
+        /** Altitude in metres, for layouts that record the height change per second. */
+        public Float altitude;
         /** True on the first record of each interval/segment, for layouts whose phase
          *  semantics are confirmed (currently rowing v4 only). Drives
          *  {@link ActivityTrack} segment boundaries → one FIT lap per interval. */
@@ -129,8 +139,8 @@ public class WorkoutDetailsParser extends XiaomiActivityParser {
         boolean firstSegment = true;
         for (final WorkoutDetailRecord r : records) {
             if (r.segmentStart) {
-                // Parsers that expose confirmed interval phases (rowing v4) mark the first
-                // record of each segment. The first marked segment sets the metadata of the
+                // Parsers that expose confirmed intervals (rowing v4, jump rope v6, freestyle v4
+                // sets) mark the first record of each one. The first marked segment sets the metadata of the
                 // implicit initial segment; later ones open new segments → one FIT lap each.
                 final ActivityTrack.SegmentInfo info = new ActivityTrack.SegmentInfo(
                         r.segmentIntensity, null, r.segmentStrokes);
@@ -211,14 +221,13 @@ public class WorkoutDetailsParser extends XiaomiActivityParser {
         if (r.stepLengthCm != null && r.stepLengthCm > 0) builder.setStepLength(r.stepLengthCm * 10);
         final Float speedMps = pointSpeedMps(version, r);
         if (speedMps != null) builder.setSpeed(speedMps);
+        if (r.altitude != null) builder.setAltitude(r.altitude);
     }
 
     /**
      * Speed in m/s for the record's {@link ActivityPoint}, or null when it carries none or an
-     * implausible one. Treadmill v5 stores the belt speed in 0.1 km/h, m/s = speedRaw / 36. A
-     * raw 0 is a stopped belt (the rest intervals, where the cadence is 0 as well), so it is a
-     * speed of 0, not a missing sample. Treadmills cap around 25 km/h (~7 m/s); anything above
-     * 20 m/s is noise.
+     * implausible one. The v5 cycling / running layout's {@link WorkoutDetailRecord#speedRaw} is
+     * read as 0.1 km/h, m/s = speedRaw / 36; anything above 20 m/s is noise.
      */
     @Nullable
     private static Float pointSpeedMps(final int version, final WorkoutDetailRecord r) {
@@ -270,6 +279,7 @@ public class WorkoutDetailsParser extends XiaomiActivityParser {
         if (r.stepLengthCm != null && r.stepLengthCm > 0) p.setStepLength(r.stepLengthCm * 10);
         final Float speedMps = pointSpeedMps(version, r);
         if (speedMps != null) p.setSpeed(speedMps);
+        if (r.altitude != null) p.setAltitude(r.altitude);
     }
 
     /**
@@ -507,6 +517,10 @@ public class WorkoutDetailsParser extends XiaomiActivityParser {
                 && (version == 5 || version == 8)) {
             return parseRunWalkRecords(fileId, bytes);
         }
+        // Pool swimming uses a lap-based binary layout, not the standard segment+record format.
+        if (fileId.getSubtype() == XiaomiActivityFileId.Subtype.SPORTS_POOL_SWIMMING) {
+            return parsePoolSwimmingRecords(fileId, bytes);
+        }
         // Layout code keys the segment-header + record-read switches. Defaults to `version`,
         // but signature-keyed sub-dispatch (e.g. v3 FFBB, v5 DFCFFB) can override it
         // to a synthetic code (>= 100) so the record loop can read the variant layout.
@@ -529,9 +543,9 @@ public class WorkoutDetailsParser extends XiaomiActivityParser {
                 //     offset 8-11: int32 ts         — segment start, unix seconds
                 //   A pause starts a new segment. The file ends with a truncated 8-byte header
                 //   (initHeight + nr = 0), which the loop below skips.
-                if (bytes.length >= 10 && bytes[8] == (byte) 0xEC && bytes[9] == (byte) 0xFC) {
+                if (matchesBitmap(fileId, bytes, XiaomiActivityFileId.Subtype.SPORTS_OUTDOOR_WALKING_V1, OUTDOOR_WALKING_V1_BITMAP)) {
                     // SPORTS_OUTDOOR_WALKING_V1: 4-byte records, decoded in case 102.
-                    expectedSignature = new byte[]{(byte) 0xEC, (byte) 0xFC};
+                    expectedSignature = Arrays.copyOfRange(bytes, 8, 8 + OUTDOOR_WALKING_V1_BITMAP.length);
                     recordSize = 4;
                     layoutCode = 102;
                 } else if (bytes.length >= 10 && bytes[8] == (byte) 0xCC && bytes[9] == (byte) 0xF0) {
@@ -620,7 +634,26 @@ public class WorkoutDetailsParser extends XiaomiActivityParser {
             case 4:
                 // v4 is reused across multiple sport types with different payload layouts.
                 // Dispatch by the leading signature bytes at offset 8 to pick the format.
-                if (matchesBitmap(fileId, bytes, XiaomiActivityFileId.Subtype.SPORTS_ROWING, ROWING_V4_BITMAP)) {
+                if (fileId.getSubtype() == XiaomiActivityFileId.Subtype.SPORTS_FREESTYLE
+                        && hasSameFieldGroups(bytes, FREESTYLE_V3_BITMAP)) {
+                    // SPORTS_FREESTYLE v4 (strength, cross training, core): the v3 records with
+                    // the segment duration added to the segment header. One segment per set; the
+                    // band records nothing while the workout is paused between sets.
+                    //   13-byte segment header:
+                    //     offset 0-3:  int32 nr       — record count for this segment
+                    //     offset 4-7:  int32 ts       — segment start, unix seconds
+                    //     offset 8:    byte  segment  — 0xa1 or 0x20 observed
+                    //     offset 9-12: int32 duration — seconds, equals nr
+                    //   Checked on four workouts against the paired summary: the record count is
+                    //   the active seconds, the calories sum to the active calories and the HR
+                    //   column reproduces the summary min / max.
+                    expectedSignature = Arrays.copyOfRange(bytes, 8, 8 + FREESTYLE_V3_BITMAP.length);
+                    segmentHeaderSize = 13;
+                    recordSize = 4;
+                    tsPosition = 4;
+                    nrPosition = 0;
+                    layoutCode = 103; // synthetic: freestyle record shape
+                } else if (matchesBitmap(fileId, bytes, XiaomiActivityFileId.Subtype.SPORTS_ROWING, ROWING_V4_BITMAP)) {
                     // Rowing: FF FF (2-byte sig) + 13-byte segment header + 3-byte records
                     //   [hr][events][stroke_rate]. Multi-segment, alternating active/rest.
                     // Segment header layout:
@@ -703,7 +736,24 @@ public class WorkoutDetailsParser extends XiaomiActivityParser {
                 break;
             case 6:
                 // v6 reused across sport types. Dispatch by signature.
-                if (matchesBitmap(fileId, bytes, XiaomiActivityFileId.Subtype.SPORTS_TREADMILL, TREADMILL_V6_BITMAP)) {
+                if (fileId.getSubtype() == XiaomiActivityFileId.Subtype.SPORTS_JUMP_ROPING
+                        && hasSameFieldGroups(bytes, JUMP_ROPE_V6_BITMAP)) {
+                    // SPORTS_JUMP_ROPING v6: signature FF FB FF, 6-byte records decoded in case 114.
+                    //   13-byte segment header:
+                    //     offset 0-3:  int32 nr    — record count for this segment
+                    //     offset 4-7:  int32 ts    — segment start, unix seconds
+                    //     offset 8:    byte  phase — 0x81 = jumping, 0x82 = rest between sets
+                    //     offset 9-12: int32 jumps — jumps in this segment
+                    //   Checked against the paired summary: the segment jumps sum to its jumps, the
+                    //   records to its active seconds, their calories to its active calories, and
+                    //   the HR column reproduces its min / max.
+                    expectedSignature = Arrays.copyOfRange(bytes, 8, 8 + JUMP_ROPE_V6_BITMAP.length);
+                    segmentHeaderSize = 13;
+                    recordSize = 6;
+                    tsPosition = 4;
+                    nrPosition = 0;
+                    layoutCode = 114; // synthetic: jump-rope-v6 record shape
+                } else if (matchesBitmap(fileId, bytes, XiaomiActivityFileId.Subtype.SPORTS_TREADMILL, TREADMILL_V6_BITMAP)) {
                     // SPORTS_TREADMILL: Signature FF FF 8B FF (4 bytes), segment header 13 bytes,
                     // 12-byte records, decoded in case 6.
                     // Segment header layout:
@@ -735,18 +785,37 @@ public class WorkoutDetailsParser extends XiaomiActivityParser {
                 }
                 break;
             case 9:
-                // SPORTS_OUTDOOR_WALKING_V2 v9: 27-byte segment header like v8 (see
-                // parseRunWalkRecords), but 25-byte records that the v8 group sizes do not
-                // account for, so this bitmap is matched as a fixed signature.
-                expectedSignature = new byte[]{
-                        (byte) 0xFF, (byte) 0xFF, (byte) 0xF8, (byte) 0xBF,
-                        (byte) 0xFB, (byte) 0xBB, (byte) 0xBF
-                };
-                segmentHeaderSize = 27;
-                recordSize = 25;
-                tsPosition = 8;
-                nrPosition = 4;
-                layoutCode = 109;
+                if (fileId.getSubtype() == XiaomiActivityFileId.Subtype.SPORTS_TREADMILL
+                        && hasSameFieldGroups(bytes, TREADMILL_V9_BITMAP)) {
+                    // SPORTS_TREADMILL v9: signature FF FF 8B FF BB BF, 18-byte records decoded
+                    // in case 9.
+                    //   19-byte segment header:
+                    //     offset 0-3:   int32 nr       — record count for this segment
+                    //     offset 4-7:   int32 ts       — segment start, unix seconds
+                    //     offset 8:     byte  phase
+                    //     offset 9-12:  int32 distance — metres
+                    //     offset 13-16: int32 duration — seconds
+                    //     offset 17-18: int16 pace     — s/km
+                    expectedSignature = Arrays.copyOfRange(bytes, 8, 8 + TREADMILL_V9_BITMAP.length);
+                    segmentHeaderSize = 19;
+                    recordSize = 18;
+                    tsPosition = 4;
+                    nrPosition = 0;
+                } else if (matchesBitmap(fileId, bytes, XiaomiActivityFileId.Subtype.SPORTS_OUTDOOR_WALKING_V2, WALKING_V9_BITMAP)) {
+                    // SPORTS_OUTDOOR_WALKING_V2 v9: 27-byte segment header like v8 (see
+                    // parseRunWalkRecords), but 25-byte records that the v8 group sizes do not
+                    // account for, so the layout is keyed by the field groups of this bitmap.
+                    expectedSignature = Arrays.copyOfRange(bytes, 8, 8 + WALKING_V9_BITMAP.length);
+                    segmentHeaderSize = 27;
+                    recordSize = 25;
+                    tsPosition = 8;
+                    nrPosition = 4;
+                    layoutCode = 109;
+                } else {
+                    LOG.warn("Unknown v9 DETAILS signature: {}",
+                            GB.hexdump(bytes, 8, Math.min(WALKING_V9_BITMAP.length, bytes.length - 8)));
+                    return null;
+                }
                 break;
             default:
                 LOG.warn("Unable to parse workout details version {}", version);
@@ -772,6 +841,8 @@ public class WorkoutDetailsParser extends XiaomiActivityParser {
         buf.get(new byte[expectedSignature.length]); // skip signature
 
         final List<WorkoutDetailRecord> records = new ArrayList<>();
+        // Freestyle v4: whether the next record opens a new set, see the segment header below
+        boolean setPending = true;
 
         while (buf.position() < buf.limit()) {
             // Read segment header
@@ -795,22 +866,37 @@ public class WorkoutDetailsParser extends XiaomiActivityParser {
             LOG.debug("Segment: {} records starting at ts={}", nr, ts);
 
             // Per-segment interval metadata — only for layouts with confirmed phase semantics.
-            // Rowing v4: header offset 8 = phase (0x81 active / 0x82 rest), offset 9-12 = strokes.
+            // Rowing v4 and jump rope v6: header offset 8 = phase (0x81 active / 0x82 rest);
+            // rowing has the strokes at offset 9-12.
             // Stamped onto the first record of the segment so getActivityTrack can open one
             // ActivityTrack segment (→ FIT lap) per interval.
-            final boolean segmentedLayout = layoutCode == 4;
+            // Freestyle v4: header offset 8 has bit 7 clear when the workout was paused at the end
+            // of the segment. The band records nothing while paused, so the next segment opens a
+            // new set and the rest between sets is the gap in time. One set usually spans an 0xa1
+            // segment and a short 0x20 tail.
+            final boolean freestyleSets = layoutCode == 103 && version == 4;
+            final boolean opensSet = freestyleSets && setPending;
+            if (freestyleSets) {
+                final boolean pausedAtEnd = (segHdr.get(8) & 0x80) == 0;
+                setPending = pausedAtEnd || (setPending && nr == 0);
+            }
+            final boolean segmentedLayout = layoutCode == 4 || layoutCode == 114 || opensSet;
             ActivityTrack.SegmentIntensity segmentIntensity = null;
             Integer segmentStrokes = null;
-            if (segmentedLayout) {
+            if (opensSet) {
+                segmentIntensity = ActivityTrack.SegmentIntensity.ACTIVE;
+            } else if (segmentedLayout) {
                 final byte phase = segHdr.get(8);
                 segmentIntensity = phase == (byte) 0x81 ? ActivityTrack.SegmentIntensity.ACTIVE
                         : phase == (byte) 0x82 ? ActivityTrack.SegmentIntensity.REST
                         : ActivityTrack.SegmentIntensity.UNKNOWN;
-                final int strokes = segHdr.getInt(9);
+                final int strokes = layoutCode == 4 ? segHdr.getInt(9) : 0;
                 segmentStrokes = strokes > 0 ? strokes : null;
             }
             boolean firstInSegment = true;
             final int segmentFirstRecord = records.size();
+            // v1: altitude at the segment start, which the per-record height changes add up from
+            float altitude = version == 1 ? segHdr.getFloat(0) : 0;
 
             final int segmentEnd = buf.position() + nr * recordSize;
             if (segmentEnd > buf.limit()) {
@@ -887,44 +973,97 @@ public class WorkoutDetailsParser extends XiaomiActivityParser {
                         // its min / avg / max. No speed - that comes from the GPS track.
                         //   byte 0: calories in this second
                         //   byte 1: HR (uint8 bpm)
-                        //   byte 2: height change - bit 6 set = up, bits 0-5 = change in dm
+                        //   byte 2: height change, see addHeightChange
                         buf.get();
                         r.hr = buf.get() & 0xFF;
-                        buf.get();
+                        altitude = addHeightChange(altitude, buf.get());
+                        r.altitude = altitude;
                         break;
                     case 102:
-                        // SPORTS_OUTDOOR_WALKING_V1 v1: 4-byte record. Verified on two walks: steps,
-                        // calories and distance sum to the summary values, and the HR column
-                        // reproduces its min / max.
+                        // SPORTS_OUTDOOR_WALKING_V1 v1: 4-byte record. Verified on four walks (Redmi
+                        // Watch 2 Lite): steps, calories and distance sum to the summary values, and
+                        // the HR column reproduces its min / max. No cadence column.
                         //   byte 0: nibble-packed: high4=caloriesInc, low4=stepsInc
                         //   byte 1: HR (uint8 bpm)
-                        //   byte 2: height change - bit 6 set = up, bits 0-5 = change in dm
+                        //   byte 2: height change, see addHeightChange
                         //   byte 3: distanceInc (uint8 dm)
                     {
                         final int caloriesAndSteps = buf.get() & 0xFF;
                         r.steps = caloriesAndSteps & 0x0F;
+                        r.calories = caloriesAndSteps >> 4;
                         r.hr = buf.get() & 0xFF;
-                        buf.get();
-                        buf.get();
+                        altitude = addHeightChange(altitude, buf.get());
+                        r.altitude = altitude;
+                        r.distanceDm = buf.get() & 0xFF;
                         break;
                     }
                     case 103:
-                        // v3 FREESTYLE (Mi Band 8). 4-byte record: HR at byte 0, byte 1 events/flags,
-                        // bytes 2-3 unknown (mostly zero; occasional small values).
+                        // FREESTYLE v3 (Mi Band 8) and v4: 4-byte record.
+                        //   byte 0: HR (bpm)
+                        //   byte 1: calories in this second
+                        //   bytes 2-3: reserved
                         r.hr = buf.get() & 0xFF;
-                        buf.get(); // events/flags
-                        buf.get(); // unknown
-                        buf.get(); // unknown
+                        r.calories = buf.get() & 0xFF;
+                        buf.getShort(); // reserved (2 bytes)
                         break;
+                    case 114:
+                        // SPORTS_JUMP_ROPING v6: 6-byte record.
+                        //   byte 0:    HR (bpm)
+                        //   byte 1:    calories in this second
+                        //   bytes 2-3: jump rate (uint16, jumps/min); its peak is within 1 of the
+                        //              summary best rate
+                        //   byte 4:    reserved
+                        //   byte 5:    jumps in this second in bits 5-0, bits 7-6 reserved
+                        r.hr = buf.get() & 0xFF;
+                        r.calories = buf.get() & 0xFF;
+                        r.cadence = buf.getShort() & 0xFFFF;
+                        buf.get(); // reserved (1 byte)
+                        buf.get(); // jumps
+                        break;
+                    case 9:
+                        // SPORTS_TREADMILL v9: 18-byte record. Checked against the paired summary:
+                        // steps, distance and calories sum to its values, the HR column reproduces
+                        // its min / max and the cadence peak equals its max cadence.
+                        //   byte 0:      calories in the high nibble, steps in the low nibble
+                        //   byte 1:      HR (bpm)
+                        //   byte 2:      distance covered in that second (uint8, dm)
+                        //   byte 3:      stride (cm)
+                        //   bytes 4-8:   reserved
+                        //   byte 9:      cadence (steps/min)
+                        //   bytes 10-11: pace (uint16, s/km)
+                        //   bytes 12-17: reserved
+                    {
+                        final int caloriesAndSteps = buf.get() & 0xFF;
+                        r.calories = caloriesAndSteps >> 4;
+                        r.steps = caloriesAndSteps & 0x0F;
+                        r.hr = buf.get() & 0xFF;
+                        r.distanceDm = buf.get() & 0xFF;
+                        buf.get();    // stride
+                        buf.get(new byte[5]); // reserved (5 bytes)
+                        r.cadence = buf.get() & 0xFF;
+                        r.paceSecPerKm = buf.getShort() & 0xFFFF;
+                        buf.get(new byte[6]); // reserved (6 bytes)
+                        break;
+                    }
                     case 205:
-                        // SPORTS_TREADMILL v5: 8-byte record.
-                        buf.get();                       // reserved (1 byte)
+                        // SPORTS_TREADMILL v5: 8-byte record. Checked against the paired summary:
+                        // the step and calorie nibbles sum to its steps and calories, and
+                        // steps x stride matches the distance byte.
+                        //   byte 0:    calories in the high nibble, steps in the low nibble
+                        //   byte 1:    HR (bpm)
+                        //   byte 2:    distance covered in that second (uint8, dm)
+                        //   byte 3:    stride (cm)
+                        //   bytes 4-7: reserved
+                    {
+                        final int caloriesAndSteps = buf.get() & 0xFF;
+                        r.calories = caloriesAndSteps >> 4;
+                        r.steps = caloriesAndSteps & 0x0F;
                         r.hr = buf.get() & 0xFF;
-                        buf.get();                       // reserved (1 byte)
-                        // Belt speed shown on the treadmill display, in units of 0.1 km/h.
-                        r.speedRaw = buf.get() & 0xFF;
-                        buf.getInt();                    // reserved (4 bytes)
+                        r.distanceDm = buf.get() & 0xFF;
+                        r.stepLengthCm = buf.get() & 0xFF;
+                        buf.getInt();
                         break;
+                    }
                     case 111:
                         // SPORTS_ELLIPTICAL v3: 3-byte record. Checked against the paired summary:
                         // the step nibbles sum to its steps and the cadence peak equals its max.
@@ -982,8 +1121,198 @@ public class WorkoutDetailsParser extends XiaomiActivityParser {
                 ts++;
             }
             setSpeedFromDistance(records, segmentFirstRecord);
+            if (layoutCode == 205) {
+                setCadenceFromSteps(records, segmentFirstRecord);
+            }
         }
 
         return records;
+    }
+
+    /// Sets {@link WorkoutDetailRecord#cadence} from the steps of the {@link #CADENCE_WINDOW}
+    /// records up to each one, for layouts that record steps but no cadence (treadmill v5). The
+    /// peak over a 10 s window equals the summary max cadence on the captured run.
+    private static void setCadenceFromSteps(final List<WorkoutDetailRecord> records, final int first) {
+        int windowSteps = 0;
+        for (int i = first; i < records.size(); i++) {
+            final Integer steps = records.get(i).steps;
+            windowSteps += steps != null ? steps : 0;
+            if (i - CADENCE_WINDOW >= first) {
+                final Integer dropped = records.get(i - CADENCE_WINDOW).steps;
+                windowSteps -= dropped != null ? dropped : 0;
+            }
+            final int seconds = Math.min(CADENCE_WINDOW, i - first + 1);
+            records.get(i).cadence = windowSteps * 60 / seconds;
+        }
+    }
+
+    /**
+     * Applies the v1 height change byte of a record, as the official app does:
+     * bit 7 marks a whole kilometre and is ignored, bit 6 set means up, bits 0-5 are the
+     * change in dm.
+     */
+    private static float addHeightChange(final float altitude, final byte heightChange) {
+        final float change = (heightChange & 0x3F) / 10f;
+        return (heightChange & 0x40) != 0 ? altitude + change : altitude - change;
+    }
+
+    /**
+     * Parse a pool-swimming DETAILS file ({@code _01_09_00_v3.bin}).
+     *
+     * <p>Binary layout (little-endian):
+     * <pre>
+     *   bytes  0- 6  fileId   (7 bytes; bytes 0-3 = workout start timestamp)
+     *   byte   7     padding  (0x00)
+     *   bytes  8-14  pool-specific header (7 bytes; bytes 8-10 = signature 0xFF 0xFE 0x1F)
+     *   bytes 15-18  first lap start timestamp
+     *   byte  19     0x00 separator
+     *   bytes 20..   alternating swim-lap blocks (variable size) and rest blocks (10 bytes)
+     *   last 4 bytes CRC32
+     * </pre>
+     *
+     * <p>Each <b>swim-lap block</b> starts with a LE uint32 lap-end timestamp, followed by
+     * per-lap metadata (swim style at +4, stroke count at +7, other fields), a contiguous
+     * HR array (uint8 bpm values in [60, 220]), and a flag byte (0x00 = no rest follows,
+     * 0x01 = a 10-byte rest block follows).
+     *
+     * <p>Each <b>rest block</b> (exactly 10 bytes) carries the same start timestamp as the
+     * preceding swim block and marks a wall-rest between laps.
+     */
+    @Nullable
+    private static List<WorkoutDetailRecord> parsePoolSwimmingRecords(
+            final XiaomiActivityFileId fileId, final byte[] bytes) {
+
+        if (bytes.length < 24) {
+            LOG.warn("Pool swimming DETAILS too short: {} bytes", bytes.length);
+            return null;
+        }
+
+        final ByteBuffer buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
+        final int dataEnd = bytes.length - 4; // strip CRC32
+
+        // bytes 0-3: workout start timestamp (also the first lap start)
+        final long startTs = buf.getInt(0) & 0xFFFFFFFFL;
+        final long maxTs = startTs + 7200L; // 2-hour upper bound for timestamp scan
+
+        // Phase 1: collect block-start offsets by scanning for in-workout timestamps.
+        // The first lap-start record is always at offset 15; swim/rest blocks follow from 20.
+        final List<Integer> blockOffsets = new ArrayList<>();
+        blockOffsets.add(15);
+        for (int i = 20; i <= dataEnd - 4; i++) {
+            final long val = buf.getInt(i) & 0xFFFFFFFFL;
+            if (val >= startTs && val <= maxTs) {
+                if (i - blockOffsets.get(blockOffsets.size() - 1) >= 4) {
+                    blockOffsets.add(i);
+                }
+            }
+        }
+
+        if (blockOffsets.size() < 2) {
+            LOG.warn("Pool swimming DETAILS: no lap blocks found");
+            return null;
+        }
+
+        // Phase 2: decode each block.
+        final List<WorkoutDetailRecord> records = new ArrayList<>();
+        // Tracks the start of the lap currently being decoded.
+        long currentLapStartTs = startTs;
+
+        for (int bi = 1; bi < blockOffsets.size(); bi++) {
+            final int offset = blockOffsets.get(bi);
+            final int nextOffset = (bi + 1 < blockOffsets.size())
+                    ? blockOffsets.get(bi + 1) : dataEnd;
+            final int blockSize = nextOffset - offset;
+
+            if (blockSize < 5) {
+                LOG.warn("Pool swimming DETAILS: block at {} too small ({} bytes), skipping",
+                        offset, blockSize);
+                continue;
+            }
+
+            final long blockTs = buf.getInt(offset) & 0xFFFFFFFFL;
+
+            if (blockSize == 10) {
+                // Rest block: marks a wall-rest after the preceding swim lap.
+                // Emit a REST segment starting at the current lap-start (= swim-lap end).
+                // currentLapStartTs is left unchanged so the next swim block correctly
+                // measures its lap duration from the rest-block timestamp.
+                final WorkoutDetailRecord restRec = new WorkoutDetailRecord();
+                restRec.ts = (int) currentLapStartTs;
+                restRec.segmentStart = true;
+                restRec.segmentIntensity = ActivityTrack.SegmentIntensity.REST;
+                records.add(restRec);
+            } else {
+                // Swim-lap block.
+                // Per-block layout (relative to block start):
+                //   +0-3: lap end timestamp (LE uint32) — also the next lap start
+                //   +4:   swim style (uint8: 1=freestyle, 2=backstroke, 3=breaststroke, 4=butterfly)
+                //   +5-6: uint16 LE — not yet decoded
+                //   +7:   stroke count for this lap (uint8)
+                //   +8..: remaining metadata (variable; mostly zeroed)
+                //   ..  : HR array — contiguous bytes in [60, 220] bpm
+                //   N-1:  flag (0x00 = no rest follows, 0x01 = rest block follows)
+                final long lapEndTs = blockTs;
+                final int lapDurationSec = (int) (lapEndTs - currentLapStartTs);
+
+                if (lapDurationSec <= 0) {
+                    LOG.warn("Pool swimming DETAILS: non-positive lap duration at offset {}: {}s",
+                            offset, lapDurationSec);
+                    currentLapStartTs = lapEndTs;
+                    continue;
+                }
+
+                final int strokeCount = (offset + 7 < bytes.length)
+                        ? bytes[offset + 7] & 0xFF : 0;
+
+                // Locate HR data: first run of >= 10 consecutive bytes in [60, 220].
+                int hrStart = -1;
+                int runStart = -1;
+                int runLen = 0;
+                final int flagByteOffset = offset + blockSize - 1;
+                for (int j = offset + 4; j < flagByteOffset; j++) {
+                    final int b = bytes[j] & 0xFF;
+                    if (b >= 60 && b <= 220) {
+                        if (runStart < 0) runStart = j;
+                        if (++runLen >= 10 && hrStart < 0) {
+                            hrStart = runStart;
+                        }
+                    } else {
+                        runStart = -1;
+                        runLen = 0;
+                    }
+                }
+
+                // Segment-start record for this lap.
+                final WorkoutDetailRecord segStart = new WorkoutDetailRecord();
+                segStart.ts = (int) currentLapStartTs;
+                segStart.segmentStart = true;
+                segStart.segmentIntensity = ActivityTrack.SegmentIntensity.ACTIVE;
+                segStart.segmentStrokes = strokeCount > 0 ? strokeCount : null;
+                records.add(segStart);
+
+                // HR records: timestamps distributed evenly across the lap duration.
+                if (hrStart >= 0) {
+                    final int hrCount = flagByteOffset - hrStart;
+                    for (int i = 0; i < hrCount; i++) {
+                        final int hr = bytes[hrStart + i] & 0xFF;
+                        if (hr < 30 || hr > 220) {
+                            continue;
+                        }
+                        final int hrTs = (int) (currentLapStartTs
+                                + (long) i * lapDurationSec / hrCount);
+                        final WorkoutDetailRecord hrRec = new WorkoutDetailRecord();
+                        hrRec.ts = hrTs;
+                        hrRec.hr = hr;
+                        records.add(hrRec);
+                    }
+                } else {
+                    LOG.debug("Pool swimming DETAILS: no HR data in lap block at offset {}", offset);
+                }
+
+                currentLapStartTs = lapEndTs;
+            }
+        }
+
+        return records.isEmpty() ? null : records;
     }
 }

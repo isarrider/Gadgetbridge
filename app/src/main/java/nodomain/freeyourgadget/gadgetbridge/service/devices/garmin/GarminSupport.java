@@ -197,7 +197,7 @@ import static nodomain.freeyourgadget.gadgetbridge.proto.garmin.GdiFileAccess.Tr
 
 public class GarminSupport extends AbstractBTLESingleDeviceSupport implements ICommunicator.Callback {
     private static final Logger LOG = LoggerFactory.getLogger(GarminSupport.class);
-    private final ProtocolBufferHandler protocolBufferHandler;
+    final ProtocolBufferHandler protocolBufferHandler;
     private final NotificationsHandler notificationsHandler;
     private final FileTransferHandler fileTransferHandler;
     private final Queue<FileToDownload> filesToDownload;
@@ -237,10 +237,10 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
             }
             switch (action) {
                 case ACTION_APP_IS_IN_FOREGROUND:
-                    sendOutgoingMessage("set foreground", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.HOST_DID_ENTER_FOREGROUND, 0));
+                    sendOutgoingMessage("set foreground", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.HOST_DID_ENTER_FOREGROUND, null));
                     break;
                 case ACTION_APP_IS_IN_BACKGROUND:
-                    sendOutgoingMessage("set background", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.HOST_DID_ENTER_BACKGROUND, 0));
+                    sendOutgoingMessage("set background", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.HOST_DID_ENTER_BACKGROUND, null));
                     break;
             }
         }
@@ -326,10 +326,8 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
         if (newSyncProtocol() && directoryEntry.getFiletype() != FileType.FILETYPE.DEVICE_XML) {
             if (directoryEntry.getFiletype() == FileType.FILETYPE.DIRECTORY) {
                 LOG.debug("Got directory entry, syncing with new protocol");
-                sendProtobufRequest("request file list",
-                        Smart.newBuilder().setFileAccessService(
-                                protocolBufferHandler.getFileSyncServiceHandler().requestFileList()
-                        ).build());
+                sendProtobufRequest("request V2 file list",
+                        protocolBufferHandler.getFileSyncServiceHandler().requestFileList());
                 return;
             }
             LOG.warn("Ignoring directory entry {} in new sync protocol", directoryEntry.getFileName());
@@ -357,7 +355,7 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
 
     @Override
     public GarminPrefs getDevicePrefs() {
-        return new GarminPrefs(GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()), gbDevice);
+        return new GarminPrefs(GBApplication.getDeviceSpecificSharedPrefs(getDevice().getAddress()), getDevice());
     }
 
     @NonNull
@@ -373,7 +371,7 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
         }
 
         if (getDevicePrefs().getBoolean(PREF_ALLOW_HIGH_MTU, true)) {
-            builder.requestMtu(515);
+            builder.requestMtu(517);
         }
 
         final CommunicatorV2 communicatorV2 = new CommunicatorV2(this);
@@ -570,11 +568,11 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
                 sendProtobufRequest("init realtime settings", Smart.newBuilder()
                         .setRealtimeSettingsService(
                             GdiRealtimeSettings.RealtimeSettingsService.newBuilder()
-                                        .setInitRequest(
-                                            GdiRealtimeSettings.InitRequest.newBuilder()
-                                                        .setLanguage(localeString.length() == 5 ? localeString : "en_US")
-                                                        .setRegion("us") // FIXME choose region
-                                        )
+                                        .setStartUpDataRequest(
+                                             GdiRealtimeSettings.StartUpDataRequest.newBuilder()
+                                                         .setAppLocale(localeString.length() == 5 ? localeString : "en_US")
+                                                         .setAppConsentCountry("us") // FIXME choose region
+                                         )
                         )
                         .build());
             }
@@ -631,7 +629,7 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
                     try (DBHandler handler = GBApplication.acquireDB()) {
                         final DaoSession session = handler.getDaoSession();
 
-                        final PendingFileProvider pendingFileProvider = new PendingFileProvider(gbDevice, session);
+                        final PendingFileProvider pendingFileProvider = new PendingFileProvider(getDevice(), session);
                         pendingFileProvider.addPendingFile(fileDownloadedDeviceEvent.localPath);
                     } catch (final Exception e) {
                         GB.toast(getContext(), "Error saving pending file", Toast.LENGTH_LONG, GB.ERROR, e);
@@ -644,14 +642,14 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
             } else if (fileDownloadedDeviceEvent.localPath != null) {
                 LOG.debug("ZIP DOWNLOAD COMPLETE {}", fileDownloadedDeviceEvent.localPath);
                 final File zipFile = new File(fileDownloadedDeviceEvent.localPath);
-                if (gbDevice.isBusy()) {
+                if (getDevice().isBusy()) {
                     transferNotification.incrementTotalProgress(zipFile.length());
                 }
 
                 try (DBHandler handler = GBApplication.acquireDB()) {
                     final DaoSession session = handler.getDaoSession();
 
-                    final PendingFileProvider pendingFileProvider = new PendingFileProvider(gbDevice, session);
+                    final PendingFileProvider pendingFileProvider = new PendingFileProvider(getDevice(), session);
                     pendingFileProvider.addPendingFile(fileDownloadedDeviceEvent.localPath);
                 } catch (final Exception e) {
                     GB.toast(getContext(), "Error saving pending file", Toast.LENGTH_LONG, GB.ERROR, e);
@@ -676,7 +674,7 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
         LOG.debug("Got pushed file {}", file);
 
         try (DBHandler handler = GBApplication.acquireDB()) {
-            final PendingFileProvider pendingFileProvider = new PendingFileProvider(gbDevice, handler.getDaoSession());
+            final PendingFileProvider pendingFileProvider = new PendingFileProvider(getDevice(), handler.getDaoSession());
             pendingFileProvider.addPendingFile(file.getAbsolutePath());
         } catch (final Exception e) {
             GB.toast(getContext(), "Error saving pending file", Toast.LENGTH_LONG, GB.ERROR, e);
@@ -698,6 +696,45 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
         return getDevicePrefs().getBoolean(PREF_KEEP_ACTIVITY_DATA_ON_DEVICE, false);
     }
 
+    /// Workaround for issue Freeyourgadget/Gadgetbridge#7635 until V2 sync is properly implemented (CutWellnessFilesRequest):
+    ///
+    /// Don't archive MONITOR or METRIC files if they are younger than 25 hours.
+    /// 24 hours might be insufficient due to DST cut-overs and international travel.
+    @VisibleForTesting
+    static boolean shouldArchiveFile(@Nullable GdiFileAccess.ItemReference gdiFile, final long currentTimeMillis) {
+        if (gdiFile == null) {
+            return false;
+        } else if (gdiFile.hasDataType()) {
+            final GdiFileAccess.DataType dataType = gdiFile.getDataType();
+            if (dataType.hasGdxmlString()) {
+                final String typeName = dataType.getGdxmlString();
+                final FileType.FILETYPE filetype = FileType.FILETYPE.findByTypeName(typeName);
+                if (filetype != null) {
+                    if (filetype == FileType.FILETYPE.DEVICE_XML) {
+                        return false;
+                    } else if (filetype == FileType.FILETYPE.MONITOR || filetype == FileType.FILETYPE.METRICS) {
+                        if (!gdiFile.hasModifiedTime()) {
+                            return false;
+                        }
+
+                        final int modifiedTime = gdiFile.getModifiedTime();
+                        if (modifiedTime == 0) {
+                            return false;
+                        }
+
+                        final long fileTimeMillis = GarminTimeUtils.garminTimestampToJavaMillis(modifiedTime);
+                        final long fileAgeMillis = currentTimeMillis - fileTimeMillis;
+                        final long minAge = TimeUnit.HOURS.toMillis(25);
+                        boolean archive = (fileAgeMillis >= minAge);
+                        return archive;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+
     @Override
     public void onFetchRecordedData(final int dataTypes) {
         if (dataTypes == RecordedDataTypes.TYPE_DEBUGLOGS) {
@@ -710,36 +747,26 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
             requestBatteryUpdate();
         }
 
-        if (newSyncProtocol() && !getDevicePrefs().getBoolean(PREF_GARMIN_LEGACY_SYNC_FLUSH, true)) {
-            // #6700 - Some firmwares will freeze on the legacy sync request
-            LOG.warn("Legacy sync flush is disabled - requesting file list directly");
-            sendProtobufRequest("directly request file list",
-                Smart.newBuilder().setFileAccessService(
-                    protocolBufferHandler.getFileSyncServiceHandler().requestFileList()
-                ).build());
-            return;
-        }
-
         if (this.supportedFileTypeList.isEmpty() && !newSyncProtocol()) {
-            LOG.warn("No known supported file types");
+            LOG.warn("No known supported file types (sync-F-1)");
             return;
         }
 
         // FIXME respect dataTypes?
 
+        final GFDIMessage download = fileTransferHandler.nextSyncStep(FileTransferHandler.FileFetchState.GB_PULL);
+
         if (rfcommListener != null && rfcommListener.isConnected()) {
             // This device only lists files over RFCOMM. When the link is down, the BLE fetch
             // below returns no FIT files and onDirectoryWithoutFitFiles() requests the link.
-            final GFDIMessage download = fileTransferHandler.initiateDownload();
             if (download != null) {
+                LOG.info("init sync via RFCOMM (sync-F-2)");
                 rfcommListener.sendMessage(download.getOutgoingMessage());
             }
             return;
         }
 
-        // We initiate download here even in the new sync protocol so that the watch "flushes" the data
-        // otherwise we might get incomplete monitor files
-        sendOutgoingMessage("fetch recorded data", fileTransferHandler.initiateDownload());
+        sendOutgoingMessage("init sync (sync-F-3)", download);
 
         //TODO: ask the watch to initiate the sync? Something like:
         //        sendOutgoingMessage("set sync ready", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.SYNC_READY, 0));
@@ -747,7 +774,8 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
     }
 
     public boolean newSyncProtocol() {
-        return getDevicePrefs().getBoolean(PREF_NEW_SYNC_PROTOCOL, false);
+        boolean capable = getCoordinator().supports(getDevice(), GarminCapability.SYNC_2);
+        return capable && getDevicePrefs().getBoolean(PREF_NEW_SYNC_PROTOCOL, capable);
     }
 
     public boolean mlrEnabled() {
@@ -1103,7 +1131,7 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
             return;
         }
         LOG.info("Directory lists no FIT files, falling back to RFCOMM file transfer");
-        GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()).edit()
+        GBApplication.getDeviceSpecificSharedPrefs(getDevice().getAddress()).edit()
                 .putBoolean(GarminPreferences.PREF_GARMIN_RFCOMM_FILE_TRANSFER, true)
                 .apply();
         rfcommListener = new GarminRfcommListener(this, classicAddress);
@@ -1115,11 +1143,11 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
         LOG.info("RFCOMM link initialized");
         sendOutgoingMessage("rfcomm: request supported file types", new SupportedFileTypesMessage());
         sendDeviceSettings();
-        sendOutgoingMessage("rfcomm: set sync ready", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.SYNC_READY, 0));
+        sendOutgoingMessage("rfcomm: set sync ready", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.SYNC_READY, null));
     }
 
     private void completeInitialization() {
-        if (gbDevice.getState() == GBDevice.State.INITIALIZED) {
+        if (getDevice().getState() == GBDevice.State.INITIALIZED) {
             LOG.error("completeInitialization() was called, but the device is already initialized. This should never happen! Please report this to the project.");
             LOG.warn("preventing double initialization");
             return;
@@ -1131,22 +1159,28 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
             onSetTime();
         }
         //following is needed for vivomove style
-        sendOutgoingMessage("set sync ready", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.SYNC_READY, 0));
+        sendOutgoingMessage("set sync ready", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.SYNC_READY, null));
 
         requestBatteryUpdate();
         onAppInfoReq(GdiInstalledApps.AppType.WATCH_APP);
 
 
-        gbDevice.setUpdateState(GBDevice.State.INITIALIZED, getContext());
+        getDevice().setUpdateState(GBDevice.State.INITIALIZED, getContext());
 
 
         if (mFirstConnect) {
             // sendOutgoingMessage("set pair start", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.PAIR_START, 0));
-            sendOutgoingMessage("set pair complete", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.PAIR_COMPLETE, 0));
-            sendOutgoingMessage("set sync complete", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.SYNC_COMPLETE, 0));
-            // sendOutgoingMessage("set tutorial complete", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.TUTORIAL_COMPLETE, 0));
-            sendOutgoingMessage("set setup wizard complete", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.SETUP_WIZARD_COMPLETE, 0));
+            sendOutgoingMessage("set pair complete", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.PAIR_COMPLETE, null));
+            sendOutgoingMessage("set sync complete", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.SYNC_COMPLETE, null));
+            // sendOutgoingMessage("set tutorial complete", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.TUTORIAL_COMPLETE, null));
+            sendOutgoingMessage("set setup wizard complete", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.SETUP_WIZARD_COMPLETE, null));
             this.mFirstConnect = false;
+        }
+
+        // A reconnect drops the realtime registrations on the watch; restore them for an ongoing tracking.
+        if (sleepAsAndroidSender != null && sleepAsAndroidSender.isTrackingOngoing()) {
+            LOG.info("Sleep as Android tracking is ongoing, enabling realtime data again");
+            toggleSleepAsAndroidRealtimeData(true);
         }
     }
 
@@ -1299,7 +1333,7 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
             try (DBHandler handler = GBApplication.acquireDbReadOnly()) {
                 final DaoSession session = handler.getDaoSession();
 
-                final PendingFileProvider pendingFileProvider = new PendingFileProvider(gbDevice, session);
+                final PendingFileProvider pendingFileProvider = new PendingFileProvider(getDevice(), session);
 
                 filesToProcess = pendingFileProvider.getAllPendingFiles()
                         .stream()
@@ -1350,7 +1384,7 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
     @VisibleForTesting
     void finishFileSync() {
         // FIXME: This should probably only happen after exploresync also finishes
-        sendOutgoingMessage("set sync complete", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.SYNC_COMPLETE, 0));
+        sendOutgoingMessage("set sync complete", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.SYNC_COMPLETE, null));
 
         getDevice().unsetBusyTask();
         GB.signalActivityDataFinish(getDevice());
@@ -1385,12 +1419,12 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
 
     @Override
     public void onSetTime() {
-        sendOutgoingMessage("set time", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.TIME_UPDATED, 0));
+        sendOutgoingMessage("set time", new SystemEventMessage(SystemEventMessage.GarminSystemEventType.TIME_UPDATED, null));
     }
 
     @Override
     public void onFindDevice(boolean start) {
-        if (!getCoordinator().supportsFindDevice(gbDevice)){
+        if (!getCoordinator().supportsFindDevice(getDevice())){
             LOG.warn("onFindDevice: supportsFindDevice=false");
             return;
         }
@@ -1416,7 +1450,7 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
             LOG.warn("SaA sender not initialized, dropping {}", action);
             return;
         }
-        if (!gbDevice.isInitialized()) {
+        if (!getDevice().isInitialized()) {
             LOG.warn("Device not initialized, dropping SaA action {}", action);
             return;
         }
@@ -1826,21 +1860,21 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
             sendProtobufRequest("get settings screen " + screenId,
                     Smart.newBuilder()
                             .setRealtimeSettingsService(GdiRealtimeSettings.RealtimeSettingsService.newBuilder()
-                                    .setDefinitionRequest(
-                                        GdiRealtimeSettings.ScreenDefinitionRequest.newBuilder()
-                                                    .setScreenId(screenId)
-                                                    .setUnk2(0)
-                                                    .setLocale(localeString.length() == 5 ? localeString : "en_US")
-                                    )
+                                    .setCompositionRequest(
+                                         GdiRealtimeSettings.CompositionRequest.newBuilder()
+                                                     .setCompositionId(screenId)
+                                                     .setDepth(0)
+                                                     .setAppLocale(localeString.length() == 5 ? localeString : "en_US")
+                                     )
                             ).build());
 
             sendProtobufRequest("get settings state " + screenId,
                     Smart.newBuilder()
                             .setRealtimeSettingsService(GdiRealtimeSettings.RealtimeSettingsService.newBuilder()
-                                    .setStateRequest(
-                                        GdiRealtimeSettings.ScreenStateRequest.newBuilder()
-                                                    .setScreenId(screenId)
-                                    )
+                                    .setSettingsRequest(
+                                         GdiRealtimeSettings.SettingsRequest.newBuilder()
+                                                     .setCompositionId(screenId)
+                                     )
                             ).build());
         }
     }
@@ -2141,7 +2175,7 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
                     LOG.debug("Dumped inflated bytes to {}", file.getAbsolutePath());
 
                     try {
-                        final FitImporter fitImporter = new FitImporter(getContext(), gbDevice);
+                        final FitImporter fitImporter = new FitImporter(getContext(), getDevice());
                         fitImporter.importFile(file, false);
                     } catch (final Exception e) {
                         LOG.error("Failed to parse file as fit", e);
@@ -2201,7 +2235,7 @@ public class GarminSupport extends AbstractBTLESingleDeviceSupport implements IC
                     }
                 }
 
-                if (gdiFile != null && !getKeepActivityDataOnDevice()) { // delete file from watch upon successful download
+                if (shouldArchiveFile(gdiFile, System.currentTimeMillis()) && !getKeepActivityDataOnDevice()) { // delete file from watch upon successful download
                     final GdiFileAccess.Service syncedCommand = protocolBufferHandler.getFileSyncServiceHandler()
                             .markSynced(gdiFile);
                     if (syncedCommand != null) {

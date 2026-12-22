@@ -39,7 +39,6 @@ import static nodomain.freeyourgadget.gadgetbridge.devices.moyoung.MoyoungConsta
 import static nodomain.freeyourgadget.gadgetbridge.devices.moyoung.MoyoungConstants.PREF_MOYOUNG_WATCH_FACE;
 import static nodomain.freeyourgadget.gadgetbridge.util.GBPrefs.DEVICE_CONNECT_BY_TRIGGER;
 
-import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.content.BroadcastReceiver;
@@ -999,6 +998,7 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
         addPreferenceHandlerFor(PREF_NOTHING_EAR1_ULTRA_BASS_ENABLED);
         addPreferenceHandlerFor(PREF_NOTHING_EAR1_ULTRA_BASS_LEVEL);
         addPreferenceHandlerFor(PREF_NOTHING_EAR1_SPATIAL_AUDIO);
+        addPreferenceHandlerFor(PREF_NOTHING_EAR1_LDAC);
 
         addPreferenceHandlerFor(PREF_HUAWEI_FREEBUDS_INEAR);
         addPreferenceHandlerFor(PREF_HUAWEI_FREEBUDS_AUDIOMODE);
@@ -1160,6 +1160,8 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
         addPreferenceHandlerFor(PREF_WORKOUT_DETECTION_CATEGORIES);
         addPreferenceHandlerFor(PREF_WORKOUT_DETECTION_ALERT);
         addPreferenceHandlerFor(PREF_WORKOUT_DETECTION_SENSITIVITY);
+        addPreferenceHandlerFor(DeviceSettingsPreferenceConst.PREF_WORKOUT_AUTO_PAUSE);
+        addPreferenceHandlerFor(DeviceSettingsPreferenceConst.PREF_WORKOUT_AUTO_END);
 
         addPreferenceHandlerFor(PREF_GPS_MODE_PRESET);
         addPreferenceHandlerFor(PREF_GPS_BAND);
@@ -1585,9 +1587,9 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
         final EditTextPreference calendarLookahead = findPreference(DeviceSettingsPreferenceConst.PREF_CALENDAR_LOOKAHEAD_DAYS);
         if (calendarLookahead != null) {
             setInputTypeFor(DeviceSettingsPreferenceConst.PREF_CALENDAR_LOOKAHEAD_DAYS, InputType.TYPE_CLASS_NUMBER);
-            calendarLookahead.setSummaryProvider(new GBSimpleSummaryProvider(
-                    requireContext().getString(R.string.pref_summary_calendar_lookahead, "7"),
-                    R.string.pref_summary_calendar_lookahead
+            calendarLookahead.setSummaryProvider(GBSimpleSummaryProvider.withPluralTemplate(
+                    requireContext().getResources().getQuantityString(R.plurals.pref_summary_calendar_lookahead, 7, 7),
+                    R.plurals.pref_summary_calendar_lookahead
             ));
         }
 
@@ -1599,8 +1601,6 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
         setInputTypeFor(DeviceSettingsPreferenceConst.PREF_RESERVER_ALARMS_CALENDAR, InputType.TYPE_CLASS_NUMBER);
         setInputTypeFor(DeviceSettingsPreferenceConst.PREF_RESERVE_REMINDERS_CALENDAR, InputType.TYPE_CLASS_NUMBER);
         setInputTypeFor(DeviceSettingsPreferenceConst.PREF_INACTIVITY_THRESHOLD, InputType.TYPE_CLASS_NUMBER);
-        setInputTypeFor(DeviceSettingsPreferenceConst.PREF_DEVICE_GPS_UPDATE_INTERVAL, InputType.TYPE_CLASS_NUMBER);
-        setInputTypeFor(DeviceSettingsPreferenceConst.PREF_BANGLEJS_TEXT_BITMAP_SIZE, InputType.TYPE_CLASS_NUMBER);
         setInputTypeFor(DeviceSettingsPreferenceConst.PREF_AUTO_REPLY_INCOMING_CALL_DELAY, InputType.TYPE_CLASS_NUMBER);
         setInputTypeFor(DeviceSettingsPreferenceConst.PREF_NAVIGATION_UPDATE_RATE, InputType.TYPE_CLASS_NUMBER);
         setInputTypeFor("hplus_screentime", InputType.TYPE_CLASS_NUMBER);

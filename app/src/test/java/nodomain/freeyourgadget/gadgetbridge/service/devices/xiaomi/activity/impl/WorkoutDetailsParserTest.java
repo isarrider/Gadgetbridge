@@ -31,6 +31,7 @@ import java.util.List;
 
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityPoint;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityTrack;
+import nodomain.freeyourgadget.gadgetbridge.model.GPSCoordinate;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiActivityFileId;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.impl.WorkoutDetailsParser.WorkoutDetailRecord;
 import nodomain.freeyourgadget.gadgetbridge.util.CheckSums;
@@ -672,12 +673,11 @@ public class WorkoutDetailsParserTest {
      * Build a treadmill-v5 DETAILS payload. Distinct signature on the same version 5 as the
      * cycling layout, so it needs its own builder. Single segment, no record-count field in
      * the 115-byte header (parser falls back to consuming the whole buffer); start ts lives at
-     * header offset 2. Each record is 8 bytes: [reserved][hr][reserved][speed][4×reserved],
-     * where speed is in units of 0.1 km/h.
+     * header offset 2.
      *
-     * @param records each element is {hr, speed01kmh}
+     * @param records 8-byte records as hex
      */
-    private static byte[] buildTreadmillV5Bytes(final int startTs, final int[][] records) {
+    private static byte[] buildTreadmillV5Bytes(final int startTs, final String... records) {
         final byte[] signature = {(byte) 0xEC, (byte) 0xCC, (byte) 0x80, (byte) 0x28, (byte) 0x06};
         final int segmentHeaderSize = 115;
         final int recordSize = 8;
@@ -694,12 +694,8 @@ public class WorkoutDetailsParserTest {
         ByteBuffer.wrap(hdr).order(ByteOrder.LITTLE_ENDIAN).putInt(2, startTs);
         buf.put(hdr);
 
-        for (final int[] rec : records) {
-            buf.put((byte) 0);          // reserved
-            buf.put((byte) rec[0]);     // hr
-            buf.put((byte) 0);          // reserved
-            buf.put((byte) rec[1]);     // speed (0.1 km/h)
-            buf.putInt(0);              // reserved
+        for (final String rec : records) {
+            buf.put(hex(rec));
         }
 
         final byte[] arr = buf.array();
@@ -707,51 +703,61 @@ public class WorkoutDetailsParserTest {
         return buf.array();
     }
 
+    /// Mi Band 8 treadmill run, 21 Jun 2026 (#6335): six consecutive records.
+    private static final String[] TREADMILL_V5_RECORDS = {
+            "03 73 1B 59 00 00 00 00",
+            "03 74 1B 59 00 00 00 00",
+            "02 75 0F 4E 00 00 00 00",
+            "03 76 1D 5E 00 00 00 00",
+            "02 76 0F 4E 00 00 00 00",
+            "03 76 1B 59 00 00 00 00",
+    };
+
     @Test
     public void testV5TreadmillSingleSegment() {
         final int startTs = 1782063192;
-        final byte[] bytes = buildTreadmillV5Bytes(startTs, new int[][]{
-                {100, 50}, // 5.0 km/h
-                {135, 78}, // 7.8 km/h
-                {165, 94}, // 9.4 km/h
-        });
+        final byte[] bytes = buildTreadmillV5Bytes(startTs, TREADMILL_V5_RECORDS);
 
         final List<WorkoutDetailRecord> records =
-                WorkoutDetailsParser.parseBytes(makeFileId(5), bytes);
+                WorkoutDetailsParser.parseBytes(makeFileId(SUBTYPE_TREADMILL, 5), bytes);
 
         assertNotNull(records);
-        assertEquals(3, records.size());
-        assertEquals(100, records.get(0).hr);
-        assertEquals(135, records.get(1).hr);
-        assertEquals(165, records.get(2).hr);
-        // speed stored raw in 0.1 km/h units
-        assertEquals(Integer.valueOf(50), records.get(0).speedRaw);
-        assertEquals(Integer.valueOf(94), records.get(2).speedRaw);
+        assertEquals(6, records.size());
+        assertEquals(115, records.get(0).hr);
+        assertEquals(3, records.get(0).steps.intValue());
+        assertEquals(0, records.get(0).calories.intValue());
+        assertEquals(27, records.get(0).distanceDm.intValue());
+        assertEquals(89, records.get(0).stepLengthCm.intValue());
+        assertEquals(2, records.get(2).steps.intValue());
+        assertEquals(15, records.get(2).distanceDm.intValue());
         // timestamps increment per second from the segment start
         assertEquals(startTs, records.get(0).ts);
-        assertEquals(startTs + 2, records.get(2).ts);
+        assertEquals(startTs + 5, records.get(5).ts);
+        // no cadence in the records: steps over the seconds so far, x 60
+        assertEquals(180, records.get(0).cadence.intValue());
+        assertEquals(16 * 60 / 6, records.get(5).cadence.intValue());
     }
 
     @Test
     public void testGetActivityTrackV5Treadmill() {
-        final int startTs = 1782063192;
-        final byte[] bytes = buildTreadmillV5Bytes(startTs, new int[][]{
-                {120, 0},  // belt stopped → speed 0
-                {140, 90}, // 9.0 km/h → 2.5 m/s
-        });
+        final byte[] bytes = buildTreadmillV5Bytes(1782063192, TREADMILL_V5_RECORDS);
 
         final ActivityTrack track =
-                new WorkoutDetailsParser().getActivityTrack(makeFileId(5), bytes);
+                new WorkoutDetailsParser().getActivityTrack(makeFileId(SUBTYPE_TREADMILL, 5), bytes);
 
         assertNotNull(track);
         final List<ActivityPoint> points = track.getAllPoints();
-        assertEquals(2, points.size());
-        assertEquals(120, points.get(0).getHeartRate());
-        // a measured 0, not the unset default of -1
-        assertEquals(0f, points.get(0).getSpeed(), 0.001f);
-        assertEquals(140, points.get(1).getHeartRate());
-        // speed: raw 90 (0.1 km/h) / 36 = 2.5 m/s
-        assertEquals(2.5f, points.get(1).getSpeed(), 0.001f);
+        assertEquals(6, points.size());
+        assertEquals(115, points.get(0).getHeartRate());
+        // speed from the per-second distance, averaged over the records around each one:
+        // 27 + 27 + 15 dm over the first three seconds
+        assertEquals(6.9f / 3, points.get(0).getSpeed(), 0.001f);
+        // the records cover 14.0 m
+        float metres = 0;
+        for (final ActivityPoint point : points) {
+            metres += point.getSpeed();
+        }
+        assertEquals(14.0f, metres, 0.3f);
     }
 
     // ---- HR-only layouts: outdoor cycling v3 (DF CF FB), elliptical v3 (FF FF),
@@ -1010,6 +1016,45 @@ public class WorkoutDetailsParserTest {
         // one record per second from the segment start
         assertEquals(1787401873, records.get(0).ts);
         assertEquals(1787401876, records.get(3).ts);
+    }
+
+    /// The Smart Band 11 records outdoor walks as version 9 with the bitmap FF BF F8 BF FB BB BF,
+    /// which flags the same field groups as the Watch 5 and uses the same layout.
+    @Test
+    public void testWalkingV9SmartBand11() {
+        final byte[] bytes = buildBytes(9,
+                new Segment(1787401873, new int[][]{{3, 111}, {2, 107}}),
+                new Segment(1787402000, new int[][]{{4, 90}}));
+        bytes[9] = (byte) 0xBF;
+
+        final List<WorkoutDetailRecord> records = WorkoutDetailsParser.parseBytes(
+                makeFileId(SUBTYPE_OUTDOOR_WALKING_V2, 9), bytes);
+
+        assertNotNull(records);
+        assertEquals(3, records.size());
+        assertEquals(111, records.get(0).hr);
+        assertEquals(107, records.get(1).hr);
+        assertEquals(90, records.get(2).hr);
+        assertEquals(3, records.get(0).steps.intValue());
+        assertEquals(1787402000, records.get(2).ts);
+    }
+
+    @Test
+    public void testWalkingV9MissingFieldGroupIsRejected() {
+        final byte[] bytes = buildBytes(9, new Segment(1787401873, new int[][]{{3, 111}}));
+        bytes[9] = (byte) 0x7F; // high bit of the first nibble clear: that group is absent
+
+        assertNull(WorkoutDetailsParser.parseBytes(makeFileId(SUBTYPE_OUTDOOR_WALKING_V2, 9), bytes));
+    }
+
+    /// Field groups alone are matched only for the walking subtype, since other sports can flag
+    /// the same groups with a different layout.
+    @Test
+    public void testWalkingV9FieldGroupsFromAnotherSubtypeAreRejected() {
+        final byte[] bytes = buildBytes(9, new Segment(1787401873, new int[][]{{3, 111}}));
+        bytes[9] = (byte) 0xBF;
+
+        assertNull(WorkoutDetailsParser.parseBytes(makeFileId(9), bytes));
     }
 
     // ---- outdoor run/walk (subtype 0x16) v5 and v8, records sized from the bitmap ----
@@ -1461,5 +1506,381 @@ public class WorkoutDetailsParserTest {
         assertEquals(90, records.get(1).hr);
         // low nibble = steps, high nibble = calories
         assertEquals(2, records.get(1).steps.intValue());
+    }
+
+    /// v1 records carry the height change per second: bit 6 set = up, bits 0-5 = dm, bit 7 a
+    /// whole kilometre. The altitude adds up from the segment header and restarts at the next
+    /// segment's header after a pause.
+    @Test
+    public void testV1Altitude() {
+        final byte[] bytes = buildV1Bytes(new byte[]{(byte) 0xCC, (byte) 0xF0}, 3,
+                new Segment(1791113889, new int[][]{{0, 120, 0x45}, {0, 121, 0x03}, {0, 122, 0xC1}}),
+                new Segment(1791116387, new int[][]{{0, 130, 0x0A}}));
+
+        final List<WorkoutDetailRecord> records = WorkoutDetailsParser.parseBytes(makeFileId(1), bytes);
+
+        assertNotNull(records);
+        assertEquals(4, records.size());
+        assertEquals(304.9f, records.get(0).altitude, 0.001f); // 304.4 + 0.5
+        assertEquals(304.6f, records.get(1).altitude, 0.001f); // - 0.3
+        assertEquals(304.7f, records.get(2).altitude, 0.001f); // + 0.1, kilometre bit ignored
+        assertEquals(303.4f, records.get(3).altitude, 0.001f); // new segment: 304.4 - 1.0
+    }
+
+    @Test
+    public void testV1AltitudeMergedOntoGpsTrack() {
+        final byte[] bytes = buildV1Bytes(new byte[]{(byte) 0xEC, (byte) 0xFC}, 4,
+                new Segment(1791041316, new int[][]{{0x02, 92, 0x45, 0x0d}}));
+        final ActivityTrack track = new ActivityTrack();
+        final ActivityPoint gpsPoint = new ActivityPoint(new Date(1791041316000L));
+        gpsPoint.setLocation(new GPSCoordinate(7.65, 47.66));
+        track.addTrackPoint(gpsPoint);
+
+        WorkoutDetailsParser.mergeOntoTrack(track, makeFileId(1), bytes);
+
+        assertEquals(304.9, gpsPoint.getAltitude(), 0.001);
+        assertEquals(92, gpsPoint.getHeartRate());
+    }
+
+    // ---- Smart Band 10 Pro and Redmi Watch 2 Lite layouts, real records ----
+
+    private static final int SUBTYPE_OUTDOOR_WALKING_V1 = 0x02;
+    private static final int SUBTYPE_TREADMILL = 0x03;
+    private static final int SUBTYPE_JUMP_ROPING = 0x0E;
+
+    /** fileId placeholder, padding, {@code bitmap}, then each segment as header + records, and
+     *  the CRC32. */
+    private static byte[] buildRaw(final String bitmap, final String... segments) {
+        final ByteBuffer buf = ByteBuffer.allocate(4096).order(ByteOrder.LITTLE_ENDIAN);
+        buf.put(new byte[8]);
+        buf.put(hex(bitmap));
+        for (final String segment : segments) {
+            buf.put(hex(segment));
+        }
+        final int size = buf.position() + 4;
+        final byte[] arr = java.util.Arrays.copyOf(buf.array(), size);
+        ByteBuffer.wrap(arr).order(ByteOrder.LITTLE_ENDIAN).putInt(size - 4, CheckSums.getCRC32(arr, 0, size - 4));
+        return arr;
+    }
+
+    /// Redmi Watch 2 Lite walk: bitmap EC CC flags the same four groups as EC FC, with fewer of
+    /// them marked valid. Records taken from the walk in #7422.
+    @Test
+    public void testV1OutdoorWalkingFewerValidValues() {
+        final byte[] bytes = buildV1Bytes(new byte[]{(byte) 0xEC, (byte) 0xCC}, 4,
+                new Segment(1795414992, new int[][]{{0x02, 0x6f, 0x00, 0x0d}, {0x02, 0x70, 0x00, 0x0d}}));
+
+        final List<WorkoutDetailRecord> records = WorkoutDetailsParser.parseBytes(
+                makeFileId(SUBTYPE_OUTDOOR_WALKING_V1, 1), bytes);
+
+        assertNotNull(records);
+        assertEquals(2, records.size());
+        assertEquals(111, records.get(0).hr);
+        assertEquals(112, records.get(1).hr);
+        assertEquals(2, records.get(1).steps.intValue());
+        assertEquals(0, records.get(1).calories.intValue());
+        assertEquals(13, records.get(0).distanceDm.intValue());
+        assertEquals(1.3f, records.get(1).speedMps, 0.001f);
+
+        // the field groups only identify the layout for the sport they were seen on
+        assertNull(WorkoutDetailsParser.parseBytes(makeFileId(1), bytes));
+    }
+
+    /// Smart Band 10 Pro weightlifting, 14 Nov 2026 (#7333): each set is an 0xa1 segment and a
+    /// short 0x20 tail that ends in a pause, then nothing is recorded during the rest. Headers
+    /// from the capture, records shortened to two and one.
+    @Test
+    public void testFreestyleV4Sets() {
+        final byte[] bytes = buildRaw("FF BB",
+                "02 00 00 00 5C 26 17 6B A1 02 00 00 00", "6E 01 00 00", "70 00 00 00",
+                "01 00 00 00 5F 26 17 6B 20 01 00 00 00", "72 01 00 00",
+                "02 00 00 00 CB 26 17 6B A1 02 00 00 00", "68 00 00 00", "6A 01 00 00",
+                "01 00 00 00 CE 26 17 6B 20 01 00 00 00", "6C 00 00 00",
+                "00 00 00 00 D0 26 17 6B A1 00 00 00 00");
+        final XiaomiActivityFileId fileId = makeFileId(0x08, 4);
+
+        final List<WorkoutDetailRecord> records = WorkoutDetailsParser.parseBytes(fileId, bytes);
+        assertNotNull(records);
+        assertEquals(6, records.size());
+        assertEquals(110, records.get(0).hr);
+        assertEquals(1, records.get(0).calories.intValue());
+
+        final ActivityTrack track = new WorkoutDetailsParser().getActivityTrack(fileId, bytes);
+        assertNotNull(track);
+        assertEquals(2, track.getSegments().size());
+        assertEquals(3, track.getSegments().get(0).size());
+        assertEquals(3, track.getSegments().get(1).size());
+        for (final ActivityTrack.SegmentInfo info : track.getSegmentInfos()) {
+            assertEquals(ActivityTrack.SegmentIntensity.ACTIVE, info.getIntensity());
+        }
+    }
+
+    /// Smart Band 10 Pro treadmill: four records from the 18 Nov 2026 run in #7333.
+    @Test
+    public void testTreadmillV9() {
+        final byte[] bytes = buildRaw("FF FF 8B FF BB BF",
+                "04 00 00 00 00 10 FE 6A 20 06 00 00 00 04 00 00 00 86 02",
+                "02 85 10 4F 00 00 40 00 00 75 86 02 00 00 48 00 39 00",
+                "03 84 13 4F 00 00 40 00 00 75 86 02 00 00 48 00 3A 00",
+                "02 85 10 4F 00 00 40 00 00 75 86 02 00 00 49 00 3A 00",
+                "02 85 10 4F 00 00 40 00 00 75 86 02 00 00 49 00 3A 00");
+
+        final List<WorkoutDetailRecord> records = WorkoutDetailsParser.parseBytes(
+                makeFileId(SUBTYPE_TREADMILL, 9), bytes);
+
+        assertNotNull(records);
+        assertEquals(4, records.size());
+        assertEquals(0x6AFE1000, records.get(0).ts);
+        assertEquals(0x6AFE1003, records.get(3).ts);
+        assertEquals(133, records.get(0).hr);
+        assertEquals(132, records.get(1).hr);
+        assertEquals(3, records.get(1).steps.intValue());
+        assertEquals(19, records.get(1).distanceDm.intValue());
+        assertEquals(117, records.get(0).cadence.intValue());
+        assertEquals(646, records.get(0).paceSecPerKm.intValue());
+        // 67 dm over the four seconds, shaped by the constant pace
+        assertEquals(6.7f / 4, records.get(0).speedMps, 0.001f);
+    }
+
+    /// Smart Band 10 Pro jump rope: a set and the rest after it, records from the 14 Nov 2026
+    /// workout in #7333. Each segment becomes an interval.
+    @Test
+    public void testJumpRopeV6Sets() {
+        final byte[] bytes = buildRaw("FF FB FF",
+                "02 00 00 00 9C A0 F8 6A 81 02 00 00 00",
+                "7D 00 9A 00 00 01",
+                "7B 01 9A 00 00 01",
+                "01 00 00 00 9E A0 F8 6A 82 00 00 00 00",
+                "8F 00 00 00 00 00");
+        final XiaomiActivityFileId fileId = makeFileId(SUBTYPE_JUMP_ROPING, 6);
+
+        final List<WorkoutDetailRecord> records = WorkoutDetailsParser.parseBytes(fileId, bytes);
+        assertNotNull(records);
+        assertEquals(3, records.size());
+        assertEquals(125, records.get(0).hr);
+        assertEquals(154, records.get(0).cadence.intValue());
+        assertEquals(1, records.get(1).calories.intValue());
+        assertEquals(143, records.get(2).hr);
+
+        final ActivityTrack track = new WorkoutDetailsParser().getActivityTrack(fileId, bytes);
+        assertNotNull(track);
+        assertEquals(2, track.getSegments().size());
+        assertEquals(ActivityTrack.SegmentIntensity.ACTIVE, track.getSegmentInfos().get(0).getIntensity());
+        assertEquals(ActivityTrack.SegmentIntensity.REST, track.getSegmentInfos().get(1).getIntensity());
+    }
+
+    // ---- pool swimming v3 (subtype 0x09, new format with lap/rest blocks) ----
+
+    /**
+     * Build a pool swimming binary payload.
+     * Structure:
+     * - bytes 0-6: fileId (uint32 LE timestamp + 3 bytes sport encoding)
+     * - byte 7: 0x00 padding
+     * - bytes 8-14: pool header (0xFF 0xFE 0x1F + 4 zeros)
+     * - bytes 15-18: first lap start timestamp (LE uint32, same as workout start)
+     * - byte 19: 0x00
+     * - swim-lap and rest blocks (variable)
+     * - last 4 bytes: CRC32
+     *
+     * Lap block (72 bytes): lap_end_ts(4) + swim_style(1) + uint16_zeros(2) +
+     *                       stroke_count(1) + metadata_zeros(48) + hr_bytes(15) + flag(1)
+     * Rest block (10 bytes): rest_ts(4) + 0x01 + 5_zeros(5)
+     */
+    private static byte[] buildPoolSwimmingBytes(final int startTs, final PoolSwimmingSegment... segments) {
+        int dataSize = 7 + 1 + 7 + 4 + 1 + 4; // header + CRC
+        for (final PoolSwimmingSegment seg : segments) {
+            for (final PoolSwimmingBlock block : seg.blocks) {
+                dataSize += block.isRest ? 10 : 72;
+            }
+        }
+
+        final ByteBuffer buf = ByteBuffer.allocate(dataSize).order(ByteOrder.LITTLE_ENDIAN);
+
+        // FileId: uint32 LE start_ts + 3 bytes sport encoding
+        buf.putInt(startTs);
+        buf.put(new byte[3]); // sport encoding (zeros for test)
+
+        // Padding
+        buf.put((byte) 0);
+
+        // Pool header: 0xFF 0xFE 0x1F + 4 zeros
+        buf.put((byte) 0xFF);
+        buf.put((byte) 0xFE);
+        buf.put((byte) 0x1F);
+        buf.put(new byte[4]);
+
+        // First lap start timestamp
+        buf.putInt(startTs);
+
+        // Separator
+        buf.put((byte) 0);
+
+        // Blocks
+        for (final PoolSwimmingSegment seg : segments) {
+            for (final PoolSwimmingBlock block : seg.blocks) {
+                if (block.isRest) {
+                    // Rest block: ts(4) + 0x01 + 5 zeros
+                    buf.putInt(block.ts);
+                    buf.put((byte) 0x01);
+                    buf.put(new byte[5]);
+                } else {
+                    // Lap block: ts(4) + swim_style(1) + uint16(2) + stroke_count(1) +
+                    //           metadata(48) + hr_bytes(15) + flag(1)
+                    buf.putInt(block.ts);
+                    buf.put((byte) 0x01); // swim style
+                    buf.put(new byte[2]); // uint16 zeros
+                    buf.put((byte) block.strokeCount);
+                    buf.put(new byte[48]); // metadata zeros
+                    for (int i = 0; i < 15; i++) {
+                        buf.put((byte) block.hrValue);
+                    }
+                    buf.put((byte) 0); // flag
+                }
+            }
+        }
+
+        final byte[] arr = buf.array();
+        buf.putInt(CheckSums.getCRC32(arr, 0, arr.length - 4));
+
+        return buf.array();
+    }
+
+    private static final class PoolSwimmingSegment {
+        final PoolSwimmingBlock[] blocks;
+
+        PoolSwimmingSegment(final PoolSwimmingBlock... blocks) {
+            this.blocks = blocks;
+        }
+    }
+
+    private static final class PoolSwimmingBlock {
+        final int ts;              // block end timestamp
+        final int strokeCount;     // for lap blocks
+        final int hrValue;         // for lap blocks: HR bpm value (e.g., 100, 110)
+        final boolean isRest;      // true for rest, false for swim
+
+        PoolSwimmingBlock(final int ts, final int strokeCount, final int hrValue) {
+            this.ts = ts;
+            this.strokeCount = strokeCount;
+            this.hrValue = hrValue;
+            this.isRest = false;
+        }
+
+        PoolSwimmingBlock(final int ts) {
+            this.ts = ts;
+            this.strokeCount = 0;
+            this.hrValue = 0;
+            this.isRest = true;
+        }
+    }
+
+    private static XiaomiActivityFileId makePoolSwimmingFileId(final int startTs) {
+        return new XiaomiActivityFileId(
+                new Date((long) startTs * 1000),
+                0,
+                TYPE_SPORTS,
+                0x09, // SPORTS_POOL_SWIMMING
+                DETAIL_TYPE_DETAILS,
+                3     // version 3
+        );
+    }
+
+    @Test
+    public void testPoolSwimming() {
+        // Pool swimming with 2 swim laps, no rest between them
+        final int startTs = 1000000;
+        final int lap1EndTs = startTs + 48;  // 48 seconds
+        final int lap2EndTs = lap1EndTs + 36; // +36 seconds
+
+        final byte[] bytes = buildPoolSwimmingBytes(startTs,
+                new PoolSwimmingSegment(
+                        new PoolSwimmingBlock(lap1EndTs, 50, 100),  // 50 strokes, HR=100 bpm
+                        new PoolSwimmingBlock(lap2EndTs, 45, 110)   // 45 strokes, HR=110 bpm
+                ));
+
+        final List<WorkoutDetailRecord> records =
+                WorkoutDetailsParser.parseBytes(makePoolSwimmingFileId(startTs), bytes);
+
+        assertNotNull(records);
+        assertFalse(records.isEmpty());
+
+        // Should have 2 segmentStart records (one per lap)
+        long activeCount = records.stream()
+                .filter(r -> ActivityTrack.SegmentIntensity.ACTIVE.equals(r.segmentIntensity))
+                .count();
+        assertEquals(2, activeCount);
+
+        // Verify stroke counts
+        final WorkoutDetailRecord rec1 = records.stream()
+                .filter(r -> r.segmentIntensity == ActivityTrack.SegmentIntensity.ACTIVE)
+                .findFirst().orElse(null);
+        assertNotNull(rec1);
+        assertEquals(Integer.valueOf(50), rec1.segmentStrokes);
+
+        // Verify HR records are present and within valid range [60, 220]
+        long hrRecordsInRange = records.stream()
+                .filter(r -> r.hr >= 60 && r.hr <= 220)
+                .count();
+        assertTrue("At least some HR records should be in range [60,220]", hrRecordsInRange > 0);
+
+        // Verify HR values match what we put in the blocks
+        final List<Integer> hrValues = records.stream()
+                .map(r -> r.hr)
+                .distinct()
+                .sorted()
+                .toList();
+        assertTrue("HR values should include 100 and 110", hrValues.contains(100) && hrValues.contains(110));
+
+        // Verify HR timestamps are within the correct lap boundaries
+        assertTrue("Lap 1 HR should precede lap 1 end",
+                records.stream().filter(r -> r.hr == 100).allMatch(r -> r.ts < lap1EndTs));
+        assertTrue("Lap 2 HR should start at or after lap 1 end",
+                records.stream().filter(r -> r.hr == 110).allMatch(r -> r.ts >= lap1EndTs));
+    }
+
+    @Test
+    public void testPoolSwimmingWithRest() {
+        // Pool swimming: 1 swim lap + 1 rest block + 1 swim lap.
+        // Real data shows rest blocks carry the same timestamp as the preceding swim block.
+        final int startTs = 1000000;
+        final int lap1EndTs = startTs + 45;
+        final int lap2EndTs = lap1EndTs + 70;  // includes ~30s rest + ~40s swim
+
+        final byte[] bytes = buildPoolSwimmingBytes(startTs,
+                new PoolSwimmingSegment(
+                        new PoolSwimmingBlock(lap1EndTs, 48, 95),    // Lap 1: 48 strokes, HR=95
+                        new PoolSwimmingBlock(lap1EndTs),             // Rest block (same ts as preceding swim)
+                        new PoolSwimmingBlock(lap2EndTs, 52, 105)    // Lap 2: 52 strokes, HR=105
+                ));
+
+        final List<WorkoutDetailRecord> records =
+                WorkoutDetailsParser.parseBytes(makePoolSwimmingFileId(startTs), bytes);
+
+        assertNotNull(records);
+        assertFalse(records.isEmpty());
+
+        // Should have 2 active and 1 rest segment
+        long activeCount = records.stream()
+                .filter(r -> ActivityTrack.SegmentIntensity.ACTIVE.equals(r.segmentIntensity))
+                .count();
+        long restCount = records.stream()
+                .filter(r -> ActivityTrack.SegmentIntensity.REST.equals(r.segmentIntensity))
+                .count();
+        assertEquals(2, activeCount);
+        assertEquals(1, restCount);
+
+        // Verify stroke counts for active segments
+        final List<Integer> strokeCounts = records.stream()
+                .filter(r -> r.segmentIntensity == ActivityTrack.SegmentIntensity.ACTIVE)
+                .map(r -> r.segmentStrokes)
+                .toList();
+        assertTrue("Should have 2 stroke counts", strokeCounts.size() >= 2);
+        assertTrue("Stroke counts should include 48 and 52", strokeCounts.contains(48) && strokeCounts.contains(52));
+
+        // Verify HR timestamps are within the correct lap boundaries
+        assertTrue("Lap 1 HR should precede lap 1 end",
+                records.stream().filter(r -> r.hr == 95).allMatch(r -> r.ts < lap1EndTs));
+        assertTrue("Lap 2 HR should start at or after lap 1 end",
+                records.stream().filter(r -> r.hr == 105).allMatch(r -> r.ts >= lap1EndTs));
     }
 }

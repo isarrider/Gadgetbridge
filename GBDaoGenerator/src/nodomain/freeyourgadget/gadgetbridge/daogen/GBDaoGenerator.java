@@ -112,7 +112,7 @@ public class GBDaoGenerator {
             outputDir.mkdirs();
         }
 
-        final Schema schema = new Schema(162, MAIN_PACKAGE + ".entities");
+        final Schema schema = new Schema(165, MAIN_PACKAGE + ".entities");
 
         final List<Entity> sampleProvidersToGenerate = new LinkedList<>();
         final List<Entity> batterySampleProvidersToGenerate = new LinkedList<>();
@@ -183,6 +183,7 @@ public class GBDaoGenerator {
         addLefunBiometricSample(schema, user, device);
         addLefunSleepSample(schema, user, device);
         addSonySWR12Sample(schema, user, device);
+        addGearFitActivitySample(schema, user, device);
         addBangleJSActivitySample(schema, user, device);
         addCasioGBX100Sample(schema, user, device);
         addFitProActivitySample(schema, user, device);
@@ -248,6 +249,8 @@ public class GBDaoGenerator {
         sampleProvidersToGenerate.add(addMoyoungStressSample(schema, user, device));
         sampleProvidersToGenerate.add(addGloryFitStepsSample(schema, user, device));
         sampleProvidersToGenerate.add(addStratos4ProStepsSample(schema, user, device));
+        sampleProvidersToGenerate.add(addVeryFitStepsSample(schema, user, device));
+        sampleProvidersToGenerate.add(addVeryFitWorkoutGpsSample(schema, user, device));
         addKeephealthActivitySample(schema, user, device);
         addKeephealthBloodPressureSample(schema, user, device);
         addKeephealthTemperatureSample(schema, user, device);
@@ -337,8 +340,6 @@ public class GBDaoGenerator {
         final DeviceDataTablesGenerator deviceDataTablesGenerator = new DeviceDataTablesGenerator(schema, device);
         deviceDataTablesGenerator.validate();
 
-        deleteOldFiles(outputDirPath);
-
         new DaoGenerator().generateAll(schema, outputDirPath);
 
         deviceDataTablesGenerator.generate(loadTemplate("gadgetbridge/device-data-tables.ftl"), outputDirPath);
@@ -406,65 +407,6 @@ public class GBDaoGenerator {
                             "Fix by calling entity.implementsSerializable() when defining them in " +
                             GBDaoGenerator.class.getSimpleName());
         }
-    }
-
-    private static void deleteOldFiles(final String outputDirPath) throws IOException {
-        // Cleanup the legacy directory to avoid classpath conflicts during build for users that pull the latest changes
-        // FIXME: Remove this eventually, and app/src/main/java/nodomain/freeyourgadget/gadgetbridge/entities/.gitignore as well
-        if (new File(LEGACY_DIR, "DaoSession.java").isFile()) {
-            Files.walkFileTree(new File(LEGACY_DIR).toPath(), new SimpleFileVisitor<>() {
-                @SuppressWarnings("NullableProblems")
-                @Override
-                public FileVisitResult preVisitDirectory(final Path dir, final BasicFileAttributes attrs) {
-                    if (Files.isSymbolicLink(dir)) {
-                        return FileVisitResult.SKIP_SUBTREE;
-                    }
-                    return FileVisitResult.CONTINUE;
-                }
-
-                @SuppressWarnings("NullableProblems")
-                @Override
-                public FileVisitResult visitFile(final Path path, final BasicFileAttributes attrs) throws IOException {
-                    final File file = path.toFile();
-                    if (!file.isFile()) {
-                        return FileVisitResult.SKIP_SUBTREE;
-                    }
-                    if (file.getName().endsWith(".java")) {
-                        if (!file.getName().startsWith("Abstract") && !file.getName().equals("GenericActivitySample.java")) {
-                            System.out.println("Deleting legacy file: " + path);
-                            Files.delete(path);
-                        }
-                    }
-                    return FileVisitResult.CONTINUE;
-                }
-            });
-        }
-
-        Files.walkFileTree(new File(outputDirPath).toPath(), new SimpleFileVisitor<>() {
-            @SuppressWarnings("NullableProblems")
-            @Override
-            public FileVisitResult preVisitDirectory(final Path dir, final BasicFileAttributes attrs) {
-                if (Files.isSymbolicLink(dir)) {
-                    return FileVisitResult.SKIP_SUBTREE;
-                }
-                return FileVisitResult.CONTINUE;
-            }
-
-            @SuppressWarnings("NullableProblems")
-            @Override
-            public FileVisitResult visitFile(final Path path, final BasicFileAttributes attrs) throws IOException {
-                if (!path.toFile().isFile()) {
-                    return FileVisitResult.SKIP_SUBTREE;
-                }
-                if (path.toString().endsWith(".java")) {
-                    if (Boolean.getBoolean("verbose")) {
-                        System.out.println("Deleting: " + path);
-                    }
-                    Files.delete(path);
-                }
-                return FileVisitResult.CONTINUE;
-            }
-        });
     }
 
     private static Entity addTag(Schema schema) {
@@ -1462,6 +1404,19 @@ public class GBDaoGenerator {
         return activitySample;
     }
 
+    private static Entity addGearFitActivitySample(Schema schema, Entity user, Entity device) {
+        Entity activitySample = addEntity(schema, "GearFitActivitySample");
+        activitySample.implementsSerializable();
+        addCommonActivitySampleProperties("AbstractActivitySample", activitySample, user, device);
+        activitySample.addIntProperty(SAMPLE_STEPS).notNull().codeBeforeGetterAndSetter(OVERRIDE);
+        activitySample.addIntProperty("distanceCm").notNull().codeBeforeGetterAndSetter(OVERRIDE);
+        activitySample.addIntProperty("activeCalories").notNull().codeBeforeGetterAndSetter(OVERRIDE);
+        activitySample.addIntProperty(SAMPLE_RAW_KIND).notNull().codeBeforeGetterAndSetter(OVERRIDE);
+        activitySample.addIntProperty(SAMPLE_RAW_INTENSITY).notNull().codeBeforeGetterAndSetter(OVERRIDE);
+        addHeartRateProperties(activitySample);
+        return activitySample;
+    }
+
     private static Entity addCasioGBX100Sample(Schema schema, Entity user, Entity device) {
         Entity activitySample = addEntity(schema, "CasioGBX100ActivitySample");
         activitySample.implementsSerializable();
@@ -1594,6 +1549,24 @@ public class GBDaoGenerator {
         addCommonTimeSampleProperties("AbstractStressSample", stressSample, user, device);
         stressSample.addIntProperty(SAMPLE_STRESS).notNull().codeBeforeGetter(OVERRIDE);
         return stressSample;
+    }
+
+    private static Entity addVeryFitStepsSample(Schema schema, Entity user, Entity device) {
+        Entity stepsSample = addEntity(schema, "VeryFitStepsSample");
+        addCommonTimeSampleProperties("AbstractTimeSample", stepsSample, user, device);
+        stepsSample.addIntProperty("steps").notNull();
+        stepsSample.addIntProperty("distance").notNull();
+        stepsSample.addIntProperty("calories").notNull();
+        stepsSample.addIntProperty("activeMinutes").notNull();
+        return stepsSample;
+    }
+
+    private static Entity addVeryFitWorkoutGpsSample(Schema schema, Entity user, Entity device) {
+        Entity gpsSample = addEntity(schema, "VeryFitWorkoutGpsSample");
+        addCommonTimeSampleProperties("AbstractTimeSample", gpsSample, user, device);
+        gpsSample.addIntProperty("latitude").notNull();
+        gpsSample.addIntProperty("longitude").notNull();
+        return gpsSample;
     }
 
     private static Entity addGloryFitStepsSample(Schema schema, Entity user, Entity device) {
@@ -2011,7 +1984,9 @@ public class GBDaoGenerator {
         upload.addStringProperty("photoHash");
         // Id of the media entry the header photo was uploaded as, so it can be deleted when the
         // photo is replaced or removed without touching media the user attached on the server.
-        upload.addIntProperty("photoMediaId");
+        // A string because Endurain ids are UUIDs from 0.21; it replaces the integer
+        // PHOTO_MEDIA_ID column, see GadgetbridgeUpdate_165.
+        upload.addStringProperty("remotePhotoMediaId");
         // Fingerprint of everything about the summary that a later edit or a reprocess can
         // change. Compared on every sync to decide whether the workout is worth re-exporting.
         upload.addStringProperty("sourceHash");
