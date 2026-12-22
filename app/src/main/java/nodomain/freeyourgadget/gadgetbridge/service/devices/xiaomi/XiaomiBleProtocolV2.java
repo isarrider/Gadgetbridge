@@ -67,6 +67,8 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
     private long resendTimeoutMillis = DEFAULT_RESEND_TIMEOUT_MILLIS;
     /// Sequence number a nack-triggered resend started from, -1 if none since the last ack progress.
     private int resendFromSequenceNumber = -1;
+    /// Set once the connection this instance was created for is gone, see {@link #onDisconnected()}.
+    private boolean disposed = false;
 
     private final Handler timeoutHandler = new Handler(Looper.getMainLooper());
     private final Runnable timeoutRunnable = this::onResendTimeout;
@@ -146,7 +148,20 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
 
     @Override
     public void dispose() {
+        synchronized (sendLock) {
+            // Sequence numbers and encryption keys belong to one connection, so packets left over
+            // from it must never reach the next one. The flag also covers a resend timeout that
+            // is already running, and packets that are sent while the band is not connected.
+            disposed = true;
+            sendWindow.clear();
+            pendingFrames.clear();
+        }
         cancelResendTimeout();
+    }
+
+    @Override
+    public void onDisconnected() {
+        dispose();
     }
 
     @Override
@@ -411,6 +426,11 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
                                 final XiaomiChannelHandler.Channel channel,
                                 final byte[] payloadBytes) {
         synchronized (sendLock) {
+            if (disposed) {
+                LOG.warn("Not sending packet for task '{}', the connection is gone", builder.getTaskName());
+                return;
+            }
+
             final int sequenceNumber = sendWindow.nextSequenceNumber();
             final byte[] frame = encodePacket(channel, sequenceNumber, payloadBytes);
 
@@ -504,14 +524,16 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
         if (sendWindow.isEmpty()) {
             return;
         }
-        final long timeoutMillis;
+        // Lock order is always sendLock before timeoutRunnable
         synchronized (sendLock) {
-            timeoutMillis = resendTimeoutMillis;
-        }
-        synchronized (timeoutRunnable) {
-            if (!timeoutPending) {
-                timeoutPending = true;
-                timeoutHandler.postDelayed(timeoutRunnable, timeoutMillis);
+            if (disposed) {
+                return;
+            }
+            synchronized (timeoutRunnable) {
+                if (!timeoutPending) {
+                    timeoutPending = true;
+                    timeoutHandler.postDelayed(timeoutRunnable, resendTimeoutMillis);
+                }
             }
         }
     }
@@ -535,7 +557,7 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
             timeouts = ++timeoutsWithoutAck;
         }
 
-        // A lost BLE link is noticed and reset by the BLE stack, so keep resending while connected
+        // A lost link ends in onDisconnected(), so keep resending for as long as we are connected
         LOG.warn("no ack for packet {} (timeout #{}), resending", sendWindow.getOldestUnacked(), timeouts);
         resendUnacked(String.format(Locale.ROOT, "resend from %d after timeout", sendWindow.getOldestUnacked()));
     }
