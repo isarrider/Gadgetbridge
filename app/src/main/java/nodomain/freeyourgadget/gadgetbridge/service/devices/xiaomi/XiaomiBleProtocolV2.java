@@ -61,7 +61,8 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
     private final XiaomiSppV2SendWindow sendWindow = new XiaomiSppV2SendWindow();
     /// Data packets that are encoded but wait for room in the device's window, oldest first.
     private final ArrayDeque<PendingFrame> pendingFrames = new ArrayDeque<>();
-    /// Guards {@link #pendingFrames}, {@link #txWindow} and the decision to write or hold a frame.
+    /// Guards {@link #pendingFrames}, {@link #txWindow}, the decision to write or hold a frame, and
+    /// the order in which frames are queued.
     private final Object sendLock = new Object();
     private int txWindow = DEFAULT_TX_WINDOW;
     private long resendTimeoutMillis = DEFAULT_RESEND_TIMEOUT_MILLIS;
@@ -263,9 +264,13 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
         }
 
         try {
-            final TransactionBuilder builder = this.commsSupport.createTransactionBuilder("send " + taskName);
-            sendCommand(builder, command);
-            builder.queue();
+            // Numbering and queueing must not be interleaved with those of another thread, or the
+            // packets reach the band out of sequence and it discards them
+            synchronized (sendLock) {
+                final TransactionBuilder builder = this.commsSupport.createTransactionBuilder("send " + taskName);
+                sendCommand(builder, command);
+                builder.queue();
+            }
         } catch (final Exception ex) {
             LOG.error("Caught unexpected exception while sending command, device may not have been informed!", ex);
         }
@@ -292,9 +297,12 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
     @Override
     public void sendDataChunk(final String taskName, final byte[] chunk, @Nullable final XiaomiSendCallback callback) {
         LOG.debug("sendDataChunk(): encoded data chunk for task '{}': {}", taskName, GB.lazyHexdump(chunk));
-        final TransactionBuilder builder = this.commsSupport.createTransactionBuilder("send " + taskName);
-        sendDataPacket(builder, XiaomiChannelHandler.Channel.Data, chunk);
-        builder.queue();
+        // see sendCommand() for the lock
+        synchronized (sendLock) {
+            final TransactionBuilder builder = this.commsSupport.createTransactionBuilder("send " + taskName);
+            sendDataPacket(builder, XiaomiChannelHandler.Channel.Data, chunk);
+            builder.queue();
+        }
 
         if (callback != null) {
             // callback puts a SetProgressAction onto the queue
@@ -421,6 +429,9 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
      * Encodes a data packet with the next sequence number. It is written to the given builder if
      * the device's window has room, otherwise it waits in {@link #pendingFrames} and is written in
      * its own transaction once enough earlier packets are acked.
+     * <p>
+     * The caller should hold {@link #sendLock} until the builder is queued, to keep the packets in
+     * sequence. Auth commands are the exception, as they are sent on a builder of the caller.
      */
     private void sendDataPacket(final TransactionBuilder builder,
                                 final XiaomiChannelHandler.Channel channel,
@@ -495,16 +506,19 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
     }
 
     private void resendUnacked(final String taskName) {
-        final List<byte[]> frames = sendWindow.getUnackedFrames();
-        if (frames.isEmpty()) {
-            return;
+        // The lock keeps a new packet from being queued ahead of the older ones resent here
+        synchronized (sendLock) {
+            final List<byte[]> frames = sendWindow.getUnackedFrames();
+            if (frames.isEmpty()) {
+                return;
+            }
+            LOG.debug("resending {} unacked packets", frames.size());
+            final TransactionBuilder builder = commsSupport.createTransactionBuilder(taskName);
+            for (final byte[] frame : frames) {
+                writeChunks(builder, frame);
+            }
+            builder.queue();
         }
-        LOG.debug("resending {} unacked packets", frames.size());
-        final TransactionBuilder builder = commsSupport.createTransactionBuilder(taskName);
-        for (final byte[] frame : frames) {
-            writeChunks(builder, frame);
-        }
-        builder.queue();
         armResendTimeout();
     }
 
