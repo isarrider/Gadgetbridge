@@ -278,7 +278,7 @@ public class XiaomiHealthService extends AbstractXiaomiService {
         lastSpo2Config = null;
 
         setUserInfo();
-        getSupport().sendCommand("get spo2 config", COMMAND_TYPE, CMD_CONFIG_SPO2_GET);
+        requestSpo2Config();
         getSupport().sendCommand("get heart rate config", COMMAND_TYPE, CMD_CONFIG_HEART_RATE_GET);
         getSupport().sendCommand("get standing reminders config", COMMAND_TYPE, CMD_CONFIG_STANDING_REMINDER_GET);
         getSupport().sendCommand("get stress config", COMMAND_TYPE, CMD_CONFIG_STRESS_GET);
@@ -350,6 +350,10 @@ public class XiaomiHealthService extends AbstractXiaomiService {
         }
 
         return false;
+    }
+
+    public void requestSpo2Config() {
+        getSupport().sendCommand("get spo2 config", COMMAND_TYPE, CMD_CONFIG_SPO2_GET);
     }
 
     public void setUserInfo() {

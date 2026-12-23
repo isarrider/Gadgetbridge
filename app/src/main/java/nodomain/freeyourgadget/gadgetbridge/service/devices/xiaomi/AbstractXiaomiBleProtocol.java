@@ -15,6 +15,13 @@ public abstract class AbstractXiaomiBleProtocol {
 
     public abstract void dispose();
 
+    /**
+     * Called when the link is lost, and before a reconnect replaces this instance with a new one.
+     * Nothing may be sent anymore afterwards.
+     */
+    public void onDisconnected() {
+    }
+
     public abstract boolean onCharacteristicChanged(final BluetoothGatt gatt,
                                                     final BluetoothGattCharacteristic characteristic,
                                                     final byte[] value);
