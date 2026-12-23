@@ -266,10 +266,11 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
 
     @Override
     public void onAuthSuccess() {
-        // After a longer time without a connection, the Smart Band 9 Active acks the commands that
-        // fill its first window, but never answers them, so it seems to drop them. "Set time" is one
-        // of them. It has no answer at all, which leaves no way to tell whether it got lost, so they
-        // are always sent a second time.
+        // When the app has just been started, or the link was lost because the band was out of range,
+        // the Smart Band 9 Active acks the commands that fill its first window, but never answers
+        // them, so it seems to drop them. It answers them after a regular disconnect. "Set time" is
+        // one of them. It has no answer at all, which leaves no way to tell whether it got lost, so
+        // they are always sent a second time.
         timeoutHandler.removeCallbacks(repeatFirstCommandsRunnable);
         timeoutHandler.postDelayed(repeatFirstCommandsRunnable, REPEAT_FIRST_COMMANDS_DELAY_MILLIS);
     }
