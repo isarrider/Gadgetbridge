@@ -23,13 +23,13 @@ import java.util.Set;
  * <p>
  * Checks the BLE V2 flow control on a real band. It is started from the debug screen and does:
  * <ol>
- *     <li>Several normal connects. In each one the clock sent to the band is off by some minutes, and
+ *     <li>Several connects, most of them after a longer break. In each one the clock sent to the band is off by some minutes, and
  *     the user is asked what the band shows. The band can't be asked for its clock, and this is the
  *     only way to tell a clock that was just set from one that was right already.</li>
  *     <li>A refresh of the activity data.</li>
- *     <li>Several connects in which the link is cut while packets are still unacked. This checks that
+ *     <li>A connect in which the link is cut while packets are still unacked. This checks that
  *     the band gets reconnected and that nothing of the old connection is sent into the new one.</li>
- *     <li>Optionally, walking out of range and back.</li>
+ *     <li>Optionally, walking out of range and back, which also checks the clock.</li>
  *     <li>A last connect that sets the right time again.</li>
  * </ol>
  * The static on...() methods are called by the Xiaomi support classes. They do nothing unless a test
@@ -41,7 +41,17 @@ public final class XiaomiBandSelfTest {
     /// Minutes the clock is off in each round. Neighbours are far apart, so that a clock that was not
     /// set, and thus still runs on the offset of the round before, can't be mistaken for a right one.
     static final int[] CLOCK_OFFSETS = {7, -9, 12, -14, 5};
-    static final int LINK_CUTS = 3;
+    /// The first rounds connect again within seconds, the next ones after {@link #LONG_BREAK_MILLIS},
+    /// and the last offset is for the way back from out of range.
+    static final int QUICK_CONNECTS = 1;
+    static final int LONG_BREAKS = 3;
+    static final int LINK_CUTS = 1;
+
+    /// The band ignored the first commands after a break of 22 s, but not after 6 s.
+    private static final long LONG_BREAK_MILLIS = 60_000;
+    /// A reply to one of the first commands that comes later than this belongs to their repetition.
+    private static final long FIRST_COMMANDS_MILLIS = 4_000;
+    private static final int SPO2_CONFIG = key(8, 8);
 
     private static final int TYPE_AUTH = 1;
     private static final int BATTERY = key(2, 1);
@@ -75,6 +85,7 @@ public final class XiaomiBandSelfTest {
         final Map<Integer, String> requests = new LinkedHashMap<>();
         final Set<Integer> replies = new HashSet<>();
         long batteryMillis = -1;
+        long spo2Millis = -1;
         int maxInFlight = 0;
         int inFlight = 0;
         int resends = 0;
@@ -174,6 +185,9 @@ public final class XiaomiBandSelfTest {
                     session.replies.add(key(type, subtype));
                     if (key(type, subtype) == BATTERY && session.batteryMillis < 0) {
                         session.batteryMillis = session.millis();
+                    }
+                    if (key(type, subtype) == SPO2_CONFIG && session.spo2Millis < 0) {
+                        session.spo2Millis = session.millis();
                     }
                 }
             }
@@ -290,7 +304,7 @@ public final class XiaomiBandSelfTest {
         running = this;
         LOG.info("SELFTEST started");
         try {
-            for (int i = 0; i < CLOCK_OFFSETS.length; i++) {
+            for (int i = 0; i < QUICK_CONNECTS + LONG_BREAKS; i++) {
                 testConnect(i);
             }
             testRefresh();
@@ -331,11 +345,11 @@ public final class XiaomiBandSelfTest {
     }
 
     /** @return the session after a fresh connect, or null if there was none */
-    private Session reconnect() throws InterruptedException {
+    private Session reconnect(final long breakMillis) throws InterruptedException {
         final int before = sessionCount();
         app.disconnect();
         waitFor(10_000, () -> !app.isConnected());
-        sleep(4_000);
+        sleep(breakMillis);
         // Gadgetbridge may have reconnected on its own already
         if (sessionCount() == before && !app.isConnected()) {
             app.connect();
@@ -350,7 +364,8 @@ public final class XiaomiBandSelfTest {
                 return session.batteryMillis >= 0;
             }
         });
-        sleep(4_000);
+        // The first commands are repeated 5 s after the login
+        sleep(8_000);
     }
 
     private boolean checkSession(final String name, final Session session) {
@@ -383,22 +398,35 @@ public final class XiaomiBandSelfTest {
     }
 
     private void testConnect(final int round) throws InterruptedException {
-        final String name = "Connect " + (round + 1);
-        app.status(name + " of " + CLOCK_OFFSETS.length + "\n\nKeep the band next to the phone.");
+        final boolean longBreak = round >= QUICK_CONNECTS;
+        final String name = longBreak ? "Long break " + (round - QUICK_CONNECTS + 1) : "Quick connect " + (round + 1);
+        app.status(name + " of " + (longBreak ? LONG_BREAKS : QUICK_CONNECTS) + "\n\nKeep the band next to the phone."
+                + (longBreak ? "\n\nThe band stays disconnected for a minute." : ""));
         clockOffsetMinutes = CLOCK_OFFSETS[round];
-        final Session session = reconnect();
+        final Session session = reconnect(longBreak ? LONG_BREAK_MILLIS : 4_000);
         if (session != null) {
             waitForBurst(session);
         }
-        if (!checkSession(name, session)) {
-            return;
+        if (checkSession(name, session)) {
+            noteFirstCommands(name, session);
+            askClock(name, CLOCK_OFFSETS[round]);
         }
+    }
+
+    private void askClock(final String name, final int offset) throws InterruptedException {
         final boolean right = app.ask(name,
                 "The test has set the clock of the band to a wrong time on purpose.\n\n"
-                        + "Does the band show about " + clock(CLOCK_OFFSETS[round]) + "?\n"
+                        + "Does the band show about " + clock(offset) + "?\n"
                         + "One minute more or less is fine. The real time is " + clock(0) + ".",
                 "Yes", "No");
         check(right, name + ": clock " + (right ? "set" : "NOT set"));
+    }
+
+    /** Tells whether this connect was one of those that need the repetition of the first commands. */
+    private synchronized void noteFirstCommands(final String name, final Session session) {
+        final boolean answered = session.spo2Millis >= 0 && session.spo2Millis < FIRST_COMMANDS_MILLIS / speed;
+        note("• " + name + ": band " + (answered ? "answered" : "IGNORED") + " the first commands"
+                + (answered ? "" : session.spo2Millis >= 0 ? ", answered when repeated" : ", also when repeated"));
     }
 
     private void testRefresh() throws InterruptedException {
@@ -428,7 +456,7 @@ public final class XiaomiBandSelfTest {
             cutLink = true;
             inFlightAtCut = -1;
         }
-        if (reconnect() == null) {
+        if (reconnect(4_000) == null) {
             check(false, name + ": no connection");
             return;
         }
@@ -466,6 +494,8 @@ public final class XiaomiBandSelfTest {
             note("• Out of range: skipped");
             return;
         }
+        final int offset = CLOCK_OFFSETS[QUICK_CONNECTS + LONG_BREAKS];
+        clockOffsetMinutes = offset;
         final int before = sessionCount();
         app.status("Walk away with the band now.\n\nWait there for about a minute, then come back.");
         if (!waitFor(600_000, () -> !app.isConnected() || sessionCount() > before)) {
@@ -474,11 +504,15 @@ public final class XiaomiBandSelfTest {
         }
         app.status("The connection was lost. Come back to the phone.\n\nIt should reconnect on its own.");
         checkRecovery("Out of range", before, 600_000);
+        if (sessionCount() > before) {
+            noteFirstCommands("Out of range", lastSession());
+            askClock("Out of range", offset);
+        }
     }
 
     private void restoreClock() throws InterruptedException {
         app.status("Setting the right time again");
-        final Session session = reconnect();
+        final Session session = reconnect(4_000);
         if (session != null) {
             waitForBurst(session);
         }
