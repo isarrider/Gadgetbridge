@@ -483,6 +483,20 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
         }
     }
 
+    /**
+     * Sends the first commands of {@link #onAuthSuccess()} again, for devices that may ignore what
+     * they receive right after the login. None of them does any harm when it is executed twice.
+     */
+    void repeatFirstCommands() {
+        LOG.debug("Repeating the first commands");
+
+        if (GBApplication.getPrefs().syncTime()) {
+            systemService.setCurrentTime();
+        }
+        healthService.setUserInfo();
+        healthService.requestSpo2Config();
+    }
+
     public void sendCommand(final String taskName, final XiaomiProto.Command command) {
         XiaomiBandSelfTest.onCommandSent(taskName, command.getType(), command.getSubtype());
         getConnectionSpecificSupport().sendCommand(taskName, command);
