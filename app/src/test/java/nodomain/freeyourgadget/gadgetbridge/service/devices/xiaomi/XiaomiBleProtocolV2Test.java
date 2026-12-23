@@ -5,6 +5,9 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -41,6 +44,7 @@ public class XiaomiBleProtocolV2Test extends TestBase {
     private final List<byte[]> written = new ArrayList<>();
     /// Parts of an upload that were reported as sent.
     private final List<Integer> reported = new ArrayList<>();
+    private XiaomiSupport xiaomiSupport;
     private XiaomiBleProtocolV2 protocol;
 
     @Before
@@ -52,7 +56,7 @@ public class XiaomiBleProtocolV2Test extends TestBase {
         when(authService.encryptV2(any())).thenAnswer(invocation -> invocation.getArgument(0));
         final XiaomiHealthService healthService = mock(XiaomiHealthService.class);
         when(healthService.getActivityFetcher()).thenReturn(mock(XiaomiActivityFileFetcher.class));
-        final XiaomiSupport xiaomiSupport = mock(XiaomiSupport.class);
+        xiaomiSupport = mock(XiaomiSupport.class);
         when(xiaomiSupport.getAuthService()).thenReturn(authService);
         when(xiaomiSupport.getHealthService()).thenReturn(healthService);
         when(xiaomiSupport.getDevice()).thenReturn(mock(GBDevice.class));
@@ -229,5 +233,24 @@ public class XiaomiBleProtocolV2Test extends TestBase {
 
         receiveAck(1);
         Assert.assertEquals(Arrays.asList(0, 1, 2, 3, 4), reported);
+    }
+
+    @Test
+    public void repeatsTheFirstCommandsOnceAfterTheLogin() {
+        protocol.onAuthSuccess();
+        waitFor(XiaomiBleProtocolV2.REPEAT_FIRST_COMMANDS_DELAY_MILLIS - 1);
+        verify(xiaomiSupport, never()).repeatFirstCommands();
+
+        waitFor(60_000);
+        verify(xiaomiSupport, times(1)).repeatFirstCommands();
+    }
+
+    @Test
+    public void repeatsNothingOnceTheConnectionIsGone() {
+        protocol.onAuthSuccess();
+        protocol.onDisconnected();
+
+        waitFor(60_000);
+        verify(xiaomiSupport, never()).repeatFirstCommands();
     }
 }

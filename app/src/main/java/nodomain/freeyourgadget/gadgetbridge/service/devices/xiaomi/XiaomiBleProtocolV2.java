@@ -45,6 +45,10 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
     static final int DEFAULT_TX_WINDOW = XiaomiSppV2SendWindow.MAX_TRACKED_FRAMES;
     /// Used until the device announces its own send timeout in the session config.
     static final long DEFAULT_RESEND_TIMEOUT_MILLIS = 10_000L;
+    /// Delay after the login until {@link XiaomiSupport#repeatFirstCommands()}. The commands of the
+    /// login take about 2 seconds. The time to set is taken when the command is created, so it must
+    /// not wait behind them.
+    static final long REPEAT_FIRST_COMMANDS_DELAY_MILLIS = 5_000L;
 
     private final XiaomiSupport xiaomiSupport;
     private final AbstractBTLESingleDeviceSupport commsSupport;
@@ -74,6 +78,7 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
 
     private final Handler timeoutHandler = new Handler(Looper.getMainLooper());
     private final Runnable timeoutRunnable = this::onResendTimeout;
+    private final Runnable repeatFirstCommandsRunnable;
     private boolean timeoutPending = false;
     private int timeoutsWithoutAck = 0;
 
@@ -99,6 +104,7 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
         this.xiaomiSupport = xiaomiBleSupport.getXiaomiSupport();
         this.commsSupport = xiaomiBleSupport.getCommsSupport();
         this.mGbDevice = xiaomiSupport.getDevice();
+        this.repeatFirstCommandsRunnable = xiaomiSupport::repeatFirstCommands;
 
         mChannelHandlers.put(XiaomiChannelHandler.Channel.Version, this::handleVersionPacket);
         mChannelHandlers.put(XiaomiChannelHandler.Channel.ProtobufCommand, this.xiaomiSupport::handleCommandBytes);
@@ -165,6 +171,7 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
             pendingFrames.clear();
         }
         cancelResendTimeout();
+        timeoutHandler.removeCallbacks(repeatFirstCommandsRunnable);
     }
 
     @Override
@@ -259,7 +266,12 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
 
     @Override
     public void onAuthSuccess() {
-
+        // After a longer time without a connection, the Smart Band 9 Active acks the commands that
+        // fill its first window, but never answers them, so it seems to drop them. "Set time" is one
+        // of them. It has no answer at all, which leaves no way to tell whether it got lost, so they
+        // are always sent a second time.
+        timeoutHandler.removeCallbacks(repeatFirstCommandsRunnable);
+        timeoutHandler.postDelayed(repeatFirstCommandsRunnable, REPEAT_FIRST_COMMANDS_DELAY_MILLIS);
     }
 
     @Override
