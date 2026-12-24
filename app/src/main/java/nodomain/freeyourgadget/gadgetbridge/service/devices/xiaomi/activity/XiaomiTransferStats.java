@@ -33,6 +33,12 @@ import java.util.Set;
  * on the Bluetooth thread, but timeouts on the main thread.
  */
 public class XiaomiTransferStats {
+    /**
+     * A longer time without any data is not part of the transfer. The connection was lost then, and
+     * the transfer went on after the reconnect. Longer than the timeout for a file.
+     */
+    static final long MAX_GAP_MILLIS = 10_000L;
+
     /** Sum and count of the files of one kind that arrived completely. */
     private static class Kind {
         private int announced;
@@ -81,6 +87,10 @@ public class XiaomiTransferStats {
      */
     public synchronized void addChunk(final int chunkBytes, final int num, final int total, final long nowMillis) {
         bytes += chunkBytes;
+        final long gap = nowMillis - endMillis;
+        if (startMillis >= 0 && gap > MAX_GAP_MILLIS) {
+            startMillis += gap;
+        }
         endMillis = nowMillis;
         if (current == null) {
             // A late chunk of a file that already timed out
@@ -145,7 +155,7 @@ public class XiaomiTransferStats {
         return bytes > 0 && duration > 0 ? bytes * 8 * 1000 / duration : -1;
     }
 
-    /** @return the expected size of the whole transfer, or -1 before the first file arrived. */
+    /** @return the expected size of the whole transfer, or -1 before the first chunk arrived. */
     public synchronized long getEstimatedBytes() {
         int received = 0;
         long receivedBytes = 0;
@@ -154,7 +164,12 @@ public class XiaomiTransferStats {
             receivedBytes += kind.receivedBytes;
         }
         if (received == 0) {
-            return -1;
+            if (currentTotalBytes < 0) {
+                return -1;
+            }
+            // The first file is a large one with many chunks. It is all there is to go by.
+            received = 1;
+            receivedBytes = currentTotalBytes;
         }
 
         double missing = 0;

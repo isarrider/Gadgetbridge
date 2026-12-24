@@ -19,6 +19,7 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothGatt;
 import android.bluetooth.BluetoothGattCharacteristic;
+import android.bluetooth.BluetoothProfile;
 import android.content.Context;
 import android.widget.Toast;
 
@@ -64,6 +65,12 @@ public class XiaomiBleSupport extends XiaomiConnectionSupport {
         protected TransactionBuilder initializeDevice(final TransactionBuilder builder) {
             mXiaomiSupport.onInitializeDevice();
 
+            // Each connection gets a new protocol instance. Not every way to lose the link is
+            // reported to onConnectionStateChange, so make sure that the old instance is stopped.
+            if (bleProtocol != null) {
+                bleProtocol.onDisconnected();
+            }
+
             final XiaomiBleProtocolV1 protocolV1 = new XiaomiBleProtocolV1(XiaomiBleSupport.this);
             if (protocolV1.initializeDevice(builder)) {
                 bleProtocol = protocolV1;
@@ -94,6 +101,14 @@ public class XiaomiBleSupport extends XiaomiConnectionSupport {
 
             LOG.warn("Unhandled characteristic changed: {} {}", characteristic.getUuid(), GB.hexdump(value));
             return false;
+        }
+
+        @Override
+        public void onConnectionStateChange(final BluetoothGatt gatt, final int status, final int newState) {
+            super.onConnectionStateChange(gatt, status, newState);
+            if (newState == BluetoothProfile.STATE_DISCONNECTED && bleProtocol != null) {
+                bleProtocol.onDisconnected();
+            }
         }
 
         @Override

@@ -77,6 +77,33 @@ public class XiaomiTransferStatsTest {
         assertEquals(40, stats.getPercent());
     }
 
+    /** For example the GPS track of a workout, when there is nothing else to transfer. */
+    @Test
+    public void estimatesFromTheFirstChunkOfALargeFile() {
+        stats.announce(DETAILS, 1, 0);
+        stats.startFile(DETAILS);
+        stats.addChunk(1000, 1, 10, 100);
+
+        assertEquals(10_000, stats.getEstimatedBytes());
+        assertEquals(10, stats.getPercent());
+        assertEquals(900, stats.getRemainingMillis());
+    }
+
+    @Test
+    public void lostConnectionIsNotPartOfTheDuration() {
+        stats.announce(DETAILS, 1, 0);
+        stats.announce(DETAILS, 1, 0);
+        receive(DETAILS, 1000, 1000);
+        // Gone for an hour
+        receive(DETAILS, 1000, 3_601_000);
+        assertEquals(1000, stats.getDurationMillis());
+
+        // A file that timed out after 5 seconds is still part of it
+        stats.announce(DETAILS, 1, 3_601_000);
+        receive(DETAILS, 1000, 3_607_000);
+        assertEquals(7000, stats.getDurationMillis());
+    }
+
     @Test
     public void finishedTransferIsExact() {
         stats.announce(DETAILS, 1, 1000);
