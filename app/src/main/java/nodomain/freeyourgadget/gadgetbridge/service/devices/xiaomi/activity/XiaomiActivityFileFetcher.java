@@ -331,7 +331,8 @@ public class XiaomiActivityFileFetcher {
                 DateUtils.formatElapsedTime((stats.getDurationMillis() + 999) / 1000),
                 Math.round(Math.max(0, stats.getBitsPerSecond()) / 1000f)
         );
-        // What the device had stored since the previous transfer. It doesn't report its capacity.
+        // Everything that the device has stored. The Smart Band 9 Active keeps its files after they are
+        // acked and sends all of them again each time. It doesn't report its capacity.
         final String stored = context.getString(
                 // Files that did not arrive are still on the device, and their size is unknown
                 stats.getFailedFiles() > 0 ? R.string.activity_transfer_stored_at_least : R.string.activity_transfer_stored,
