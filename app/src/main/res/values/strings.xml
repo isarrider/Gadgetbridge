@@ -938,6 +938,7 @@
     <string name="activity_transfer_stored_title">"Was stored on device: "</string>
     <!-- Example: 124 kB, files: 46, days: 9 -->
     <string name="activity_transfer_stored">%1$s, files: %2$d, days: %3$d</string>
+    <string name="activity_transfer_stored_at_least">at least %1$s, files: %2$d, days: %3$d</string>
     <string name="busy_task_fetch_glucose_data">Fetching glucose data</string>
     <string name="busy_task_fetch_blood_pressure_data">Fetching blood pressure data</string>
     <string name="busy_task_fetch_sports_summaries">Fetching sports summaries</string>

@@ -117,10 +117,10 @@ public class XiaomiActivityFileFetcher {
         mBuffer.write(chunk, 4, chunk.length - 4);
 
         stats.addChunk(chunk.length - 4, num, total, SystemClock.elapsedRealtime());
-        updateProgress();
 
         if (num != total) {
             setTimeout();
+            updateProgress();
             return;
         }
 
@@ -200,10 +200,10 @@ public class XiaomiActivityFileFetcher {
         isFetching = false;
         queueHeld.set(false);
         if (wasFetching) {
-            publishSummary();
             mHealthService.getSupport().getDevice().unsetBusyTask();
             GB.signalActivityDataFinish(mHealthService.getSupport().getDevice());
             GB.updateTransferNotification(null, "", false, 100, mHealthService.getSupport().getContext());
+            publishSummary();
             mHealthService.getSupport().getDevice().sendDeviceUpdateIntent(mHealthService.getSupport().getContext());
         }
     }
@@ -264,6 +264,9 @@ public class XiaomiActivityFileFetcher {
 
         stats.startFile(getKind(fileId));
         mHealthService.requestRecordedData(fileId);
+
+        // Last, so that a problem with the notification can't stop the transfer
+        updateProgress();
     }
 
     /** Files with the same kind usually have about the same size. */
@@ -279,6 +282,12 @@ public class XiaomiActivityFileFetcher {
 
     /** Shows files, size, speed and remaining time in the notification of the transfer. */
     private void updateProgress() {
+        if (awaitingPastResponse) {
+            // The files of today are announced first, and those of the past a moment later. Without
+            // them, the transfer looks almost finished, and the progress would jump back.
+            return;
+        }
+
         final XiaomiTransferStats stats = this.stats;
         final long now = SystemClock.elapsedRealtime();
         final long estimatedBytes = stats.getEstimatedBytes();
@@ -324,7 +333,9 @@ public class XiaomiActivityFileFetcher {
         );
         // What the device had stored since the previous transfer. It doesn't report its capacity.
         final String stored = context.getString(
-                R.string.activity_transfer_stored, size, stats.getFiles(), stats.getDays()
+                // Files that did not arrive are still on the device, and their size is unknown
+                stats.getFailedFiles() > 0 ? R.string.activity_transfer_stored_at_least : R.string.activity_transfer_stored,
+                size, stats.getFiles(), stats.getDays()
         );
         LOG.info(
                 "Transfer finished: {} files ({} failed) from {} days, {} bytes in {} ms, {} bit/s",
