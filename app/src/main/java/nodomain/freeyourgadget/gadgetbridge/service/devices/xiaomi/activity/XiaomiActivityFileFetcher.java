@@ -19,6 +19,9 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.text.format.DateUtils;
+import android.text.format.Formatter;
 
 import androidx.annotation.Nullable;
 
@@ -35,6 +38,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.PriorityQueue;
 import java.util.Queue;
+import java.util.TimeZone;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
@@ -45,6 +49,7 @@ import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
 import nodomain.freeyourgadget.gadgetbridge.entities.Device;
 import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiActivityFile;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
+import nodomain.freeyourgadget.gadgetbridge.model.GenericItem;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.BLETypeConversions;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiPreferences;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiSupport;
@@ -62,6 +67,13 @@ public class XiaomiActivityFileFetcher {
     private boolean isFetching = false;
     private volatile boolean awaitingPastResponse = false;
     private final AtomicBoolean queueHeld = new AtomicBoolean(false);
+
+    /// Android drops notification updates that come too fast
+    private static final long PROGRESS_INTERVAL_MILLIS = 500L;
+
+    /// Size and speed of the running transfer, or of the last one
+    private volatile XiaomiTransferStats stats = new XiaomiTransferStats();
+    private long lastProgressMillis;
 
     private final Handler timeoutHandler = new Handler(Looper.getMainLooper());
 
@@ -84,6 +96,7 @@ public class XiaomiActivityFileFetcher {
         this.timeoutHandler.postDelayed(() -> {
             LOG.warn("Timed out waiting for activity file with {} bytes in the buffer", mBuffer.size());
             awaitingPastResponse = false;
+            stats.endFile(false);
             triggerNextFetch();
         }, 5000L);
     }
@@ -102,6 +115,9 @@ public class XiaomiActivityFileFetcher {
         LOG.debug("Got activity chunk {}/{}", num, total);
 
         mBuffer.write(chunk, 4, chunk.length - 4);
+
+        stats.addChunk(chunk.length - 4, num, total, SystemClock.elapsedRealtime());
+        updateProgress();
 
         if (num != total) {
             setTimeout();
@@ -184,6 +200,7 @@ public class XiaomiActivityFileFetcher {
         isFetching = false;
         queueHeld.set(false);
         if (wasFetching) {
+            publishSummary();
             mHealthService.getSupport().getDevice().unsetBusyTask();
             GB.signalActivityDataFinish(mHealthService.getSupport().getDevice());
             GB.updateTransferNotification(null, "", false, 100, mHealthService.getSupport().getContext());
@@ -198,10 +215,16 @@ public class XiaomiActivityFileFetcher {
     }
 
     public void fetch(final List<XiaomiActivityFileId> fileIds) {
+        if (!isFetching) {
+            stats = new XiaomiTransferStats();
+            lastProgressMillis = 0;
+        }
+
         // #4305 - ensure unique files
         for (final XiaomiActivityFileId fileId : fileIds) {
             if (!mFetchQueue.contains(fileId)) {
                 mFetchQueue.add(fileId);
+                stats.announce(getKind(fileId), getLocalDay(fileId), SystemClock.elapsedRealtime());
             } else {
                 LOG.warn("Ignoring duplicated file {}", fileId);
             }
@@ -239,7 +262,77 @@ public class XiaomiActivityFileFetcher {
 
         setTimeout();
 
+        stats.startFile(getKind(fileId));
         mHealthService.requestRecordedData(fileId);
+    }
+
+    /** Files with the same kind usually have about the same size. */
+    private static int getKind(final XiaomiActivityFileId fileId) {
+        return fileId.getTypeCode() << 16 | fileId.getSubtypeCode() << 8 | fileId.getDetailTypeCode();
+    }
+
+    /** Days since the epoch, in the time zone of the phone. */
+    private static long getLocalDay(final XiaomiActivityFileId fileId) {
+        final long millis = fileId.getTimestamp().getTime();
+        return Math.floorDiv(millis + TimeZone.getDefault().getOffset(millis), DateUtils.DAY_IN_MILLIS);
+    }
+
+    /** Shows files, size, speed and remaining time in the notification of the transfer. */
+    private void updateProgress() {
+        final XiaomiTransferStats stats = this.stats;
+        final long now = SystemClock.elapsedRealtime();
+        final long estimatedBytes = stats.getEstimatedBytes();
+        final long bitsPerSecond = stats.getBitsPerSecond();
+        final long remainingMillis = stats.getRemainingMillis();
+        if (!isFetching || estimatedBytes < 0 || bitsPerSecond < 0 || remainingMillis < 0
+                || now - lastProgressMillis < PROGRESS_INTERVAL_MILLIS) {
+            return;
+        }
+        lastProgressMillis = now;
+
+        final Context context = mHealthService.getSupport().getContext();
+        final String text = context.getString(
+                R.string.activity_transfer_progress,
+                stats.getEndedFiles(),
+                stats.getFiles(),
+                Formatter.formatShortFileSize(context, stats.getBytes()),
+                Formatter.formatShortFileSize(context, estimatedBytes),
+                Math.round(bitsPerSecond / 1000f),
+                // Rounded up, so that it doesn't show 0 seconds while there is still something to do
+                DateUtils.formatElapsedTime((remainingMillis + 999) / 1000)
+        );
+        GB.updateTransferNotification(
+                context.getString(R.string.busy_task_fetch_activity_data), text, true, stats.getPercent(), context
+        );
+    }
+
+    /** Shows the finished transfer in the details of the device, until the next one. */
+    private void publishSummary() {
+        final XiaomiTransferStats stats = this.stats;
+        if (stats.getBytes() == 0) {
+            return;
+        }
+
+        final Context context = mHealthService.getSupport().getContext();
+        final GBDevice device = mHealthService.getSupport().getDevice();
+        final String size = Formatter.formatShortFileSize(context, stats.getBytes());
+        final String summary = context.getString(
+                R.string.activity_transfer_summary,
+                size,
+                DateUtils.formatElapsedTime((stats.getDurationMillis() + 999) / 1000),
+                Math.round(Math.max(0, stats.getBitsPerSecond()) / 1000f)
+        );
+        // What the device had stored since the previous transfer. It doesn't report its capacity.
+        final String stored = context.getString(
+                R.string.activity_transfer_stored, size, stats.getFiles(), stats.getDays()
+        );
+        LOG.info(
+                "Transfer finished: {} files ({} failed) from {} days, {} bytes in {} ms, {} bit/s",
+                stats.getFiles(), stats.getFailedFiles(), stats.getDays(),
+                stats.getBytes(), stats.getDurationMillis(), stats.getBitsPerSecond()
+        );
+        device.addDeviceInfo(new GenericItem(context.getString(R.string.activity_transfer_summary_title), summary));
+        device.addDeviceInfo(new GenericItem(context.getString(R.string.activity_transfer_stored_title), stored));
     }
 
     @Nullable
