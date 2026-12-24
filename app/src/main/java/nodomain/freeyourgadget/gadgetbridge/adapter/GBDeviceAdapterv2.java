@@ -46,14 +46,11 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ListView;
-import android.widget.RelativeLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -124,7 +121,6 @@ import nodomain.freeyourgadget.gadgetbridge.util.StringUtils;
 public class GBDeviceAdapterv2 extends ListAdapter<GBDevice, GBDeviceAdapterv2.ViewHolder> {
     private static final Logger LOG = LoggerFactory.getLogger(GBDeviceAdapterv2.class);
 
-    private static final String STATE_EXPANDED_DEVICE = "devices_expanded_device";
     private static final String STATE_EXPANDED_FOLDER = "devices_expanded_folder";
     private static final String STATE_REVEALED_CARD_ITEMS = "devices_revealed_card_items";
 
@@ -132,7 +128,6 @@ public class GBDeviceAdapterv2 extends ListAdapter<GBDevice, GBDeviceAdapterv2.V
     private final GaugeDrawer gaugeDrawer = new GaugeDrawer();
     private List<GBDevice> deviceList;
     private List<GBDevice> devicesListWithFolders;
-    private String expandedDeviceAddress = "";
     private final Set<String> revealedCardItemsAddresses = new HashSet<>();
     private String pendingCompanionAddress = null;
     private String expandedFolderName = "";
@@ -149,13 +144,11 @@ public class GBDeviceAdapterv2 extends ListAdapter<GBDevice, GBDeviceAdapterv2.V
     }
 
     public void saveInstanceState(final Bundle outState) {
-        outState.putString(STATE_EXPANDED_DEVICE, expandedDeviceAddress);
         outState.putString(STATE_EXPANDED_FOLDER, expandedFolderName);
         outState.putStringArrayList(STATE_REVEALED_CARD_ITEMS, new ArrayList<>(revealedCardItemsAddresses));
     }
 
     public void restoreInstanceState(final Bundle savedInstanceState) {
-        expandedDeviceAddress = savedInstanceState.getString(STATE_EXPANDED_DEVICE, "");
         expandedFolderName = savedInstanceState.getString(STATE_EXPANDED_FOLDER, "");
         revealedCardItemsAddresses.clear();
         final ArrayList<String> revealed = savedInstanceState.getStringArrayList(STATE_REVEALED_CARD_ITEMS);
@@ -395,11 +388,7 @@ public class GBDeviceAdapterv2 extends ListAdapter<GBDevice, GBDeviceAdapterv2.V
         bindCompanionHint(holder, device);
         bindPermissionsHint(holder, device);
 
-        ItemWithDetailsAdapter infoAdapter = new ItemWithDetailsAdapter(context, device.getDeviceInfos());
-        infoAdapter.setHorizontalAlignment(true);
-        holder.deviceInfoList.setAdapter(infoAdapter);
-        justifyListViewHeightBasedOnChildren(holder.deviceInfoList);
-        holder.deviceInfoList.setFocusable(false);
+        DeviceDetailsBinder.bind(holder.deviceInfoBox, device, context);
 
         if (DeviceCardLayout.isShown(device)) {
             holder.infoIcons.setVisibility(View.VISIBLE);
@@ -425,7 +414,7 @@ public class GBDeviceAdapterv2 extends ListAdapter<GBDevice, GBDeviceAdapterv2.V
             return true;
         });
 
-        final boolean detailsShown = expandedDeviceAddress.equals(device.getAddress());
+        final boolean detailsShown = areDetailsShown(device);
         boolean showInfoIcon = device.hasDeviceInfos() && !device.isBusy();
         holder.deviceInfoBox.setActivated(detailsShown);
         holder.deviceInfoBox.setVisibility(detailsShown ? View.VISIBLE : View.GONE);
@@ -502,12 +491,24 @@ public class GBDeviceAdapterv2 extends ListAdapter<GBDevice, GBDeviceAdapterv2.V
         return coordinator.supportsAppsManagement(device) || coordinator.supportsFlashing(device);
     }
 
+    /** The details are open until the user closes them, which is remembered for each device. */
+    private static boolean areDetailsShown(final GBDevice device) {
+        return GBApplication.getDeviceSpecificSharedPrefs(device.getAddress())
+            .getBoolean(DeviceSettingsPreferenceConst.PREF_DEVICE_CARD_SHOW_DETAILS, true);
+    }
+
+    private static void setDetailsShown(final GBDevice device, final boolean shown) {
+        GBApplication.getDeviceSpecificSharedPrefs(device.getAddress()).edit()
+            .putBoolean(DeviceSettingsPreferenceConst.PREF_DEVICE_CARD_SHOW_DETAILS, shown)
+            .apply();
+    }
+
     private void showDeviceSubmenu(final View v, final GBDevice device) {
         boolean deviceConnected = device.getState() != GBDevice.State.NOT_CONNECTED;
         PopupMenu menu = new PopupMenu(v.getContext(), v);
         menu.inflate(R.menu.fragment_devices_device_submenu);
 
-        final boolean detailsShown = expandedDeviceAddress.equals(device.getAddress());
+        final boolean detailsShown = areDetailsShown(device);
         boolean showInfoIcon = device.hasDeviceInfos() && !device.isBusy();
 
         if (BuildConfig.DEBUG) {
@@ -552,21 +553,7 @@ public class GBDeviceAdapterv2 extends ListAdapter<GBDevice, GBDeviceAdapterv2.V
                     showRemoveDeviceDialog(device);
                     return true;
                 } else if (itemId == R.id.controlcenter_device_submenu_show_details) {
-                    final String previouslyExpandedDeviceAddress = expandedDeviceAddress;
-                    expandedDeviceAddress = detailsShown ? "" : device.getAddress();
-
-                    if (!previouslyExpandedDeviceAddress.isEmpty()) {
-                        // Notify the previously expanded device for a change (collapsing it)
-                        for (int i = 0; i < devicesListWithFolders.size(); i++) {
-                            final GBDevice gbDevice = devicesListWithFolders.get(i);
-                            if (gbDevice.getAddress().equals(previouslyExpandedDeviceAddress)) {
-                                notifyItemChanged(devicesListWithFolders.indexOf(gbDevice));
-                                break;
-                            }
-                        }
-                    }
-
-                    // Update the current one
+                    setDetailsShown(device, !detailsShown);
                     notifyItemChanged(devicesListWithFolders.indexOf(device));
                     return true;
                 } else if (itemId == R.id.controlcenter_device_submenu_set_parent_folder) {
@@ -867,8 +854,7 @@ public class GBDeviceAdapterv2 extends ListAdapter<GBDevice, GBDeviceAdapterv2.V
 
         ImageView deviceInfoView;
         //overflow
-        final RelativeLayout deviceInfoBox;
-        ListView deviceInfoList;
+        final LinearLayout deviceInfoBox;
 
         //activity card
         LinearLayout cardViewActivityCardLayout;
@@ -892,8 +878,6 @@ public class GBDeviceAdapterv2 extends ListAdapter<GBDevice, GBDeviceAdapterv2.V
             deviceInfoView = view.findViewById(R.id.device_info_image);
 
             deviceInfoBox = view.findViewById(R.id.device_item_infos_box);
-            //overflow
-            deviceInfoList = view.findViewById(R.id.device_item_infos);
             infoIcons = view.findViewById(R.id.device_info_icons);
             quickControls = view.findViewById(R.id.device_quick_controls);
 
@@ -911,25 +895,6 @@ public class GBDeviceAdapterv2 extends ListAdapter<GBDevice, GBDeviceAdapterv2.V
             TotalDistanceChart = new ActivityGauge(view.findViewById(R.id.device_card_gauge_distance));
             SleepTimeChart = new ActivityGauge(view.findViewById(R.id.device_card_gauge_sleep));
         }
-    }
-
-    private void justifyListViewHeightBasedOnChildren(ListView listView) {
-        ArrayAdapter adapter = (ArrayAdapter) listView.getAdapter();
-
-        if (adapter == null) {
-            return;
-        }
-        int totalHeight = 0;
-        for (int i = 0; i < adapter.getCount(); i++) {
-            View listItem = adapter.getView(i, null, listView);
-            listItem.measure(0, 0);
-            totalHeight += listItem.getMeasuredHeight();
-        }
-
-        ViewGroup.LayoutParams par = listView.getLayoutParams();
-        par.height = totalHeight + (listView.getDividerHeight() * (adapter.getCount() - 1));
-        listView.setLayoutParams(par);
-        listView.requestLayout();
     }
 
     private String getUniqueDeviceName(GBDevice device) {
