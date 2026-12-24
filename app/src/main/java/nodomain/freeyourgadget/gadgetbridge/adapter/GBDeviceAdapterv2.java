@@ -124,7 +124,6 @@ import nodomain.freeyourgadget.gadgetbridge.util.StringUtils;
 public class GBDeviceAdapterv2 extends ListAdapter<GBDevice, GBDeviceAdapterv2.ViewHolder> {
     private static final Logger LOG = LoggerFactory.getLogger(GBDeviceAdapterv2.class);
 
-    private static final String STATE_EXPANDED_DEVICE = "devices_expanded_device";
     private static final String STATE_EXPANDED_FOLDER = "devices_expanded_folder";
     private static final String STATE_REVEALED_CARD_ITEMS = "devices_revealed_card_items";
 
@@ -132,7 +131,6 @@ public class GBDeviceAdapterv2 extends ListAdapter<GBDevice, GBDeviceAdapterv2.V
     private final GaugeDrawer gaugeDrawer = new GaugeDrawer();
     private List<GBDevice> deviceList;
     private List<GBDevice> devicesListWithFolders;
-    private String expandedDeviceAddress = "";
     private final Set<String> revealedCardItemsAddresses = new HashSet<>();
     private String pendingCompanionAddress = null;
     private String expandedFolderName = "";
@@ -149,13 +147,11 @@ public class GBDeviceAdapterv2 extends ListAdapter<GBDevice, GBDeviceAdapterv2.V
     }
 
     public void saveInstanceState(final Bundle outState) {
-        outState.putString(STATE_EXPANDED_DEVICE, expandedDeviceAddress);
         outState.putString(STATE_EXPANDED_FOLDER, expandedFolderName);
         outState.putStringArrayList(STATE_REVEALED_CARD_ITEMS, new ArrayList<>(revealedCardItemsAddresses));
     }
 
     public void restoreInstanceState(final Bundle savedInstanceState) {
-        expandedDeviceAddress = savedInstanceState.getString(STATE_EXPANDED_DEVICE, "");
         expandedFolderName = savedInstanceState.getString(STATE_EXPANDED_FOLDER, "");
         revealedCardItemsAddresses.clear();
         final ArrayList<String> revealed = savedInstanceState.getStringArrayList(STATE_REVEALED_CARD_ITEMS);
@@ -425,7 +421,7 @@ public class GBDeviceAdapterv2 extends ListAdapter<GBDevice, GBDeviceAdapterv2.V
             return true;
         });
 
-        final boolean detailsShown = expandedDeviceAddress.equals(device.getAddress());
+        final boolean detailsShown = areDetailsShown(device);
         boolean showInfoIcon = device.hasDeviceInfos() && !device.isBusy();
         holder.deviceInfoBox.setActivated(detailsShown);
         holder.deviceInfoBox.setVisibility(detailsShown ? View.VISIBLE : View.GONE);
@@ -502,12 +498,24 @@ public class GBDeviceAdapterv2 extends ListAdapter<GBDevice, GBDeviceAdapterv2.V
         return coordinator.supportsAppsManagement(device) || coordinator.supportsFlashing(device);
     }
 
+    /** The details are open until the user closes them, which is remembered for each device. */
+    private static boolean areDetailsShown(final GBDevice device) {
+        return GBApplication.getDeviceSpecificSharedPrefs(device.getAddress())
+            .getBoolean(DeviceSettingsPreferenceConst.PREF_DEVICE_CARD_SHOW_DETAILS, true);
+    }
+
+    private static void setDetailsShown(final GBDevice device, final boolean shown) {
+        GBApplication.getDeviceSpecificSharedPrefs(device.getAddress()).edit()
+            .putBoolean(DeviceSettingsPreferenceConst.PREF_DEVICE_CARD_SHOW_DETAILS, shown)
+            .apply();
+    }
+
     private void showDeviceSubmenu(final View v, final GBDevice device) {
         boolean deviceConnected = device.getState() != GBDevice.State.NOT_CONNECTED;
         PopupMenu menu = new PopupMenu(v.getContext(), v);
         menu.inflate(R.menu.fragment_devices_device_submenu);
 
-        final boolean detailsShown = expandedDeviceAddress.equals(device.getAddress());
+        final boolean detailsShown = areDetailsShown(device);
         boolean showInfoIcon = device.hasDeviceInfos() && !device.isBusy();
 
         if (BuildConfig.DEBUG) {
@@ -552,21 +560,7 @@ public class GBDeviceAdapterv2 extends ListAdapter<GBDevice, GBDeviceAdapterv2.V
                     showRemoveDeviceDialog(device);
                     return true;
                 } else if (itemId == R.id.controlcenter_device_submenu_show_details) {
-                    final String previouslyExpandedDeviceAddress = expandedDeviceAddress;
-                    expandedDeviceAddress = detailsShown ? "" : device.getAddress();
-
-                    if (!previouslyExpandedDeviceAddress.isEmpty()) {
-                        // Notify the previously expanded device for a change (collapsing it)
-                        for (int i = 0; i < devicesListWithFolders.size(); i++) {
-                            final GBDevice gbDevice = devicesListWithFolders.get(i);
-                            if (gbDevice.getAddress().equals(previouslyExpandedDeviceAddress)) {
-                                notifyItemChanged(devicesListWithFolders.indexOf(gbDevice));
-                                break;
-                            }
-                        }
-                    }
-
-                    // Update the current one
+                    setDetailsShown(device, !detailsShown);
                     notifyItemChanged(devicesListWithFolders.indexOf(device));
                     return true;
                 } else if (itemId == R.id.controlcenter_device_submenu_set_parent_folder) {

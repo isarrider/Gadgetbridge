@@ -791,6 +791,7 @@ public class DeviceSettingsPreferenceConst {
     public static final String PREF_DEVICE_CARD_ITEMS = "pref_device_card_items";
     public static final String PREF_DEVICE_CARD_SHOW_QUICK_CONTROLS = "pref_device_card_show_quick_controls";
     public static final String PREF_DEVICE_CARD_QUICK_CONTROLS = "pref_device_card_quick_controls";
+    public static final String PREF_DEVICE_CARD_SHOW_DETAILS = "pref_device_card_show_details";
     public static final String PREFS_DEVICE_CHARTS_TABS = "charts_tabs";
     public static final String PREFS_PER_APP_NOTIFICATION_SETTINGS = "pref_per_app_notification_settings";
     public static final String PREF_MULTIPOINT = "pref_multipoint";
