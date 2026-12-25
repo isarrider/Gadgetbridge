@@ -228,8 +228,6 @@ public final class XiaomiBandFeatureTest {
     private int eventLogs = 0;
     private int eventLogEvents = 0;
     private long eventLogLatest = 0;
-    /// Sum of the total calories, by the start of the file
-    private final Map<Long, Integer> totalCalories = new HashMap<>();
 
     private volatile int clockOffsetMinutes = 0;
 
@@ -298,15 +296,6 @@ public final class XiaomiBandFeatureTest {
                 test.eventLogs++;
                 test.eventLogEvents += events;
                 test.eventLogLatest = Math.max(test.eventLogLatest, latest);
-            }
-        }
-    }
-
-    public static void onDailyDetails(final Date start, final int totalCalories) {
-        final XiaomiBandFeatureTest test = running;
-        if (test != null) {
-            synchronized (test) {
-                test.totalCalories.put(start.getTime(), totalCalories);
             }
         }
     }
@@ -525,30 +514,10 @@ public final class XiaomiBandFeatureTest {
             check(part, Math.abs(activeMinutes - day.activeMinutes) <= 2, values, values);
         }
 
-        final int raw = sumTotalCaloriesOfToday();
-        note(part, "Calories: band " + (calories == null ? "skipped" : calories)
-                + ", app " + day.activeCalories + " active, " + raw + " total in the unknown unit");
-        if (calories != null && raw > 0) {
-            note(part, String.format(Locale.ROOT, "One unknown unit would be %.4f kcal, or %.4f without the active ones",
-                    calories / (double) raw, (calories - day.activeCalories) / (double) raw));
-        }
+        // The app has the same ones as the official app. It is not known if the band shows others.
+        note(part, "Calories: app " + day.activeCalories + ", band " + (calories == null ? "skipped" : calories));
         note(part, "Steps: app " + day.steps + ", band " + (steps == null ? "skipped" : steps));
         return activeMinutes;
-    }
-
-    private synchronized int sumTotalCaloriesOfToday() {
-        final Calendar startOfDay = Calendar.getInstance();
-        startOfDay.set(Calendar.HOUR_OF_DAY, 0);
-        startOfDay.set(Calendar.MINUTE, 0);
-        startOfDay.set(Calendar.SECOND, 0);
-        startOfDay.set(Calendar.MILLISECOND, 0);
-        int sum = 0;
-        for (final Map.Entry<Long, Integer> file : totalCalories.entrySet()) {
-            if (file.getKey() >= startOfDay.getTimeInMillis()) {
-                sum += file.getValue();
-            }
-        }
-        return sum;
     }
 
     private void testWalk() throws InterruptedException, PartEndedException {
