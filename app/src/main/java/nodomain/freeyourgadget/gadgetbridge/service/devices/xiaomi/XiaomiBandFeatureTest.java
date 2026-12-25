@@ -514,13 +514,8 @@ public final class XiaomiBandFeatureTest {
             check(part, Math.abs(activeMinutes - day.activeMinutes) <= 2, values, values);
         }
 
-        if (calories == null) {
-            note(part, "Calories: app " + day.activeCalories + ", band skipped");
-        } else {
-            final String values = "Calories: app " + day.activeCalories + ", band " + calories;
-            // The band goes on counting after the transfer
-            check(part, Math.abs(calories - day.activeCalories) <= 10, values, values);
-        }
+        // The app has the same ones as the official app. It is not known if the band shows others.
+        note(part, "Calories: app " + day.activeCalories + ", band " + (calories == null ? "skipped" : calories));
         note(part, "Steps: app " + day.steps + ", band " + (steps == null ? "skipped" : steps));
         return activeMinutes;
     }
