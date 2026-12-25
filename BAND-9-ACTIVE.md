@@ -86,6 +86,13 @@ Each line is `group,event,time,values`:
 | `3,5` | A measurement by hand | Guess |
 | All others | Unknown | |
 
+## Not worth a closer look
+
+- The Bluetooth services `cc353442-…`, `00003802-…` and `e49a25f8-…` are also found in other brands' watches or
+  speakers, so they are not specific to this band. `0000aa01-…` is unknown.
+- Byte 7 of the daily summary should be 0, but has random-looking values. It is probably unused memory. The
+  warning "Expected 0 padding" in the log is harmless.
+
 ## How to find out more
 
 | # | Experiment | Answers |
