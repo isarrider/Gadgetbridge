@@ -387,12 +387,12 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
 
     /**
      * Shows in the details of the device when it was charged, and how long the battery will last.
-     * The Smart Band 9 Active sends the time when it was taken off the charger.
+     * The Smart Band 9 Active sends the time when the last charge ended.
      */
     private void showLastCharge(final XiaomiSystem.Battery battery) {
         final long chargeMillis = battery.getLastCharge().getTimestampSeconds() * 1000L;
         if (chargeMillis <= 0) {
-            // Not sent, for example after the battery was empty
+            // The band doesn't send it while charging
             return;
         }
 
