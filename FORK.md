@@ -16,12 +16,22 @@ Each change has its own branch, based on the official `master`.
 | [Battery level and time after connecting](#battery-level-and-time-after-connecting) | `xiaomi-ble-v2-tx-window` | Submitted as [#7718](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7718) |
 | [Size, speed and remaining time of transfers](#size-speed-and-remaining-time-of-transfers) | `xiaomi-transfer-progress` | Planned |
 | [Last charge and remaining battery time](#last-charge-and-remaining-battery-time) | `xiaomi-battery-details` | Planned |
+| [Alarms](#alarms) | `xiaomi-alarm-slots` | Planned |
+| [Time right after connecting](#time-right-after-connecting) | `xiaomi-first-commands` | Planned, as part of #7718 |
+| [Heart rate and SpO₂ during sleep](#heart-rate-and-spo-during-sleep) | `xiaomi-sleep-vitals` | Planned |
+| [Active minutes](#active-minutes) | `xiaomi-activity-intensity` | Planned, once checked on the band |
+| [Small fixes](#small-fixes) | `xiaomi-small-fixes` | Planned |
+| [Event log](#event-log) | `xiaomi-event-log` | Not decided |
+| [Sleep on the band](#sleep-on-the-band) | `xiaomi-sleep-result` | Not decided |
 | [Device details as a table](#device-details-as-a-table) | `device-details-layout` | Planned |
 | [Remember open device details](#remember-open-device-details) | `device-details-remember` | Planned |
 | [Device details open by default](#device-details-open-by-default) | `device-details-default` | Stays in this fork |
 | [Workflows to build and sync](#workflows) | `master` | Stays in this fork |
 
-The app is built from `nightly-with-band-fix`. It contains all of the changes above, with
+The changes from "Alarms" to "Sleep on the band" are **not tested on a real band yet**. Until then, they are only in
+`nightly-test-all`. After a successful test, their pull requests are merged into `nightly-with-band-fix`.
+
+The app is built from `nightly-with-band-fix`. It contains all of the other changes above, with
 `device-details-default` in place of `device-details-remember`: the two are the same, except for what is
 shown before the user has chosen.
 
@@ -52,6 +62,55 @@ After connecting a Smart Band 9 Active, the battery level stayed empty and the t
   the app stored since the last charge. It appears after the level has dropped by 5 percent, because the
   band doesn't say how full it was after the charge.
 - Only for Xiaomi devices that send the time of the last charge. Not tested on a real band yet.
+
+### Alarms
+
+The app showed no alarms for the Smart Band 9 Active, because the band doesn't say how many it supports, and because
+it counts them from 0 instead of 1. All 10 alarms can now be set from the phone. The band can't delete alarms, so
+a deleted one is turned off.
+
+### Time right after connecting
+
+On some connects, the band ignores the first commands, including "set time". It then asks for the user profile.
+The app now uses this as a sign to repeat the first commands at once, instead of after 5 seconds. Contains
+`xiaomi-ble-v2-tx-window`.
+
+### Heart rate and SpO₂ during sleep
+
+The values in the sleep files were skipped. They now fill the minutes that have no value of their own. Snoring is not
+shown, because the meaning of its values is unknown.
+
+### Active minutes
+
+The app reads how intense each minute was, from 0 (quiet) to 5 (severe), and shows the minutes with level 3 or more
+as "Active minutes" in the device details. The activity chart uses the intensity too, and the active time that the
+app calculates can be a little higher than before. The meaning of the levels comes from another project, and has to be
+compared with the number on the band.
+
+Total calories are only counted in the log, because their unit is unknown.
+
+### Small fixes
+
+- Heart rates measured by hand are shown in the charts.
+- One calendar event without a title no longer stops the sync of all others.
+- At most 50 calendar events are synced. It was 51.
+- The PIN of the band is no longer written to the log.
+- Charts for body energy, vitality score and training load are hidden for the Smart Band 9 Active, which doesn't send
+  this data.
+
+### Event log
+
+The band sends a list of what happened on it. It is saved as a CSV file in the folder `eventLogs` of the device, and
+the device details show the number of events and the date of the latest one. The app then confirms the list, so that
+the band sends newer events. Whether this confirmation is the right one is a guess. It is not sent if "Do not archive activity
+data" is on.
+
+**The CSV files say when the band was used. Don't share them publicly.**
+
+### Sleep on the band
+
+Off by default: device settings > Developer settings > "Send sleep to the device (experimental)". After each transfer,
+the app sends the sleep of today to the band, with the average heart rate and SpO₂, as the official app does.
 
 ### Device details as a table
 
@@ -127,7 +186,8 @@ totals, because it is not known how these files behave.
 | Branch | Purpose |
 |---|---|
 | `master` | Official `master`, plus the workflows and this file |
-| `nightly-with-band-fix` | Everything combined. The app is built from it. |
+| `nightly-with-band-fix` | Everything that was tested. The app is built from it. |
+| `nightly-test-all` | The same, plus the changes that are not tested yet |
 | The branches in the table at the top | One change each |
 | `band-self-test` | Test only: a menu entry that tests connecting, battery, time and lost connections on a real band. It sets a wrong time on purpose. |
 | `check-xiaomi-tests`, `check-transfer-tests` | Test only: run the Xiaomi unit tests on GitHub |
