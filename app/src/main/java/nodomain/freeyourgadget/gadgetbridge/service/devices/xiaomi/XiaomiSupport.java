@@ -538,6 +538,10 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
         return this.dataUploadService;
     }
 
+    public XiaomiSystemService getSystemService() {
+        return this.systemService;
+    }
+
     public XiaomiHealthService getHealthService() {
         return this.healthService;
     }
