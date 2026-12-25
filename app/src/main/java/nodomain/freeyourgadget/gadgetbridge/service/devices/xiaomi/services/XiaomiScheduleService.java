@@ -18,6 +18,7 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services;
 
 import android.content.Intent;
 
+import androidx.annotation.Nullable;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
 import org.slf4j.Logger;
@@ -89,6 +90,9 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
     private static final int ALARM_SMART = 1;
     private static final int ALARM_NORMAL = 2;
 
+    /** For devices that don't report how many alarms they support, such as the Smart Band 9 Active. */
+    private static final int DEFAULT_ALARM_SLOTS = 10;
+
     // Reminders created by this service will have this prefix
     private static final String REMINDER_DB_PREFIX = "xiaomi_";
 
@@ -99,8 +103,13 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
     }};
 
     // Map of alarm position to Alarm/Reminder, as returned by the watch, indexed by GB position (0-indexed),
-    // does NOT match the ID returned by the watch, but should be offset by 1
+    // does NOT match the ID returned by the watch, but should be offset by firstAlarmId
     private final Map<Integer, Alarm> watchAlarms = new HashMap<>();
+    // The ID that the watch uses for its first alarm. 1 on most devices, 0 on the Smart Band 9 Active.
+    private int firstAlarmId = 1;
+    // Whether the watch always reports all of its alarms, also those that were never set, instead of
+    // only the ones that exist. Such an alarm is turned off instead of deleted.
+    private boolean fixedAlarmSlots = false;
     private final Map<String, Reminder> watchReminders = new HashMap<>();
 
     private int pendingAlarmAcks = 0;
@@ -450,9 +459,20 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
                 continue;
             }
 
-            if (alarm.getUnused() && watchAlarm != null) {
+            if (alarm.getUnused() && fixedAlarmSlots) {
+                if (watchAlarm.getEnabled()) {
+                    LOG.debug("Turn off alarm {} on watch", alarm.getPosition());
+                    final nodomain.freeyourgadget.gadgetbridge.entities.Alarm turnedOff = copyOf(watchAlarm);
+                    turnedOff.setEnabled(false);
+                    watchAlarms.put(alarm.getPosition(), turnedOff);
+                    sendAlarm(turnedOff, false);
+                }
+                continue;
+            }
+
+            if (alarm.getUnused()) {
                 // Delete from watch
-                alarmsToDelete.add(watchAlarm.getPosition() + 1); // watch positions, not GB
+                alarmsToDelete.add(watchAlarm.getPosition() + firstAlarmId); // watch IDs, not GB
                 watchAlarms.remove(alarm.getPosition());
                 LOG.debug("Delete alarm {} from watch", alarm.getPosition());
                 continue;
@@ -463,56 +483,17 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
                 continue;
             }
 
-            final var hourMinute = WearCommon.HourMinute.newBuilder()
-                    .setHour(alarm.getHour())
-                    .setMinute(alarm.getMinute())
-                    .build();
-
-            final var alarmDetails = AlarmDetails.newBuilder()
-                    .setTime(hourMinute)
-                    .setEnabled(alarm.getEnabled())
-                    .setSmart(alarm.getSmartWakeup() ? ALARM_SMART : ALARM_NORMAL);
-
-            switch (alarm.getRepetition()) {
-                case Alarm.ALARM_ONCE:
-                    alarmDetails.setRepeatMode(REPETITION_ONCE);
-                    break;
-                case Alarm.ALARM_DAILY:
-                    alarmDetails.setRepeatMode(REPETITION_DAILY);
-                    break;
-                default:
-                    alarmDetails.setRepeatMode(REPETITION_WEEKLY);
-                    alarmDetails.setRepeatFlags(alarm.getRepetition());
-                    break;
-            }
-
-            final var schedule = Schedule.newBuilder();
-
             if (watchAlarm != null) {
                 // update existing alarm
                 LOG.debug("Update alarm {}", alarm.getPosition());
                 watchAlarms.put(alarm.getPosition(), alarm);
-                schedule.setEditAlarm(
-                    AlarmInfo.newBuilder()
-                        .setId(alarm.getPosition() + 1)
-                        .setAlarmDetails(alarmDetails)
-                        .build()
-                );
+                sendAlarm(alarm, false);
             } else {
                 LOG.debug("Create alarm {}", alarm.getPosition());
                 // watchAlarms will be updated later, since we don't know the correct ID here
                 pendingAlarmAcks++;
-                schedule.setCreateAlarm(alarmDetails);
+                sendAlarm(alarm, true);
             }
-
-            getSupport().sendCommand(
-                    (watchAlarm == null ? "create" : "update") + " alarm " + alarm.getPosition(),
-                    XiaomiProto.Command.newBuilder()
-                            .setType(COMMAND_TYPE)
-                            .setSubtype(watchAlarm == null ? CMD_ALARMS_CREATE : CMD_ALARMS_EDIT)
-                            .setSchedule(schedule)
-                            .build()
-            );
         }
 
         if (!alarmsToDelete.isEmpty()) {
@@ -535,6 +516,64 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
         }
     }
 
+    private void sendAlarm(final Alarm alarm, final boolean create) {
+        final var hourMinute = WearCommon.HourMinute.newBuilder()
+                .setHour(alarm.getHour())
+                .setMinute(alarm.getMinute())
+                .build();
+
+        final var alarmDetails = AlarmDetails.newBuilder()
+                .setTime(hourMinute)
+                .setEnabled(alarm.getEnabled())
+                .setSmart(alarm.getSmartWakeup() ? ALARM_SMART : ALARM_NORMAL);
+
+        switch (alarm.getRepetition()) {
+            case Alarm.ALARM_ONCE:
+                alarmDetails.setRepeatMode(REPETITION_ONCE);
+                break;
+            case Alarm.ALARM_DAILY:
+                alarmDetails.setRepeatMode(REPETITION_DAILY);
+                break;
+            default:
+                alarmDetails.setRepeatMode(REPETITION_WEEKLY);
+                alarmDetails.setRepeatFlags(alarm.getRepetition());
+                break;
+        }
+
+        final var schedule = Schedule.newBuilder();
+        if (create) {
+            schedule.setCreateAlarm(alarmDetails);
+        } else {
+            schedule.setEditAlarm(
+                    AlarmInfo.newBuilder()
+                            .setId(alarm.getPosition() + firstAlarmId)
+                            .setAlarmDetails(alarmDetails)
+                            .build()
+            );
+        }
+
+        getSupport().sendCommand(
+                (create ? "create" : "update") + " alarm " + alarm.getPosition(),
+                XiaomiProto.Command.newBuilder()
+                        .setType(COMMAND_TYPE)
+                        .setSubtype(create ? CMD_ALARMS_CREATE : CMD_ALARMS_EDIT)
+                        .setSchedule(schedule)
+                        .build()
+        );
+    }
+
+    private static nodomain.freeyourgadget.gadgetbridge.entities.Alarm copyOf(final Alarm alarm) {
+        final nodomain.freeyourgadget.gadgetbridge.entities.Alarm copy = new nodomain.freeyourgadget.gadgetbridge.entities.Alarm();
+        copy.setPosition(alarm.getPosition());
+        copy.setUnused(alarm.getUnused());
+        copy.setEnabled(alarm.getEnabled());
+        copy.setSmartWakeup(alarm.getSmartWakeup());
+        copy.setHour(alarm.getHour());
+        copy.setMinute(alarm.getMinute());
+        copy.setRepetition(alarm.getRepetition());
+        return copy;
+    }
+
     public void requestAlarms() {
         getSupport().sendCommand("get alarms", COMMAND_TYPE, CMD_ALARMS_GET);
     }
@@ -542,16 +581,78 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
     public void handleAlarms(final nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.Alarms alarms) {
         LOG.debug("Got {} alarms from the watch", alarms.getAlarmCount());
 
+        final int slots = readAlarms(alarms);
+
         final GBDeviceEventUpdatePreferences eventUpdatePreferences = new GBDeviceEventUpdatePreferences()
-                .withPreference(XiaomiPreferences.PREF_ALARM_SLOTS, alarms.getMaxAlarms());
+                .withPreference(XiaomiPreferences.PREF_ALARM_SLOTS, slots);
 
         getSupport().evaluateGBDeviceEvent(eventUpdatePreferences);
+
+        // With the defaults, so that an alarm that was only set on the watch is found as well
+        final List<nodomain.freeyourgadget.gadgetbridge.entities.Alarm> dbAlarms = DBHelper.getAlarmsWithDefaults(getSupport().getDevice());
+        int numUpdatedAlarms = 0;
+
+        for (nodomain.freeyourgadget.gadgetbridge.entities.Alarm alarm : dbAlarms) {
+            final int pos = alarm.getPosition();
+            final Alarm updatedAlarm = watchAlarms.get(pos);
+
+            if (needsUpdate(alarm, updatedAlarm)) {
+                numUpdatedAlarms++;
+                LOG.info("Updating alarm index={}, unused={}", pos, updatedAlarm == null);
+                alarm.setUnused(updatedAlarm == null);
+                if (updatedAlarm != null) {
+                    alarm.setEnabled(updatedAlarm.getEnabled());
+                    alarm.setSmartWakeup(updatedAlarm.getSmartWakeup());
+                    alarm.setHour(updatedAlarm.getHour());
+                    alarm.setMinute(updatedAlarm.getMinute());
+                    alarm.setRepetition(updatedAlarm.getRepetition());
+                }
+                DBHelper.store(alarm);
+            }
+        }
+
+        if (numUpdatedAlarms > 0) {
+            final Intent intent = new Intent(DeviceService.ACTION_SAVE_ALARMS);
+            LocalBroadcastManager.getInstance(getSupport().getContext()).sendBroadcast(intent);
+        }
+    }
+
+    /** Whether the alarm of the app has to be changed to the one of the watch, which is null if there is none. */
+    boolean needsUpdate(final Alarm alarm, @Nullable final Alarm watchAlarm) {
+        if (watchAlarm == null) {
+            return !alarm.getUnused();
+        }
+        if (fixedAlarmSlots && alarm.getUnused() && !watchAlarm.getEnabled()) {
+            // Both mean that there is no alarm
+            return false;
+        }
+        return !alarmsEqual(alarm, watchAlarm);
+    }
+
+    /**
+     * Takes over the alarms of the watch, and how it numbers them.
+     *
+     * @return the number of alarms that the watch supports, 0 if unknown
+     */
+    int readAlarms(final nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.Alarms alarms) {
+        // The Smart Band 9 Active leaves out the maximum, but always sends all of its 10 alarms. The
+        // ones that were never set are turned off. It numbers them from 0 to 9.
+        fixedAlarmSlots = alarms.getMaxAlarms() == 0 && alarms.getAlarmCount() >= DEFAULT_ALARM_SLOTS;
+        if (alarms.getAlarmCount() > 0) {
+            firstAlarmId = 1;
+            for (final var alarm : alarms.getAlarmList()) {
+                if (alarm.getId() == 0) {
+                    firstAlarmId = 0;
+                    break;
+                }
+            }
+        }
 
         watchAlarms.clear();
         for (final var alarm : alarms.getAlarmList()) {
             final nodomain.freeyourgadget.gadgetbridge.entities.Alarm gbAlarm = new nodomain.freeyourgadget.gadgetbridge.entities.Alarm();
             gbAlarm.setUnused(false); // If the band sent it, it's not unused
-            gbAlarm.setPosition(alarm.getId() - 1); // band id starts at 1
+            gbAlarm.setPosition(alarm.getId() - firstAlarmId);
             gbAlarm.setEnabled(alarm.getAlarmDetails().getEnabled());
             gbAlarm.setSmartWakeup(alarm.getAlarmDetails().getSmart() == ALARM_SMART);
             gbAlarm.setHour(alarm.getAlarmDetails().getTime().getHour());
@@ -571,38 +672,11 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
             watchAlarms.put(gbAlarm.getPosition(), gbAlarm);
         }
 
-        final List<nodomain.freeyourgadget.gadgetbridge.entities.Alarm> dbAlarms = DBHelper.getAlarms(getSupport().getDevice());
-        int numUpdatedAlarms = 0;
-
-        for (nodomain.freeyourgadget.gadgetbridge.entities.Alarm alarm : dbAlarms) {
-            final int pos = alarm.getPosition();
-            final Alarm updatedAlarm = watchAlarms.get(pos);
-
-            final boolean alarmNeedsUpdate;
-            if (updatedAlarm == null) {
-                alarmNeedsUpdate = !alarm.getUnused();
-            } else {
-                alarmNeedsUpdate = !alarmsEqual(alarm, updatedAlarm);
-            }
-            if (alarmNeedsUpdate) {
-                numUpdatedAlarms++;
-                LOG.info("Updating alarm index={}, unused={}", pos, updatedAlarm == null);
-                alarm.setUnused(updatedAlarm == null);
-                if (updatedAlarm != null) {
-                    alarm.setEnabled(updatedAlarm.getEnabled());
-                    alarm.setSmartWakeup(updatedAlarm.getSmartWakeup());
-                    alarm.setHour(updatedAlarm.getHour());
-                    alarm.setMinute(updatedAlarm.getMinute());
-                    alarm.setRepetition(updatedAlarm.getRepetition());
-                }
-                DBHelper.store(alarm);
-            }
+        if (alarms.getMaxAlarms() > 0) {
+            return alarms.getMaxAlarms();
         }
-
-        if (numUpdatedAlarms > 0) {
-            final Intent intent = new Intent(DeviceService.ACTION_SAVE_ALARMS);
-            LocalBroadcastManager.getInstance(getSupport().getContext()).sendBroadcast(intent);
-        }
+        // Without any alarm, there is no way to tell whether the watch supports them at all
+        return alarms.getAlarmCount() > 0 ? Math.max(DEFAULT_ALARM_SLOTS, alarms.getAlarmCount()) : 0;
     }
 
     private boolean alarmsEqual(final Alarm alarm1, final Alarm alarm2) {
