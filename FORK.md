@@ -15,10 +15,22 @@ Each change has its own branch, based on the official `master`.
 |---|---|---|
 | [Battery level and time after connecting](#battery-level-and-time-after-connecting) | `xiaomi-ble-v2-tx-window` | Submitted as [#7718](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7718) |
 | [Size, speed and remaining time of transfers](#size-speed-and-remaining-time-of-transfers) | `xiaomi-transfer-progress` | Planned |
+| [Last charge and remaining battery time](#last-charge-and-remaining-battery-time) | `xiaomi-battery-details` | Planned |
+| [Alarms](#alarms) | `xiaomi-alarm-slots` | Planned |
+| [Time right after connecting](#time-right-after-connecting) | `xiaomi-first-commands` | Planned, as part of #7718 |
+| [Heart rate and SpO₂ during sleep](#heart-rate-and-spo-during-sleep) | `xiaomi-sleep-vitals`, `xiaomi-sleep-value-times` | Planned |
+| [Active minutes](#active-minutes) | `xiaomi-activity-intensity`, `xiaomi-unknown-minute-value` | Planned |
+| [Small fixes](#small-fixes) | `xiaomi-small-fixes` | Planned |
+| [Event log](#event-log) | `xiaomi-event-log`, `xiaomi-event-log-request` | Not decided |
+| [Sleep on the band](#sleep-on-the-band) | `xiaomi-sleep-result`, `xiaomi-sleep-result-timezone` | Not decided |
+| [Guided test](#guided-test) | `xiaomi-band-feature-test`, `xiaomi-band-test-choose-band` | Stays in this fork |
 | [Device details as a table](#device-details-as-a-table) | `device-details-layout` | Planned |
 | [Remember open device details](#remember-open-device-details) | `device-details-remember` | Planned |
 | [Device details open by default](#device-details-open-by-default) | `device-details-default` | Stays in this fork |
 | [Workflows to build and sync](#workflows) | `master` | Stays in this fork |
+
+The changes from "Alarms" to "Sleep on the band" are **not tested on a real band yet**. The
+[guided test](#guided-test) checks them.
 
 The app is built from `nightly-with-band-fix`. It contains all of the changes above, with
 `device-details-default` in place of `device-details-remember`: the two are the same, except for what is
@@ -42,6 +54,93 @@ After connecting a Smart Band 9 Active, the battery level stayed empty and the t
 - After the transfer, the device details show "Last transfer" and "Stored on device". These numbers are
   measured. They are gone after a restart of the app, until the next transfer.
 - Applies to all Xiaomi devices that send their activity data this way, not only to the Band 9 Active.
+
+### Last charge and remaining battery time
+
+- The device details show when the last charge ended. The band sends this time with every battery level,
+  but not while it is charging.
+- Next to it is an estimate of the remaining time, for example "about 6 days left". It uses the levels that
+  the app stored since the last charge. It appears after the level has dropped by 5 percent, because the
+  band doesn't say how full it was after the charge.
+- Only for Xiaomi devices that send the time of the last charge. Not tested on a real band yet.
+
+### Alarms
+
+The app showed no alarms for the Smart Band 9 Active, because the band doesn't say how many it supports, and because
+it counts them from 0 instead of 1. All 10 alarms can now be set from the phone. The band can't delete alarms, so
+a deleted one is turned off.
+
+### Time right after connecting
+
+On some connects, the band ignores the first commands, including "set time". It then asks for the user profile.
+The app now uses this as a sign to repeat the first commands at once, instead of after 5 seconds. Contains
+`xiaomi-ble-v2-tx-window`.
+
+### Heart rate and SpO₂ during sleep
+
+The values in the sleep files were skipped. The average of the night now uses them.
+
+The band leaves out minutes without a heart rate and doesn't say which ones. So the heart rate of the sleep file is only
+used for single minutes in nights without gaps. In all other nights, the chart has a value every 10 minutes, as before.
+The SpO₂ is only added where the band sent no value within 15 minutes. Snoring is not shown, because the meaning of its
+values is unknown.
+
+### Active minutes
+
+The app reads how intense each minute was, from 0 (quiet) to 5 (severe), and shows the minutes with level 3 or more
+as "Active minutes" in the device details. The activity chart uses the intensity too, and the active time that the
+app calculates can be a little higher than before. The number of active minutes was compared with 20 files in a log of the
+official app, and was the same in all of them.
+
+### Small fixes
+
+- Heart rates measured by hand are shown in the charts.
+- One calendar event without a title no longer stops the sync of all others.
+- At most 50 calendar events are synced. It was 51.
+- The PIN of the band is no longer written to the log. With the branch `xiaomi-log-pin-option`, it is also left out of
+  the raw messages in the log, which the first version of this fix missed.
+- For a forgotten PIN: device settings > Developer settings > "Write the password to the log". It is off by default.
+  Turning it on writes the PIN that the app has stored. **Don't share the log after that.**
+- Charts for body energy, vitality score and training load are hidden for the Smart Band 9 Active, which doesn't send
+  this data.
+
+### Event log
+
+The band sends a list of what happened on it. It is saved as a CSV file in the folder `eventLogs` of the device, and
+the device details show the number of events and the date of the latest one. After each transfer, the app
+asks for the events since the last time, with the same request as the official app. The band then no longer has them, so
+the app doesn't ask if "Do not archive activity data" is on.
+
+**The CSV files say when the band was used. Don't share them publicly.**
+
+### Sleep on the band
+
+Off by default: device settings > Developer settings > "Send sleep to the device (experimental)". After each transfer,
+the app sends the sleep of today to the band, with the average heart rate and SpO₂, as the official app does. The format
+was checked with a log of the official app.
+
+### Guided test
+
+Debug > "Band test". It tests the changes from "Alarms" to "Sleep on the band" on a real band, and asks for what only a
+person can see. "Write log files" has to be on.
+
+With more than one Smart Band 9 Active in the app, it asks which one to test. Other devices can stay connected: the test
+doesn't change them, and doesn't count what they send.
+
+| Part | What it does | Time |
+|---|---|---|
+| 1. Alarms | Sets the first and the last alarm, lets one ring, and deletes both | 5 min |
+| 2. Time right after connecting | Connects 3 times after a break of a minute, each time with a wrong time on purpose | 6 min |
+| 3. Heart rate and SpO₂ during sleep | Counts the values of the last night | 1 min |
+| 4. Active minutes and calories | Compares the app with the band | 1 min |
+| 4. Brisk walk | 5 minutes of walking, then compares again. Not chosen by default. | 6 min |
+| 5. Heart rate measured by hand | Compares the app with the band | 2 min |
+| 6. Event log | Transfers twice, and checks if newer events come | 1 min |
+| 7. Sleep on the band | Sends the last night, and asks if the band shows it | 2 min |
+
+The parts can be chosen and repeated one by one. The own alarms, the right time and the setting for the sleep are
+restored at the end, also when the test is stopped. If the app is closed during the test, reconnect the band to correct
+its time, and check the alarms. The result is in the log, in the lines with `SELFTEST`.
 
 ### Device details as a table
 
@@ -67,7 +166,7 @@ dropdown on `master`.
 | Workflow | What it does |
 |---|---|
 | [Sync upstream](https://github.com/isarrider/Gadgetbridge/actions/workflows/sync-upstream.yml) | Merges the official `master` from Codeberg into `master`. It never force-pushes, and changes nothing if there is a conflict. Other branches are not updated. |
-| [Build APK](https://github.com/isarrider/Gadgetbridge/actions/workflows/build-apk.yml) | Builds the branch that is entered in the text field. For the app with all changes, enter `nightly-with-band-fix`. The APK is under "Artifacts" on the page of the run. |
+| [Build APK](https://github.com/isarrider/Gadgetbridge/actions/workflows/build-apk.yml) | Builds the branch that is entered in the text field. For the app with all changes, enter `nightly-with-band-fix`. The APK is under "Artifacts" on the page of the run. It is a plain APK, not a zip. |
 
 "Build APK" does not run the unit tests.
 
@@ -91,9 +190,39 @@ From logs of one band with firmware 2.4.152, in December 2026. They may not hold
 | Keeps its activity files after they are confirmed, and sends them again each time | 43 of 46 files came again after 39 minutes |
 | Writes a file of about 2.9 kB for every 4 hours | Log of a full transfer |
 | Probably has room for about 46 files or 130 kB, which is about 7 days | The number of files stayed at 46 although new data was added. The band does not report its capacity. |
+| Sends the time when the last charge ended | Charging at 3 to 4 percent at 14:20, the time sent later was 15:25 |
+| Doesn't send body energy, although the app has a chart for it | Not in the list of values at the start of its files with data for every minute |
+| Sends the lowest, highest and average heart rate of the day | The app stores them, but shows its own values instead, which it calculates from the heart rate of every minute |
+| Transmits with at most 12 dBm, which is about 16 mW | [Manual](https://manuals.plus/xiaomi/9-active-smart-band-manual). Probably 10 mW or less. It does not support LE Power Control, so the phone cannot make it use less when it is close, see [Transmission power](BAND-9-ACTIVE.md#transmission-power). |
+| Uses the faster mode of Bluetooth LE with 2 Mbit/s | 7 connects in logs of the official app, 1 in a Bluetooth log |
 | Transfers with 84 to 182 kbit/s | Two transfers of about 130 kB, in 12 and 6 seconds |
 
-Idea for later: skip the files that the app already has. A transfer currently fetches all 7 days again.
+### Several bands at once
+
+A refresh asks all connected devices, and their transfers run at the same time. Read in the code, not tested with
+several bands.
+
+- Each device has its own connection, its own thread, its own folder and its own entries in the database. Only one can
+  write to the database at a time, the others wait.
+- One transfer used about 17% of the time on air (calculated from a Bluetooth log), so there is room for others.
+- All of them share one notification for the progress, so it jumps between them.
+- The dashboard adds up the steps of all devices. Whoever wears two at once should choose one of them in the settings
+  of the dashboard, "Devices to include".
+
+More findings, a list of known bugs and the open questions are in [BAND-9-ACTIVE.md](BAND-9-ACTIVE.md).
+
+### Why the app still transfers all files each time
+
+Skipping the files that the app already has would save about 4 seconds. This was not done on purpose, because
+data could be lost:
+
+- A file has its full size before its 4 hours are over. The file that started at 09:00 already had all its
+  minutes until 13:00 when it was sent at 11:05. If it was skipped after that, the rest would be missing.
+- Fetching everything again repairs files that were not saved correctly the first time.
+
+If it is added one day: only skip files that were fetched again at least 24 hours after their end, that were
+saved without an error, and whose minutes are really in the database. Never skip sleep, workouts and daily
+totals, because it is not known how these files behave.
 
 ## Branches
 
@@ -101,6 +230,7 @@ Idea for later: skip the files that the app already has. A transfer currently fe
 |---|---|
 | `master` | Official `master`, plus the workflows and this file |
 | `nightly-with-band-fix` | Everything combined. The app is built from it. |
+| `nightly-test-all` | Not needed anymore. It was used to build the first app with the changes from "Alarms" to "Sleep on the band". |
 | The branches in the table at the top | One change each |
 | `band-self-test` | Test only: a menu entry that tests connecting, battery, time and lost connections on a real band. It sets a wrong time on purpose. |
 | `check-xiaomi-tests`, `check-transfer-tests` | Test only: run the Xiaomi unit tests on GitHub |
