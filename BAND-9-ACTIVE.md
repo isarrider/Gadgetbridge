@@ -12,30 +12,33 @@ Gadgetbridge affect it, and how the open questions can be answered. As of 25 Dec
 
 ## Bugs
 
-Nothing in this list is fixed yet.
+Most of them are fixed in branches of this fork, see the last column. None of these fixes was tested on a real
+band yet.
 
 ### Affect this band
 
-| # | Bug | Effect | Source |
-|---|---|---|---|
-| B1 | The band doesn't send how many alarms it supports. `XiaomiScheduleService.handleAlarms` then stores 0. | The app shows no alarms, so they can't be set from the phone | Seen, Code |
-| B2 | The band numbers its alarms 0 to 9. The code expects 1 to 10. | With only B1 fixed, every change would go to the wrong alarm | Seen, Code |
-| B3 | The band sends `8/7` when it ignored the first commands after the login. Gadgetbridge ignores this message. | The time is only set after 5 seconds, by the repeat in `xiaomi-ble-v2-tx-window` | Seen |
-| B4 | `SleepDetailsParser` reads heart rate, SpO₂ and snoring during sleep, and throws them away | These values are missing in the app. The band's own sleep files were not seen yet. | Code |
-| B5 | Heart rates measured by hand are stored, but no screen reads them | They are never shown | Code |
-| B6 | An event without a title makes `XiaomiCalendarService.syncCalendar` fail (`setTitle(null)`) | No calendar event reaches the band, if calendar sync is on | Code |
-| B7 | After a lost connection, the live view gets no more data until it is opened again | `XiaomiHealthService.initialize` forgets who needs live data | Code |
-| B8 | The charts for body energy, vitality score and training load are always offered | They stay empty, the band doesn't send this data | Seen, Code |
-| B9 | The PIN of the band is written to the log in plain text (`setPassword`) | It is in every log that is shared | Code |
-| B10 | A file with a wrong checksum counts as received in the transfer display | The number of missing files can be too low. From `xiaomi-transfer-progress`. | Code |
+| # | Bug | Effect | Source | Fix |
+|---|---|---|---|---|
+| B1 | The band doesn't send how many alarms it supports. `XiaomiScheduleService.handleAlarms` then stores 0. | The app shows no alarms, so they can't be set from the phone | Seen, Code | `xiaomi-alarm-slots` |
+| B2 | The band numbers its alarms 0 to 9. The code expects 1 to 10. | With only B1 fixed, every change would go to the wrong alarm | Seen, Code | `xiaomi-alarm-slots` |
+| B3 | The band sends `8/7` when it ignored the first commands after the login. Gadgetbridge ignores this message. | The time is only set after 5 seconds, by the repeat in `xiaomi-ble-v2-tx-window` | Seen | `xiaomi-first-commands` |
+| B4 | `SleepDetailsParser` reads heart rate, SpO₂ and snoring during sleep, and throws them away | These values are missing in the app. The band's own sleep files were not seen yet. | Code | `xiaomi-sleep-vitals`, except for snoring |
+| B5 | Heart rates measured by hand are stored, but no screen reads them | They are never shown | Code | `xiaomi-small-fixes` |
+| B6 | An event without a title makes `XiaomiCalendarService.syncCalendar` fail (`setTitle(null)`) | No calendar event reaches the band, if calendar sync is on | Code | `xiaomi-small-fixes` |
+| B8 | The charts for body energy, vitality score and training load are always offered | They stay empty, the band doesn't send this data | Seen, Code | `xiaomi-small-fixes` |
+| B9 | The PIN of the band is written to the log in plain text (`setPassword`) | It is in every log that is shared | Code | `xiaomi-small-fixes` |
+| B10 | A file with a wrong checksum counts as received in the transfer display | The number of missing files can be too low. From `xiaomi-transfer-progress`. | Code | Open |
+
+B7 was a mistake: the live view was said to stop after a lost connection. The app asks for live data again every
+second while the view is open, so it goes on by itself.
 
 ### Affect other Xiaomi devices
 
-| # | Bug | Effect | Source |
-|---|---|---|---|
-| B11 | Weekly reminders send the number of the weekday (3 for Wednesday) where alarms use one bit for each day (4) | Wednesday would become Monday and Tuesday. Only Monday and Tuesday are right. | Code, not tested on a device |
-| B12 | `XiaomiPreferences.toDate` keeps the milliseconds of the current time | Unchanged reminders are sent again each time | Code, reproduced |
-| B13 | The calendar sync sends 51 events instead of 50 | Probably none | Code, reproduced |
+| # | Bug | Effect | Source | Fix |
+|---|---|---|---|---|
+| B11 | Weekly reminders send the number of the weekday (3 for Wednesday) where alarms use one bit for each day (4) | Wednesday would become Monday and Tuesday. Only Monday and Tuesday are right. | Code, not tested on a device | Open |
+| B12 | `XiaomiPreferences.toDate` keeps the milliseconds of the current time | Unchanged reminders are sent again each time | Code, reproduced | Open |
+| B13 | The calendar sync sends 51 events instead of 50 | Probably none | Code, reproduced | `xiaomi-small-fixes` |
 
 ## Commands
 
