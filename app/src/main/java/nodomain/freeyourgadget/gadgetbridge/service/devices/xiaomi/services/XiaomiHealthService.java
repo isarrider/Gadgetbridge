@@ -95,6 +95,8 @@ public class XiaomiHealthService extends AbstractXiaomiService {
     private static final int CMD_ACTIVITY_FETCH_PAST = 2;
     private static final int CMD_ACTIVITY_FETCH_REQUEST = 3;
     private static final int CMD_ACTIVITY_FETCH_ACK = 5;
+    // The device asks for what CMD_SET_USER_INFO sends
+    private static final int CMD_USER_PROFILE_REQUEST = 7;
     private static final int CMD_CONFIG_SPO2_GET = 8;
     private static final int CMD_CONFIG_SPO2_SET = 9;
     private static final int CMD_CONFIG_HEART_RATE_GET = 10;
@@ -197,6 +199,11 @@ public class XiaomiHealthService extends AbstractXiaomiService {
         switch (cmd.getSubtype()) {
             case CMD_SET_USER_INFO:
                 LOG.debug("Got user info set ack, status={}", cmd.getStatus());
+                getSupport().onUserInfoAnswered();
+                return;
+            case CMD_USER_PROFILE_REQUEST:
+                LOG.debug("Got user profile request");
+                getSupport().onUserProfileRequested();
                 return;
             case CMD_ACTIVITY_FETCH_TODAY:
             case CMD_ACTIVITY_FETCH_PAST:
