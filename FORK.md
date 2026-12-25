@@ -18,11 +18,11 @@ Each change has its own branch, based on the official `master`.
 | [Last charge and remaining battery time](#last-charge-and-remaining-battery-time) | `xiaomi-battery-details` | Planned |
 | [Alarms](#alarms) | `xiaomi-alarm-slots` | Planned |
 | [Time right after connecting](#time-right-after-connecting) | `xiaomi-first-commands` | Planned, as part of #7718 |
-| [Heart rate and SpO₂ during sleep](#heart-rate-and-spo-during-sleep) | `xiaomi-sleep-vitals` | Planned |
-| [Active minutes](#active-minutes) | `xiaomi-activity-intensity` | Planned, once checked on the band |
+| [Heart rate and SpO₂ during sleep](#heart-rate-and-spo-during-sleep) | `xiaomi-sleep-vitals`, `xiaomi-sleep-value-times` | Planned |
+| [Active minutes](#active-minutes) | `xiaomi-activity-intensity`, `xiaomi-unknown-minute-value` | Planned |
 | [Small fixes](#small-fixes) | `xiaomi-small-fixes` | Planned |
 | [Event log](#event-log) | `xiaomi-event-log`, `xiaomi-event-log-request` | Not decided |
-| [Sleep on the band](#sleep-on-the-band) | `xiaomi-sleep-result` | Not decided |
+| [Sleep on the band](#sleep-on-the-band) | `xiaomi-sleep-result`, `xiaomi-sleep-result-timezone` | Not decided |
 | [Guided test](#guided-test) | `xiaomi-band-feature-test` | Stays in this fork |
 | [Device details as a table](#device-details-as-a-table) | `device-details-layout` | Planned |
 | [Remember open device details](#remember-open-device-details) | `device-details-remember` | Planned |
@@ -78,17 +78,19 @@ The app now uses this as a sign to repeat the first commands at once, instead of
 
 ### Heart rate and SpO₂ during sleep
 
-The values in the sleep files were skipped. They now fill the minutes that have no value of their own. Snoring is not
-shown, because the meaning of its values is unknown.
+The values in the sleep files were skipped. The average of the night now uses them.
+
+The band leaves out minutes without a heart rate and doesn't say which ones. So the heart rate of the sleep file is only
+used for single minutes in nights without gaps. In all other nights, the chart has a value every 10 minutes, as before.
+The SpO₂ is only added where the band sent no value within 15 minutes. Snoring is not shown, because the meaning of its
+values is unknown.
 
 ### Active minutes
 
 The app reads how intense each minute was, from 0 (quiet) to 5 (severe), and shows the minutes with level 3 or more
 as "Active minutes" in the device details. The activity chart uses the intensity too, and the active time that the
-app calculates can be a little higher than before. The meaning of the levels comes from another project, and has to be
-compared with the number on the band.
-
-Total calories are only counted in the log, because their unit is unknown.
+app calculates can be a little higher than before. The number of active minutes was compared with 20 files in a log of the
+official app, and was the same in all of them.
 
 ### Small fixes
 
@@ -114,7 +116,8 @@ the app doesn't ask if "Do not archive activity data" is on.
 ### Sleep on the band
 
 Off by default: device settings > Developer settings > "Send sleep to the device (experimental)". After each transfer,
-the app sends the sleep of today to the band, with the average heart rate and SpO₂, as the official app does.
+the app sends the sleep of today to the band, with the average heart rate and SpO₂, as the official app does. The format
+was checked with a log of the official app.
 
 ### Guided test
 
@@ -187,7 +190,8 @@ From logs of one band with firmware 2.4.152, in December 2026. They may not hold
 | Sends the time when the last charge ended | Charging at 3 to 4 percent at 14:20, the time sent later was 15:25 |
 | Doesn't send body energy, although the app has a chart for it | Not in the list of values at the start of its files with data for every minute |
 | Sends the lowest, highest and average heart rate of the day | The app stores them, but shows its own values instead, which it calculates from the heart rate of every minute |
-| Transmits with at most 12 dBm, which is about 16 mW | [Manual](https://manuals.plus/xiaomi/9-active-smart-band-manual). Not known if it uses less when the phone is close. |
+| Transmits with at most 12 dBm, which is about 16 mW | [Manual](https://manuals.plus/xiaomi/9-active-smart-band-manual). Not known if it uses less when the phone is close, see [Transmission power](BAND-9-ACTIVE.md#transmission-power). |
+| Uses the faster mode of Bluetooth LE with 2 Mbit/s | 7 connects in logs of the official app |
 | Transfers with 84 to 182 kbit/s | Two transfers of about 130 kB, in 12 and 6 seconds |
 
 More findings, a list of known bugs and the open questions are in [BAND-9-ACTIVE.md](BAND-9-ACTIVE.md).
