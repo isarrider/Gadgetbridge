@@ -113,10 +113,9 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
     public static final int CMD_WIDGET_PARTS_GET = 53;
     public static final int CMD_DEVICE_STATE_GET = 78;
     public static final int CMD_DEVICE_STATE = 79;
-    public static final int CMD_REPORT_DATA_RESULT = 81;
+    public static final int CMD_REPORT_DATA = 80;
 
     private static final int REPORT_TYPE_STATISTICS = 2;
-    private static final int REPORT_STATUS_SUCCESS = 0;
 
     // Not null if we're installing a firmware
     private XiaomiFWHelper fwHelper = null;
@@ -492,10 +491,16 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
         rearmBatteryStateRequestTimer();
     }
 
-    /** The device sends a list of events by itself, as the only data on this channel. */
+    /** The device sends a list of events, as the only data on this channel. */
     public void handleEventLogPart(final byte[] part) {
         final XiaomiEventLog eventLog = eventLogReceiver.addPart(part);
         if (eventLog == null) {
+            return;
+        }
+
+        if (eventLog.countEvents() == 0) {
+            // It can have the same name as the one before, so it must not replace that file
+            LOG.debug("Got an event log without events");
             return;
         }
 
@@ -506,7 +511,6 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
         try {
             save(eventLog);
         } catch (final IOException e) {
-            // Without the confirmation below, the device sends the same events again
             LOG.error("Failed to save the event log", e);
             return;
         }
@@ -521,22 +525,26 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
                 getSupport().getContext().getString(R.string.xiaomi_event_log_value, eventLog.countEvents(), latest)
         ));
         device.sendDeviceUpdateIntent(getSupport().getContext());
+    }
 
-        if (XiaomiPreferences.keepActivityDataOnDevice(device)) {
+    /**
+     * Asks for the events since the last request. The official app does it after each transfer of
+     * activity data. The device sends them some seconds later, and they are gone from it then.
+     * Without this request, it only sends the same old events again and again.
+     */
+    public void requestEventLog() {
+        final GBDevice device = getSupport().getDevice();
+        if (!getSupport().getCoordinator().supportsEventLog(device) || XiaomiPreferences.keepActivityDataOnDevice(device)) {
             return;
         }
 
-        // The device sends the same events with every sync, so it probably waits for a confirmation.
-        // This one is a guess, from the names of the messages. It is not confirmed that it works.
         getSupport().sendCommand(
-                "confirm event log",
+                "request event log",
                 XiaomiProto.Command.newBuilder()
                         .setType(COMMAND_TYPE)
-                        .setSubtype(CMD_REPORT_DATA_RESULT)
-                        .setSystem(XiaomiSystem.System.newBuilder().setReportDataResult(
-                                XiaomiSystem.ReportDataResult.newBuilder()
-                                        .setType(REPORT_TYPE_STATISTICS)
-                                        .setStatus(REPORT_STATUS_SUCCESS)
+                        .setSubtype(CMD_REPORT_DATA)
+                        .setSystem(XiaomiSystem.System.newBuilder().setReportData(
+                                XiaomiSystem.ReportData.newBuilder().setType(REPORT_TYPE_STATISTICS)
                         ))
                         .build()
         );
@@ -548,7 +556,8 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
         if (!directory.isDirectory() && !directory.mkdirs()) {
             throw new IOException("Failed to create the directory");
         }
-        try (OutputStream outputStream = new FileOutputStream(new File(directory, eventLog.getFileName()))) {
+        // The name has the time in seconds, so two files within a second have the same one. Keep both.
+        try (OutputStream outputStream = new FileOutputStream(new File(directory, eventLog.getFileName()), true)) {
             outputStream.write(eventLog.getContent());
         }
     }
