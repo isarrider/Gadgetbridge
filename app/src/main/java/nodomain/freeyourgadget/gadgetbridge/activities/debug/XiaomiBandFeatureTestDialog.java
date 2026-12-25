@@ -74,27 +74,32 @@ public final class XiaomiBandFeatureTestDialog implements XiaomiBandFeatureTest.
     private final Activity activity;
     /// Only used on the test thread after the start
     private GBDevice device;
+    private final String address;
+    /// Has the name of the band, if there is more than one
+    private final String title;
     private Thread thread;
     /// Only used on the main thread
     private AlertDialog statusDialog;
 
-    private XiaomiBandFeatureTestDialog(final Activity activity, final GBDevice device) {
+    private XiaomiBandFeatureTestDialog(final Activity activity, final GBDevice device, final String title) {
         this.activity = activity;
         this.device = device;
+        this.address = device.getAddress();
+        this.title = title;
     }
 
     // ---- before and after the test ----
 
     public static void start(final Activity activity, final Runnable shareLog) {
-        GBDevice device = null;
+        final List<GBDevice> bands = new ArrayList<>();
         for (final GBDevice candidate : GBApplication.app().getDeviceManager().getDevices()) {
             if (candidate.getType() == DeviceType.MIBAND9ACTIVE) {
-                device = candidate;
+                bands.add(candidate);
             }
         }
 
         final String problem;
-        if (device == null) {
+        if (bands.isEmpty()) {
             problem = "There is no Xiaomi Smart Band 9 Active in this app.";
         } else if (!GBApplication.getPrefs().getBoolean("log_to_file", false)) {
             problem = "Please turn on \"Write log files\" first.";
@@ -110,14 +115,38 @@ public final class XiaomiBandFeatureTestDialog implements XiaomiBandFeatureTest.
             return;
         }
 
-        final XiaomiBandFeatureTestDialog test = new XiaomiBandFeatureTestDialog(activity, device);
         new MaterialAlertDialogBuilder(activity)
                 .setTitle(TITLE)
                 .setMessage("Tests the new features step by step. You can choose the parts, skip questions, and repeat single parts later.\n\n"
-                        + "Wear the band and keep this screen open. Disconnect the band in other apps first.\n\n"
+                        + "Wear the band and keep this screen open. Disconnect the band in other apps first. "
+                        + "Other devices can stay connected, the test leaves them alone.\n\n"
                         + "Two parts change something for a short time: your alarms, and the time of the band. Both are restored "
                         + "at the end, but don't start it right before you need an alarm.")
-                .setPositiveButton("Next", (dialog, which) -> test.chooseParts(shareLog))
+                .setPositiveButton("Next", (dialog, which) -> chooseBand(activity, bands, shareLog))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    /** Only asks if there is more than one. */
+    private static void chooseBand(final Activity activity, final List<GBDevice> bands, final Runnable shareLog) {
+        if (bands.size() == 1) {
+            new XiaomiBandFeatureTestDialog(activity, bands.get(0), TITLE).chooseParts(shareLog);
+            return;
+        }
+
+        final String[] names = new String[bands.size()];
+        for (int i = 0; i < names.length; i++) {
+            final GBDevice band = bands.get(i);
+            names[i] = band.getAliasOrName() + (band.isInitialized() ? " (connected)" : " (not connected)");
+        }
+        // No message here, it would hide the list
+        new MaterialAlertDialogBuilder(activity)
+                .setTitle("Which band do you want to test?")
+                .setItems(names, (dialog, which) -> {
+                    final GBDevice band = bands.get(which);
+                    // With the name, so that nobody looks at the wrong band
+                    new XiaomiBandFeatureTestDialog(activity, band, TITLE + ": " + band.getAliasOrName()).chooseParts(shareLog);
+                })
                 .setNegativeButton("Cancel", null)
                 .show();
     }
@@ -161,7 +190,7 @@ public final class XiaomiBandFeatureTestDialog implements XiaomiBandFeatureTest.
                 activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
                 new MaterialAlertDialogBuilder(activity)
-                        .setTitle(TITLE)
+                        .setTitle(title)
                         .setMessage(result)
                         .setCancelable(false)
                         .setPositiveButton("Share log", (dialog, which) -> shareLog.run())
@@ -199,7 +228,7 @@ public final class XiaomiBandFeatureTestDialog implements XiaomiBandFeatureTest.
         onScreen(() -> {
             if (statusDialog == null) {
                 statusDialog = new MaterialAlertDialogBuilder(activity)
-                        .setTitle(TITLE)
+                        .setTitle(title)
                         .setMessage(text)
                         .setCancelable(false)
                         .setNegativeButton("Stop", (dialog, which) -> {
@@ -284,6 +313,12 @@ public final class XiaomiBandFeatureTestDialog implements XiaomiBandFeatureTest.
 
     // ---- Band ----
 
+    @NonNull
+    @Override
+    public String getAddress() {
+        return address;
+    }
+
     /**
      * The device manager replaces the devices, so look it up again each time. It does so on the main
      * thread, and the list can change or be empty while it is read here. Then the last one has to do.
@@ -291,7 +326,7 @@ public final class XiaomiBandFeatureTestDialog implements XiaomiBandFeatureTest.
     private GBDevice device() {
         try {
             for (final GBDevice candidate : GBApplication.app().getDeviceManager().getDevices()) {
-                if (device.getAddress().equals(candidate.getAddress())) {
+                if (address.equals(candidate.getAddress())) {
                     device = candidate;
                     break;
                 }
@@ -365,7 +400,7 @@ public final class XiaomiBandFeatureTestDialog implements XiaomiBandFeatureTest.
 
     @Override
     public void requestAlarms() {
-        new Handler(Looper.getMainLooper()).post(XiaomiSupport::requestAlarmsForTest);
+        new Handler(Looper.getMainLooper()).post(() -> XiaomiSupport.requestAlarmsForTest(address));
     }
 
     @Nullable

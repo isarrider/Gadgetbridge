@@ -38,6 +38,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventUpdatePreferences;
@@ -263,7 +264,7 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
         }
 
         LOG.debug("Got command: {}", XiaomiSystemService.forLog(cmd, plainValue));
-        XiaomiBandFeatureTest.onCommandReceived(cmd.getType(), cmd.getSubtype());
+        XiaomiBandFeatureTest.onCommandReceived(getDevice().getAddress(), cmd.getType(), cmd.getSubtype());
 
         final AbstractXiaomiService service = mServiceMap.get(cmd.getType());
         if (service != null) {
@@ -472,8 +473,8 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
 
     protected void onAuthSuccess() {
         LOG.info("onAuthSuccess");
-        XiaomiBandFeatureTest.onLogin();
-        connected = new WeakReference<>(this);
+        XiaomiBandFeatureTest.onLogin(getDevice().getAddress());
+        CONNECTED.put(getDevice().getAddress(), new WeakReference<>(this));
 
         firstCommands.onLogin();
         getConnectionSpecificSupport().onAuthSuccess();
@@ -520,19 +521,20 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
         healthService.requestSpo2Config();
     }
 
-    /// Only for {@link #requestAlarmsForTest}
-    private static volatile WeakReference<XiaomiSupport> connected = new WeakReference<>(null);
+    /// Only for {@link #requestAlarmsForTest}, by the address of the device
+    private static final Map<String, WeakReference<XiaomiSupport>> CONNECTED = new ConcurrentHashMap<>();
 
-    /** Only for {@link XiaomiBandFeatureTest}: asks the last connected device for its alarms. */
-    public static void requestAlarmsForTest() {
-        final XiaomiSupport support = connected.get();
+    /** Only for {@link XiaomiBandFeatureTest}: asks the device for its alarms, if it was connected before. */
+    public static void requestAlarmsForTest(final String address) {
+        final WeakReference<XiaomiSupport> reference = CONNECTED.get(address);
+        final XiaomiSupport support = reference != null ? reference.get() : null;
         if (support != null) {
             support.scheduleService.requestAlarms();
         }
     }
 
     public void sendCommand(final String taskName, final XiaomiProto.Command command) {
-        XiaomiBandFeatureTest.onCommandSent(command.getType(), command.getSubtype());
+        XiaomiBandFeatureTest.onCommandSent(getDevice().getAddress(), command.getType(), command.getSubtype());
         getConnectionSpecificSupport().sendCommand(taskName, command);
     }
 

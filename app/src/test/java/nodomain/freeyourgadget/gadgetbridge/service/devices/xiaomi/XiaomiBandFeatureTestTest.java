@@ -37,6 +37,8 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFea
 
 /** Runs the guided test with a simulated band and a simulated user, at 2000 times the speed. */
 public class XiaomiBandFeatureTestTest {
+    private static final String ADDRESS = "00:11:22:33:44:55";
+    private static final String OTHER_ADDRESS = "00:11:22:33:44:66";
     private static final long NOW_SECONDS = System.currentTimeMillis() / 1000L;
 
     /** Does everything right, unless a test changes that. */
@@ -48,6 +50,8 @@ public class XiaomiBandFeatureTestTest {
         boolean newEvents = true;
         boolean sendSleep = false;
         boolean sleepShown = false;
+        boolean answersToSync = true;
+        boolean otherBand = false;
         String stopAt = null;
         int clockOffset = 0;
         int syncs = 0;
@@ -97,15 +101,38 @@ public class XiaomiBandFeatureTestTest {
             };
         }
 
+        @NonNull
+        @Override
+        public String getAddress() {
+            return ADDRESS;
+        }
+
+        /** Another band that does everything at the same time, and answers to everything. */
+        private void actAsOtherBand() {
+            if (!otherBand) {
+                return;
+            }
+            // It must always get the right time
+            assertEquals(0, XiaomiBandFeatureTest.getClockOffsetMinutes(OTHER_ADDRESS));
+            XiaomiBandFeatureTest.onLogin(OTHER_ADDRESS);
+            XiaomiBandFeatureTest.onCommandReceived(OTHER_ADDRESS, 8, 1);
+            XiaomiBandFeatureTest.onCommandReceived(OTHER_ADDRESS, 8, 8);
+            XiaomiBandFeatureTest.onCommandReceived(OTHER_ADDRESS, 2, 1);
+            XiaomiBandFeatureTest.onCommandReceived(OTHER_ADDRESS, 17, 0);
+            XiaomiBandFeatureTest.onCommandSent(OTHER_ADDRESS, 8, 41);
+            XiaomiBandFeatureTest.onEventLog(OTHER_ADDRESS, 10, NOW_SECONDS + 100);
+        }
+
         @Override
         public void connect() {
             connected = true;
-            clockOffset = XiaomiBandFeatureTest.getClockOffsetMinutes();
-            XiaomiBandFeatureTest.onLogin();
+            actAsOtherBand();
+            clockOffset = XiaomiBandFeatureTest.getClockOffsetMinutes(ADDRESS);
+            XiaomiBandFeatureTest.onLogin(ADDRESS);
             if (firstCommandsAnswered) {
-                XiaomiBandFeatureTest.onCommandReceived(8, 8);
+                XiaomiBandFeatureTest.onCommandReceived(ADDRESS, 8, 8);
             }
-            XiaomiBandFeatureTest.onCommandReceived(2, 1);
+            XiaomiBandFeatureTest.onCommandReceived(ADDRESS, 2, 1);
         }
 
         @Override
@@ -116,10 +143,14 @@ public class XiaomiBandFeatureTestTest {
         @Override
         public void sync() {
             syncs++;
-            XiaomiBandFeatureTest.onCommandReceived(8, 1);
-            XiaomiBandFeatureTest.onEventLog(115, newEvents ? NOW_SECONDS + syncs : 1_700_000_000L);
+            actAsOtherBand();
+            if (!answersToSync) {
+                return;
+            }
+            XiaomiBandFeatureTest.onCommandReceived(ADDRESS, 8, 1);
+            XiaomiBandFeatureTest.onEventLog(ADDRESS, 115, newEvents ? NOW_SECONDS + syncs : 1_700_000_000L);
             if (sendSleep) {
-                XiaomiBandFeatureTest.onCommandSent(8, 41);
+                XiaomiBandFeatureTest.onCommandSent(ADDRESS, 8, 41);
             }
         }
 
@@ -151,7 +182,7 @@ public class XiaomiBandFeatureTestTest {
 
         @Override
         public void requestAlarms() {
-            XiaomiBandFeatureTest.onCommandReceived(17, 0);
+            XiaomiBandFeatureTest.onCommandReceived(ADDRESS, 17, 0);
         }
 
         @Override
@@ -213,7 +244,7 @@ public class XiaomiBandFeatureTestTest {
         }
         simulation.assertRestored();
         // It must not go on after the test
-        assertEquals(0, XiaomiBandFeatureTest.getClockOffsetMinutes());
+        assertEquals(0, XiaomiBandFeatureTest.getClockOffsetMinutes(ADDRESS));
     }
 
     @Test
@@ -273,5 +304,35 @@ public class XiaomiBandFeatureTestTest {
         simulation.stopAt = "has sent your sleep";
         simulation.run(EnumSet.of(Part.SLEEP_ON_BAND));
         simulation.assertRestored();
+    }
+
+    @Test
+    public void withAnotherBand() {
+        final Simulation simulation = new Simulation();
+        simulation.otherBand = true;
+        final String result = simulation.run(EnumSet.allOf(Part.class));
+        assertTrue(result, result.startsWith("No problems found"));
+        simulation.assertRestored();
+    }
+
+    @Test
+    public void anotherBandDoesNotHideProblems() {
+        final Simulation simulation = new Simulation();
+        simulation.otherBand = true;
+        simulation.firstCommandsAnswered = false;
+        simulation.newEvents = false;
+        final String result = simulation.run(EnumSet.of(Part.EVENT_LOG, Part.TIME));
+        assertTrue(result, result.contains("6 ✗ The band sent only the same old events again"));
+        assertTrue(result, result.contains("2 ✗ Connect 1: no answer to the first commands"));
+        simulation.assertRestored();
+    }
+
+    @Test
+    public void anotherBandDoesNotAnswerForThisOne() {
+        final Simulation simulation = new Simulation();
+        simulation.otherBand = true;
+        simulation.answersToSync = false;
+        final String result = simulation.run(EnumSet.of(Part.HAND_MEASURED));
+        assertTrue(result, result.contains("did not answer to the request for its data"));
     }
 }
