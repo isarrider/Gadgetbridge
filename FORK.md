@@ -102,14 +102,14 @@ Total calories are only counted in the log, because their unit is unknown.
 
 The band sends a list of what happened on it. It is saved as a CSV file in the folder `eventLogs` of the device, and
 the device details show the number of events and the date of the latest one. The app then confirms the list, so that
-the band sends newer events. Whether this confirmation is the right one is a guess. It is not sent if "Keep activity
-data on device" is on.
+the band sends newer events. Whether this confirmation is the right one is a guess. It is not sent if "Do not archive activity
+data" is on.
 
 **The CSV files say when the band was used. Don't share them publicly.**
 
 ### Sleep on the band
 
-Off by default: device settings > Developer options > "Send sleep to the device (experimental)". After each transfer,
+Off by default: device settings > Developer settings > "Send sleep to the device (experimental)". After each transfer,
 the app sends the sleep of today to the band, with the average heart rate and SpO₂, as the official app does.
 
 ### Device details as a table
