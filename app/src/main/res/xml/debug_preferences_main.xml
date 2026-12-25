@@ -38,6 +38,13 @@
             android:persistent="false"
             android:title="@string/share_log" />
 
+        <Preference
+            android:icon="@drawable/ic_checklist"
+            android:key="pref_debug_band_feature_test"
+            android:persistent="false"
+            android:summary="Guided test of the new features, for the Xiaomi Smart Band 9 Active"
+            android:title="Band test" />
+
     </PreferenceCategory>
 
     <PreferenceCategory

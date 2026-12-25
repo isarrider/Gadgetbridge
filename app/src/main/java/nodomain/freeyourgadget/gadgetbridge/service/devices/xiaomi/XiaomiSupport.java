@@ -31,6 +31,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -262,6 +263,7 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
         }
 
         LOG.debug("Got command: {}", XiaomiSystemService.forLog(cmd, plainValue));
+        XiaomiBandFeatureTest.onCommandReceived(cmd.getType(), cmd.getSubtype());
 
         final AbstractXiaomiService service = mServiceMap.get(cmd.getType());
         if (service != null) {
@@ -470,6 +472,8 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
 
     protected void onAuthSuccess() {
         LOG.info("onAuthSuccess");
+        XiaomiBandFeatureTest.onLogin();
+        connected = new WeakReference<>(this);
 
         firstCommands.onLogin();
         getConnectionSpecificSupport().onAuthSuccess();
@@ -516,7 +520,19 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
         healthService.requestSpo2Config();
     }
 
+    /// Only for {@link #requestAlarmsForTest}
+    private static volatile WeakReference<XiaomiSupport> connected = new WeakReference<>(null);
+
+    /** Only for {@link XiaomiBandFeatureTest}: asks the last connected device for its alarms. */
+    public static void requestAlarmsForTest() {
+        final XiaomiSupport support = connected.get();
+        if (support != null) {
+            support.scheduleService.requestAlarms();
+        }
+    }
+
     public void sendCommand(final String taskName, final XiaomiProto.Command command) {
+        XiaomiBandFeatureTest.onCommandSent(command.getType(), command.getSubtype());
         getConnectionSpecificSupport().sendCommand(taskName, command);
     }
 
