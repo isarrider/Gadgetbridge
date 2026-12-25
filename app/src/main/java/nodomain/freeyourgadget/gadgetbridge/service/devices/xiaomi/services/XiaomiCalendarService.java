@@ -115,7 +115,7 @@ public class XiaomiCalendarService extends AbstractXiaomiService {
                 }
 
                 final var xiaomiCalendarEvent = CalendarInfo.newBuilder()
-                        .setTitle(calendarEvent.getTitle())
+                        .setTitle(StringUtils.ensureNotNull(calendarEvent.getTitle()))
                         .setDescription(StringUtils.ensureNotNull(calendarEvent.getDescription()))
                         .setLocation(StringUtils.ensureNotNull(calendarEvent.getLocation()))
                         .setStart(calendarEvent.getBeginSeconds())
