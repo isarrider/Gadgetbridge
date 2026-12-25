@@ -94,7 +94,10 @@ Total calories are only counted in the log, because their unit is unknown.
 - Heart rates measured by hand are shown in the charts.
 - One calendar event without a title no longer stops the sync of all others.
 - At most 50 calendar events are synced. It was 51.
-- The PIN of the band is no longer written to the log.
+- The PIN of the band is no longer written to the log. With the branch `xiaomi-log-pin-option`, it is also left out of
+  the raw messages in the log, which the first version of this fix missed.
+- For a forgotten PIN: device settings > Developer settings > "Write the password to the log". It is off by default.
+  Turning it on writes the PIN that the app has stored. **Don't share the log after that.**
 - Charts for body energy, vitality score and training load are hidden for the Smart Band 9 Active, which doesn't send
   this data.
 
