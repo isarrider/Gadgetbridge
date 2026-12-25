@@ -205,6 +205,7 @@ public class XiaomiActivityFileFetcher {
             GB.updateTransferNotification(null, "", false, 100, mHealthService.getSupport().getContext());
             publishSummary();
             mHealthService.getSupport().getDevice().sendDeviceUpdateIntent(mHealthService.getSupport().getContext());
+            mHealthService.sendSleepResult();
         }
     }
 
