@@ -85,6 +85,11 @@ public class XiaomiActivityFileFetcher {
         clearTimeout();
         awaitingPastResponse = false;
         queueHeld.set(false);
+        if (isFetching) {
+            // Nobody else would remove it, since no other device uses the same notification
+            isFetching = false;
+            removeNotification();
+        }
     }
 
     private void clearTimeout() {
@@ -202,7 +207,7 @@ public class XiaomiActivityFileFetcher {
         if (wasFetching) {
             mHealthService.getSupport().getDevice().unsetBusyTask();
             GB.signalActivityDataFinish(mHealthService.getSupport().getDevice());
-            GB.updateTransferNotification(null, "", false, 100, mHealthService.getSupport().getContext());
+            removeNotification();
             publishSummary();
             mHealthService.getSupport().getDevice().sendDeviceUpdateIntent(mHealthService.getSupport().getContext());
             mHealthService.sendSleepResult();
@@ -237,7 +242,7 @@ public class XiaomiActivityFileFetcher {
             isFetching = true;
             final XiaomiSupport support = mHealthService.getSupport();
             final Context context = support.getContext();
-            GB.updateTransferNotification(context.getString(R.string.busy_task_fetch_activity_data), "", true, 0, context);
+            showNotification(context.getString(R.string.busy_task_fetch_activity_data), 0);
             support.getDevice().setBusyTask(R.string.busy_task_fetch_activity_data, context);
             support.getDevice().sendDeviceUpdateIntent(support.getContext());
             triggerNextFetch();
@@ -312,8 +317,23 @@ public class XiaomiActivityFileFetcher {
                 // Rounded up, so that it doesn't show 0 seconds while there is still something to do
                 DateUtils.formatElapsedTime((remainingMillis + 999) / 1000)
         );
+        showNotification(text, stats.getPercent());
+    }
+
+    /**
+     * Each device has its own notification with its name, since several of them can transfer their data at
+     * the same time.
+     */
+    private void showNotification(final String text, final int percent) {
+        final GBDevice device = mHealthService.getSupport().getDevice();
         GB.updateTransferNotification(
-                context.getString(R.string.busy_task_fetch_activity_data), text, true, stats.getPercent(), context
+                device.getAddress(), device.getAliasOrName(), text, true, percent, mHealthService.getSupport().getContext()
+        );
+    }
+
+    private void removeNotification() {
+        GB.updateTransferNotification(
+                mHealthService.getSupport().getDevice().getAddress(), null, "", false, 100, mHealthService.getSupport().getContext()
         );
     }
 
