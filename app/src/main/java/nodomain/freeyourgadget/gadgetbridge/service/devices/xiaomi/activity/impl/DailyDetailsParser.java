@@ -43,7 +43,6 @@ import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.model.GenericItem;
-import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFeatureTest;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiActivityFileId;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiActivityParser;
 import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils;
@@ -133,7 +132,6 @@ public class DailyDetailsParser extends XiaomiActivityParser {
         final DailyDetailsStats stats = new DailyDetailsStats();
         final List<XiaomiActivitySample> samples = decode(version, header, buf, fileId.getTimestamp(), stats);
         LOG.info("Daily details from {}: {}", fileId.getTimestamp(), stats);
-        XiaomiBandFeatureTest.onDailyDetails(fileId.getTimestamp(), stats.getTotalCalories());
 
         // save all the samples that we got
         try (DBHandler handler = GBApplication.acquireDB()) {
@@ -234,12 +232,9 @@ public class DailyDetailsParser extends XiaomiActivityParser {
             }
 
             if (complexParser.nextGroup(16)) {
-                if (complexParser.hasFirst()) {
-                    // TODO store the total calories, once their unit is known. It must be less than
-                    //  1 kcal, as the Smart Band 9 Active sent 24 for minutes without any movement.
-                    stats.addTotalCalories(complexParser.get(0, 6));
-                }
-                // TODO the other bits are the energy status (2 bits) and its value (8 bits)
+                // The first 6 bits are a counter that goes on by the active calories of each minute and
+                // starts again at 64, so there is nothing new in it. Others call it the total calories.
+                // The other bits are the energy status (2 bits) and its value (8 bits). Both were always 0.
             }
 
             if (version >= 3) {
