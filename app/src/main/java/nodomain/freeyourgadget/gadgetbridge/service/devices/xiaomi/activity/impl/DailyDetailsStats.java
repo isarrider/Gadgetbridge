@@ -25,8 +25,6 @@ import java.util.TreeMap;
 class DailyDetailsStats {
     private final Map<Integer, Integer> minutesByActivityType = new TreeMap<>();
     private final Map<Integer, Integer> minutesByIntensity = new TreeMap<>();
-    private final Map<Integer, Integer> minutesByTotalCalories = new TreeMap<>();
-    private int totalCalories = 0;
 
     void addActivityType(final int activityType) {
         minutesByActivityType.merge(activityType, 1, Integer::sum);
@@ -36,22 +34,10 @@ class DailyDetailsStats {
         minutesByIntensity.merge(intensity, 1, Integer::sum);
     }
 
-    void addTotalCalories(final int calories) {
-        minutesByTotalCalories.merge(calories, 1, Integer::sum);
-        totalCalories += calories;
-    }
-
-    /** @return their sum, in the unknown unit of the device */
-    int getTotalCalories() {
-        return totalCalories;
-    }
-
     @NonNull
     @Override
     public String toString() {
         return "minutes by activity type " + minutesByActivityType +
-                ", by intensity " + minutesByIntensity +
-                ", by total calories " + minutesByTotalCalories +
-                ", sum of total calories " + totalCalories + " (unknown unit)";
+                ", by intensity " + minutesByIntensity;
     }
 }
