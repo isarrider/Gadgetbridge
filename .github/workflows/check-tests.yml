@@ -26,4 +26,4 @@ jobs:
         run: ./gradlew :app:testMainDebugUnitTest --tests '*devices.xiaomi*' --stacktrace
       - name: Show the results
         if: always()
-        run: grep -ho '<testsuite [^>]*' app/build/test-results/testMainDebugUnitTest/*.xml | sed 's/timestamp.*//'
+        run: grep -ho '<testsuite [^>]*' app/build/test-results/*/*.xml | sed 's/timestamp.*//'
