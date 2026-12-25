@@ -40,7 +40,8 @@ public class XiaomiManualSampleProvider extends AbstractTimeSampleProvider<Xiaom
     public static final int TYPE_SPO2 = 0x12;
     public static final int TYPE_STRESS = 0x13;
     public static final int TYPE_TEMPERATURE = 0x44;
-    // Not measured by hand, but during sleep, once each minute. The device never sends these types itself.
+    // Not measured by hand, but during sleep. The device never sends these types itself.
+    // The times are only approximate, since the device leaves out times without a value.
     public static final int TYPE_SLEEP_HR = 0x111;
     public static final int TYPE_SLEEP_SPO2 = 0x112;
 
