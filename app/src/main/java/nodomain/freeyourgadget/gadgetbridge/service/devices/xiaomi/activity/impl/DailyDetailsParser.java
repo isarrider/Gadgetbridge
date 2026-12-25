@@ -17,7 +17,6 @@
 package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.impl;
 
 import android.content.Context;
-import android.text.format.DateUtils;
 import android.widget.Toast;
 
 import org.slf4j.Logger;
@@ -81,7 +80,7 @@ public class DailyDetailsParser extends XiaomiActivityParser {
                 context.getString(
                         R.string.xiaomi_active_minutes_value,
                         activeMinutes,
-                        DateUtils.formatDateTime(context, startOfDay * 1000L, DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_ABBREV_MONTH)
+                        DateTimeUtils.formatIsoDate(startOfDay * 1000L)
                 )
         ));
     }

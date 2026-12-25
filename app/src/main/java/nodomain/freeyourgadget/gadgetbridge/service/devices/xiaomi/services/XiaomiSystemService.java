@@ -72,6 +72,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiEventLo
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiPreferences;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiSupport;
 import nodomain.freeyourgadget.gadgetbridge.util.CheckSums;
+import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
 import nodomain.freeyourgadget.gadgetbridge.util.SilentMode;
@@ -515,11 +516,7 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
             return;
         }
 
-        final String latest = eventLog.getLatestEventTimestamp() == 0 ? "-" : DateUtils.formatDateTime(
-                getSupport().getContext(),
-                eventLog.getLatestEventTimestamp() * 1000L,
-                DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_ABBREV_MONTH
-        );
+        final String latest = eventLog.getLatestEventTimestamp() == 0 ? "-" : DateTimeUtils.formatIsoDateTime(eventLog.getLatestEventTimestamp() * 1000L);
         device.addDeviceInfo(new GenericItem(
                 getSupport().getContext().getString(R.string.xiaomi_event_log_title),
                 getSupport().getContext().getString(R.string.xiaomi_event_log_value, eventLog.countEvents(), latest)
