@@ -67,6 +67,7 @@ import nodomain.freeyourgadget.gadgetbridge.model.WearingState;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.WearCommon;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.XiaomiProto;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.XiaomiSystem;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFeatureTest;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiEventLog;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiPreferences;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiSupport;
@@ -288,6 +289,10 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
             case PasswordCapabilityImpl.PREF_PASSWORD:
                 setPassword();
                 return true;
+            case XiaomiPreferences.PREF_LOG_PASSWORD:
+                // So that turning it on is enough to look it up
+                logPassword(prefs.getString(PasswordCapabilityImpl.PREF_PASSWORD, null));
+                return true;
             case HuamiConst.PREF_DISPLAY_ITEMS_SORTABLE:
                 setDisplayItems();
                 return true;
@@ -336,6 +341,7 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
         LOG.debug("Setting current time");
 
         final Calendar now = GregorianCalendar.getInstance();
+        now.add(Calendar.MINUTE, XiaomiBandFeatureTest.getClockOffsetMinutes()); // 0 unless a test is running
         final TimeZone tz = TimeZone.getDefault();
 
         final String timeFormat = getDevicePrefs().getTimeFormat();
@@ -493,6 +499,7 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
             return;
         }
 
+        XiaomiBandFeatureTest.onEventLog(eventLog.countEvents(), eventLog.getLatestEventTimestamp());
         LOG.info("Got the event log with {} events, the latest from {}", eventLog.countEvents(), eventLog.getLatestEventTimestamp());
 
         final GBDevice device = getSupport().getDevice();
@@ -558,6 +565,7 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
             LOG.warn("Not setting the password, since there is none");
             return;
         }
+        logPassword(password);
 
         final var passwordBuilder = XiaomiSystem.Password.newBuilder()
                 .setState(passwordEnabled ? 2 : 1)
@@ -573,6 +581,25 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
         );
     }
 
+    /**
+     * The bytes of a command for the log, but without the password of the device: logs are often shared.
+     *
+     * @return an object whose toString() is only expensive if the line is really logged
+     */
+    public static Object forLog(final XiaomiProto.Command command, final byte[] bytes) {
+        if (command.getType() == COMMAND_TYPE && command.getSystem().getPassword().hasPassword()) {
+            return "(" + bytes.length + " bytes with the password)";
+        }
+        return GB.lazyHexdump(bytes);
+    }
+
+    private void logPassword(final String password) {
+        if (!XiaomiPreferences.logPassword(getSupport().getDevice())) {
+            return;
+        }
+        LOG.info("Password of the device: {}", StringUtils.isNullOrEmpty(password) ? "none is stored" : password);
+    }
+
     private void handlePassword(final XiaomiSystem.Password password) {
         LOG.debug("Got device password");
         final GBDeviceEventUpdatePreferences eventUpdatePreferences = new GBDeviceEventUpdatePreferences(
@@ -580,6 +607,7 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
                 password.getState() == 2
         );
         if (password.hasPassword()) {
+            logPassword(password.getPassword());
             eventUpdatePreferences.withPreference(
                     PasswordCapabilityImpl.PREF_PASSWORD,
                     password.getPassword()

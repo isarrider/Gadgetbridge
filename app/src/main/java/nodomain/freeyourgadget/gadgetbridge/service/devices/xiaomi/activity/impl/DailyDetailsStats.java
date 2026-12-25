@@ -41,6 +41,11 @@ class DailyDetailsStats {
         totalCalories += calories;
     }
 
+    /** @return their sum, in the unknown unit of the device */
+    int getTotalCalories() {
+        return totalCalories;
+    }
+
     @NonNull
     @Override
     public String toString() {

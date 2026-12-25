@@ -35,6 +35,7 @@ import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.XiaomiProto;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.AbstractBTLESingleDeviceSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.TransactionBuilder;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.XiaomiSystemService;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 
 /** @noinspection LoggingSimilarMessage*/
@@ -301,7 +302,7 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
         }
 
         final byte[] commandBytes = command.toByteArray();
-        LOG.debug("sendCommand(): encoded command for task '{}': {}", builder.getTaskName(), GB.lazyHexdump(commandBytes));
+        LOG.debug("sendCommand(): encoded command for task '{}': {}", builder.getTaskName(), XiaomiSystemService.forLog(command, commandBytes));
         if (command.getType() == XiaomiAuthService.COMMAND_TYPE) {
             sendDataPacket(builder, XiaomiChannelHandler.Channel.Authentication, commandBytes, null);
         } else {
