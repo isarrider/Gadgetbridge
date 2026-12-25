@@ -165,15 +165,25 @@ for the official version.
 
 ## Workflows
 
-Both are started by hand in the [Actions](https://github.com/isarrider/Gadgetbridge/actions) tab, with the
+They are started by hand in the [Actions](https://github.com/isarrider/Gadgetbridge/actions) tab, with the
 dropdown on `master`.
 
 | Workflow | What it does |
 |---|---|
 | [Sync upstream](https://github.com/isarrider/Gadgetbridge/actions/workflows/sync-upstream.yml) | Merges the official `master` from Codeberg into `master`. It never force-pushes, and changes nothing if there is a conflict. Other branches are not updated. |
 | [Build APK](https://github.com/isarrider/Gadgetbridge/actions/workflows/build-apk.yml) | Builds the branch that is entered in the text field. For the app with all changes, enter `nightly-with-band-fix`. The APK is under "Artifacts" on the page of the run. It is a plain APK, not a zip. |
+| [Codeberg PR](https://github.com/isarrider/Gadgetbridge/actions/workflows/codeberg-pr.yml) | Copies a finished branch to the fork on Codeberg, and opens a pull request for the official project. See below. |
 
 "Build APK" does not run the unit tests.
+
+### Codeberg PR
+
+- The branch must be based on the official version, without the workflows and notes of this fork.
+- The title and the text are in `.github/codeberg/<branch>.md` on `master`. The first line is the title. A line that
+  starts with `[tested]` is only used if "I have tested this on my band" is ticked.
+- "Check only" shows the text and the changes, and sends nothing to Codeberg.
+- It never replaces a branch on Codeberg, and doesn't open a second pull request for the same branch.
+- It needs the secret `CODEBERG_TOKEN`: an access token of Codeberg with the permission "repository: Read and write".
 
 ## The app
 
