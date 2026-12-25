@@ -251,15 +251,15 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
     }
 
     public void handleCommandBytes(final byte[] plainValue) {
-        LOG.debug("Got command: {}", GB.lazyHexdump(plainValue));
-
         final XiaomiProto.Command cmd;
         try {
             cmd = XiaomiProto.Command.parseFrom(plainValue);
         } catch (final Exception e) {
-            LOG.error("Failed to parse bytes as protobuf command payload", e);
+            LOG.error("Failed to parse bytes as protobuf command payload: {}", GB.lazyHexdump(plainValue), e);
             return;
         }
+
+        LOG.debug("Got command: {}", XiaomiSystemService.forLog(cmd, plainValue));
 
         final AbstractXiaomiService service = mServiceMap.get(cmd.getType());
         if (service != null) {
