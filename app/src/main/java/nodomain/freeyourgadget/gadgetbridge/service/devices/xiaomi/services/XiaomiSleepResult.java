@@ -100,7 +100,8 @@ final class XiaomiSleepResult {
             }
 
             final SleepResultSection.Builder section = SleepResultSection.newBuilder()
-                    .setTimeZone(SleepResultTimeZone.newBuilder().setOffset(timeZone.getOffset(wokeUp) / TIME_ZONE_BLOCK_MILLIS))
+                    // The official app leaves out the daylight saving time: 4 blocks for Europe/Berlin, also in summer
+                    .setTimeZone(SleepResultTimeZone.newBuilder().setOffset(timeZone.getRawOffset() / TIME_ZONE_BLOCK_MILLIS))
                     .setAsleepSeconds((int) session.getTotalSleepDuration())
                     .setFellAsleep((int) (fellAsleep / 1000L))
                     .setWokeUp((int) (wokeUp / 1000L));
