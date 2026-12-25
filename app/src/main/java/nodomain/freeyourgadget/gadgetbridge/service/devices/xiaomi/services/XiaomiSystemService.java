@@ -340,7 +340,7 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
         LOG.debug("Setting current time");
 
         final Calendar now = GregorianCalendar.getInstance();
-        now.add(Calendar.MINUTE, XiaomiBandFeatureTest.getClockOffsetMinutes()); // 0 unless a test is running
+        now.add(Calendar.MINUTE, XiaomiBandFeatureTest.getClockOffsetMinutes(getSupport().getDevice().getAddress())); // 0 unless a test is running
         final TimeZone tz = TimeZone.getDefault();
 
         final String timeFormat = getDevicePrefs().getTimeFormat();
@@ -504,7 +504,7 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
             return;
         }
 
-        XiaomiBandFeatureTest.onEventLog(eventLog.countEvents(), eventLog.getLatestEventTimestamp());
+        XiaomiBandFeatureTest.onEventLog(getSupport().getDevice().getAddress(), eventLog.countEvents(), eventLog.getLatestEventTimestamp());
         LOG.info("Got the event log with {} events, the latest from {}", eventLog.countEvents(), eventLog.getLatestEventTimestamp());
 
         final GBDevice device = getSupport().getDevice();

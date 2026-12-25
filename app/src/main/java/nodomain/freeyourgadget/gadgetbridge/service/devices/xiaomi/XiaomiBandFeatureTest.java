@@ -40,8 +40,9 @@ import java.util.TreeMap;
  * see, such as what the band shows. The numbers of the parts are the ones of the pull requests.
  * <p>
  * This class only has the steps. {@link Ui} talks to the user, {@link Band} to the app and the band, so
- * that a unit test can replace both. The static on...() methods are called by the Xiaomi support classes,
- * and do nothing unless a test is running. Each line of the result is logged with the prefix SELFTEST.
+ * that a unit test can replace both. The static on...() methods are called by the Xiaomi support classes
+ * of all connected devices. They do nothing unless a test is running, and only for the band that is
+ * tested, so that other devices can stay connected. Each line of the result is logged with the prefix SELFTEST.
  */
 public final class XiaomiBandFeatureTest {
     private static final Logger LOG = LoggerFactory.getLogger(XiaomiBandFeatureTest.class);
@@ -84,6 +85,10 @@ public final class XiaomiBandFeatureTest {
 
     /** All methods are called on the test thread. */
     public interface Band {
+        /** Must not change during the test. */
+        @NonNull
+        String getAddress();
+
         void connect();
 
         void disconnect();
@@ -214,6 +219,7 @@ public final class XiaomiBandFeatureTest {
 
     private final Ui ui;
     private final Band band;
+    private final String address;
     private final Set<Part> parts;
     /// Divides all waiting times, so that a unit test doesn't take minutes
     private final int speed;
@@ -241,6 +247,7 @@ public final class XiaomiBandFeatureTest {
     XiaomiBandFeatureTest(final Ui ui, final Band band, final Set<Part> parts, final int speed) {
         this.ui = ui;
         this.band = band;
+        this.address = band.getAddress();
         this.parts = parts;
         this.speed = speed;
     }
@@ -251,14 +258,21 @@ public final class XiaomiBandFeatureTest {
 
     // ---- called by the Xiaomi support classes ----
 
-    /** @return minutes to add to the time that is sent to the band */
-    public static int getClockOffsetMinutes() {
+    /** @return the running test, or null if there is none or if it tests another band */
+    @Nullable
+    private static XiaomiBandFeatureTest getRunning(final String address) {
         final XiaomiBandFeatureTest test = running;
+        return test != null && test.address.equalsIgnoreCase(address) ? test : null;
+    }
+
+    /** @return minutes to add to the time that is sent to the band */
+    public static int getClockOffsetMinutes(final String address) {
+        final XiaomiBandFeatureTest test = getRunning(address);
         return test != null ? test.clockOffsetMinutes : 0;
     }
 
-    static void onLogin() {
-        final XiaomiBandFeatureTest test = running;
+    static void onLogin(final String address) {
+        final XiaomiBandFeatureTest test = getRunning(address);
         if (test != null) {
             synchronized (test) {
                 test.logins++;
@@ -268,8 +282,8 @@ public final class XiaomiBandFeatureTest {
         }
     }
 
-    static void onCommandSent(final int type, final int subtype) {
-        final XiaomiBandFeatureTest test = running;
+    static void onCommandSent(final String address, final int type, final int subtype) {
+        final XiaomiBandFeatureTest test = getRunning(address);
         if (test != null) {
             synchronized (test) {
                 test.sentCount.merge(key(type, subtype), 1, Integer::sum);
@@ -277,8 +291,8 @@ public final class XiaomiBandFeatureTest {
         }
     }
 
-    static void onCommandReceived(final int type, final int subtype) {
-        final XiaomiBandFeatureTest test = running;
+    static void onCommandReceived(final String address, final int type, final int subtype) {
+        final XiaomiBandFeatureTest test = getRunning(address);
         if (test != null) {
             synchronized (test) {
                 test.received.putIfAbsent(key(type, subtype), (System.nanoTime() - test.loginNanos) / 1_000_000L);
@@ -288,8 +302,8 @@ public final class XiaomiBandFeatureTest {
     }
 
     /** @param latest the time of the newest event, in seconds */
-    public static void onEventLog(final int events, final long latest) {
-        final XiaomiBandFeatureTest test = running;
+    public static void onEventLog(final String address, final int events, final long latest) {
+        final XiaomiBandFeatureTest test = getRunning(address);
         if (test != null) {
             synchronized (test) {
                 // One transfer can bring two: the old events that the band sends by itself, and the requested ones
