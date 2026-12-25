@@ -107,14 +107,7 @@ From logs of one band with firmware 2.4.152, in December 2026. They may not hold
 | Transmits with at most 12 dBm, which is about 16 mW | [Manual](https://manuals.plus/xiaomi/9-active-smart-band-manual). Not known if it uses less when the phone is close. |
 | Transfers with 84 to 182 kbit/s | Two transfers of about 130 kB, in 12 and 6 seconds |
 
-### Not understood yet
-
-| Data | What is known |
-|---|---|
-| A 16-bit value for every minute | Not read by Gadgetbridge. Had only 3 values (`0x0000`, `0x6000`, `0x6800`), each for hours or days. The band was hardly worn at that time, so it needs a log from days with it on the wrist. |
-| An 8-bit value for every minute | Always 0 in the same log |
-| A byte in the daily summary that Gadgetbridge expects to be 0 | Has different values, which causes the warning "Expected 0 padding" in the log |
-| Four Bluetooth services: `0000aa01`, `00003802`, `cc353442`, `e49a25f8` (first part of the UUID) | Offered by the band, not used by Gadgetbridge |
+More findings, a list of known bugs and the open questions are in [BAND-9-ACTIVE.md](BAND-9-ACTIVE.md).
 
 ### Why the app still transfers all files each time
 
