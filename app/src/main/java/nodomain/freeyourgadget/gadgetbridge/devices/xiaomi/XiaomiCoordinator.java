@@ -242,6 +242,11 @@ public abstract class XiaomiCoordinator extends AbstractBLEDeviceCoordinator {
         return true;
     }
 
+    /** Whether the device sends a list of events when it is asked for it. */
+    public boolean supportsEventLog(@NonNull final GBDevice device) {
+        return false;
+    }
+
     @Override
     public int getAlarmSlotCount(@NonNull final GBDevice device) {
         return getPrefs(device).getInt(XiaomiPreferences.PREF_ALARM_SLOTS, 0);

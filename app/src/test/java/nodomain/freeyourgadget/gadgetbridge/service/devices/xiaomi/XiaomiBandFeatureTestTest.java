@@ -45,7 +45,7 @@ public class XiaomiBandFeatureTestTest {
         boolean connected = true;
         boolean alarmsWork = true;
         boolean firstCommandsAnswered = true;
-        boolean confirmationWorks = true;
+        boolean newEvents = true;
         boolean sendSleep = false;
         boolean sleepShown = false;
         String stopAt = null;
@@ -117,7 +117,7 @@ public class XiaomiBandFeatureTestTest {
         public void sync() {
             syncs++;
             XiaomiBandFeatureTest.onCommandReceived(8, 1);
-            XiaomiBandFeatureTest.onEventLog(115, confirmationWorks ? NOW_SECONDS + syncs : 1_700_000_000L);
+            XiaomiBandFeatureTest.onEventLog(115, newEvents ? NOW_SECONDS + syncs : 1_700_000_000L);
             if (sendSleep) {
                 XiaomiBandFeatureTest.onCommandSent(8, 41);
             }
@@ -229,10 +229,10 @@ public class XiaomiBandFeatureTestTest {
         final Simulation simulation = new Simulation();
         simulation.alarmsWork = false;
         simulation.firstCommandsAnswered = false;
-        simulation.confirmationWorks = false;
+        simulation.newEvents = false;
         final String result = simulation.run(EnumSet.of(Part.ALARMS, Part.EVENT_LOG, Part.TIME));
         assertTrue(result, result.contains("1 ✗ The app offers 0 alarms instead of 10"));
-        assertTrue(result, result.contains("6 ✗ The band sent the same events again"));
+        assertTrue(result, result.contains("6 ✗ The band sent only the same old events again"));
         assertTrue(result, result.contains("2 ✗ Connect 1: no answer to the first commands"));
         simulation.assertRestored();
     }

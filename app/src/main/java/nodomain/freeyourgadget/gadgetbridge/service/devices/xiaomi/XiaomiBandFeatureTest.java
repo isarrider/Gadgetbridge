@@ -294,9 +294,10 @@ public final class XiaomiBandFeatureTest {
         final XiaomiBandFeatureTest test = running;
         if (test != null) {
             synchronized (test) {
+                // One transfer can bring two: the old events that the band sends by itself, and the requested ones
                 test.eventLogs++;
-                test.eventLogEvents = events;
-                test.eventLogLatest = latest;
+                test.eventLogEvents += events;
+                test.eventLogLatest = Math.max(test.eventLogLatest, latest);
             }
         }
     }
@@ -331,10 +332,6 @@ public final class XiaomiBandFeatureTest {
     /** @return milliseconds after the login, or -1 */
     private synchronized long receivedAfter(final int key) {
         return received.getOrDefault(key, -1L);
-    }
-
-    private synchronized int countEventLogs() {
-        return eventLogs;
     }
 
     private void sleep(final long millis) throws InterruptedException {
@@ -420,12 +417,11 @@ public final class XiaomiBandFeatureTest {
 
     private void runParts() throws InterruptedException {
         final boolean needsData = parts.contains(Part.SLEEP_VITALS) || parts.contains(Part.DAY) || parts.contains(Part.EVENT_LOG);
-        final int eventLogsBefore = countEventLogs();
         if (needsData && !sync()) {
             failures++;
             report.add("✗ The band did not answer to the request for its data");
         }
-        final EventLog firstEventLog = eventLogSince(eventLogsBefore);
+        final EventLog firstEventLog = takeEventLog();
 
         for (final Part part : Part.values()) {
             if (!parts.contains(part)) {
@@ -475,8 +471,8 @@ public final class XiaomiBandFeatureTest {
         }
         sleep(3_000);
         waitFor(180_000, () -> !band.isBusy());
-        // The event log and the last files can still be on their way
-        sleep(5_000);
+        // The band took 6 s to send the event log to the official app
+        sleep(12_000);
         return true;
     }
 
@@ -632,27 +628,31 @@ public final class XiaomiBandFeatureTest {
         return eventLog != null && eventLog.latest * 1000L > System.currentTimeMillis() - 3 * 24 * 60 * 60_000L;
     }
 
+    /** @return everything since the last call, or null */
     @Nullable
-    private synchronized EventLog eventLogSince(final int before) {
-        return eventLogs > before ? new EventLog(eventLogEvents, eventLogLatest) : null;
+    private synchronized EventLog takeEventLog() {
+        final EventLog eventLog = eventLogs > 0 ? new EventLog(eventLogEvents, eventLogLatest) : null;
+        eventLogs = 0;
+        eventLogEvents = 0;
+        eventLogLatest = 0;
+        return eventLog;
     }
 
     private void testEventLog(@Nullable final EventLog first) throws InterruptedException, PartEndedException {
         final Part part = Part.EVENT_LOG;
         note(part, "First transfer: " + (first == null ? "no event log" : first.toString()));
-        final int before = countEventLogs();
+        takeEventLog();
         syncOrEnd();
-        final EventLog second = eventLogSince(before);
+        final EventLog second = takeEventLog();
         note(part, "Second transfer: " + (second == null ? "no event log" : second.toString()));
 
-        if (first != null && second != null && second.latest <= first.latest) {
-            check(part, false, "", "The band sent the same events again, so the confirmation doesn't work");
-        } else if (first != null && second != null || isRecent(first) || isRecent(second)) {
-            // Before the app confirmed anything, the band sent only events that were months old
-            check(part, true, "The band sends newer events, so the confirmation works", "");
+        if (isRecent(first) || isRecent(second)) {
+            // Without the request, the band sent only events that were months old
+            check(part, true, "The band sends new events", "");
+        } else if (first != null && second != null && second.latest <= first.latest) {
+            check(part, false, "", "The band sent only the same old events again");
         } else {
-            // It could also have another reason not to send it
-            note(part, "Not clear yet if the confirmation works. Repeat this part tomorrow.");
+            note(part, "No new events yet. Use the band a bit, and repeat this part tomorrow.");
         }
     }
 

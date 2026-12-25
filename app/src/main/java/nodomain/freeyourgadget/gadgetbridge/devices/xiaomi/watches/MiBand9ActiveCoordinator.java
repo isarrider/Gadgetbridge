@@ -61,6 +61,11 @@ public class MiBand9ActiveCoordinator extends XiaomiCoordinator {
     }
 
     @Override
+    public boolean supportsEventLog(@NonNull final GBDevice device) {
+        return true;
+    }
+
+    @Override
     public boolean supportsBodyEnergy(@NonNull final GBDevice device) {
         return false;
     }
