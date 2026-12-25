@@ -69,7 +69,7 @@ message SleepResultSection {
 
 // Like TimeZone in wear_common.proto, but without the name that is required there
 message SleepResultTimeZone {
-  optional sint32 offset = 1; // in blocks of 15 min, including the daylight saving time
+  optional sint32 offset = 1; // in blocks of 15 min, without the daylight saving time
 }
 
 message UserInfo {
