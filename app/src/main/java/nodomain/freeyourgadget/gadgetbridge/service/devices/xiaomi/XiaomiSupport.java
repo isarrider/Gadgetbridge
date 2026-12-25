@@ -554,6 +554,11 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
         return this.dataUploadService;
     }
 
+    /** Called after a transfer of activity data. */
+    public void requestEventLog() {
+        this.systemService.requestEventLog();
+    }
+
     public XiaomiSystemService getSystemService() {
         return this.systemService;
     }
