@@ -573,6 +573,18 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
         );
     }
 
+    /**
+     * The bytes of a command for the log, but without the password of the device: logs are often shared.
+     *
+     * @return an object whose toString() is only expensive if the line is really logged
+     */
+    public static Object forLog(final XiaomiProto.Command command, final byte[] bytes) {
+        if (command.getType() == COMMAND_TYPE && command.getSystem().getPassword().hasPassword()) {
+            return "(" + bytes.length + " bytes with the password)";
+        }
+        return GB.lazyHexdump(bytes);
+    }
+
     private void handlePassword(final XiaomiSystem.Password password) {
         LOG.debug("Got device password");
         final GBDeviceEventUpdatePreferences eventUpdatePreferences = new GBDeviceEventUpdatePreferences(
