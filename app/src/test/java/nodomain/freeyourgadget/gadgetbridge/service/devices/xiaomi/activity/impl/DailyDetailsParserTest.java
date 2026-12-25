@@ -60,8 +60,7 @@ public class DailyDetailsParserTest {
         assertEquals(700, samples.get(1).getDistanceCm());
 
         assertEquals(
-                "minutes by activity type {0=1, 2=1}, by intensity {0=2}, by total calories {0=1, 26=1}, "
-                        + "sum of total calories 26 (unknown unit)",
+                "minutes by activity type {0=1, 2=1}, by intensity {0=2}",
                 stats.toString()
         );
     }
