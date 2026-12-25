@@ -15,6 +15,7 @@ Each change has its own branch, based on the official `master`.
 |---|---|---|
 | [Battery level and time after connecting](#battery-level-and-time-after-connecting) | `xiaomi-ble-v2-tx-window` | Submitted as [#7718](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7718) |
 | [Size, speed and remaining time of transfers](#size-speed-and-remaining-time-of-transfers) | `xiaomi-transfer-progress` | Planned |
+| [Last charge and remaining battery time](#last-charge-and-remaining-battery-time) | `xiaomi-battery-details` | Planned |
 | [Device details as a table](#device-details-as-a-table) | `device-details-layout` | Planned |
 | [Remember open device details](#remember-open-device-details) | `device-details-remember` | Planned |
 | [Device details open by default](#device-details-open-by-default) | `device-details-default` | Stays in this fork |
@@ -42,6 +43,15 @@ After connecting a Smart Band 9 Active, the battery level stayed empty and the t
 - After the transfer, the device details show "Last transfer" and "Stored on device". These numbers are
   measured. They are gone after a restart of the app, until the next transfer.
 - Applies to all Xiaomi devices that send their activity data this way, not only to the Band 9 Active.
+
+### Last charge and remaining battery time
+
+- The device details show when the last charge ended. The band sends this time with every battery level,
+  but not while it is charging.
+- Next to it is an estimate of the remaining time, for example "about 6 days left". It uses the levels that
+  the app stored since the last charge. It appears after the level has dropped by 5 percent, because the
+  band doesn't say how full it was after the charge.
+- Only for Xiaomi devices that send the time of the last charge. Not tested on a real band yet.
 
 ### Device details as a table
 
@@ -91,7 +101,19 @@ From logs of one band with firmware 2.4.152, in December 2026. They may not hold
 | Keeps its activity files after they are confirmed, and sends them again each time | 43 of 46 files came again after 39 minutes |
 | Writes a file of about 2.9 kB for every 4 hours | Log of a full transfer |
 | Probably has room for about 46 files or 130 kB, which is about 7 days | The number of files stayed at 46 although new data was added. The band does not report its capacity. |
+| Sends the time when the last charge ended | Charging at 3 to 4 percent at 14:20, the time sent later was 15:25 |
+| Doesn't send body energy, although the app has a chart for it | Not in the list of values at the start of its files with data for every minute |
+| Sends the lowest, highest and average heart rate of the day | The app stores them, but doesn't show them |
 | Transfers with 84 to 182 kbit/s | Two transfers of about 130 kB, in 12 and 6 seconds |
+
+### Not understood yet
+
+| Data | What is known |
+|---|---|
+| A 16-bit value for every minute | Not read by Gadgetbridge. Had only 3 values (`0x0000`, `0x6000`, `0x6800`), each for hours or days. The band was hardly worn at that time, so it needs a log from days with it on the wrist. |
+| An 8-bit value for every minute | Always 0 in the same log |
+| A byte in the daily summary that Gadgetbridge expects to be 0 | Has different values, which causes the warning "Expected 0 padding" in the log |
+| Four Bluetooth services: `0000aa01`, `00003802`, `cc353442`, `e49a25f8` (first part of the UUID) | Offered by the band, not used by Gadgetbridge |
 
 Idea for later: skip the files that the app already has. A transfer currently fetches all 7 days again.
 
