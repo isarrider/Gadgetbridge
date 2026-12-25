@@ -1371,6 +1371,8 @@
     <string name="user_feedback_all_alarms_disabled">All alarms disabled</string>
     <string name="pref_title_do_not_archive_activity_data">Do not archive activity data</string>
     <string name="pref_summary_do_not_archive_activity_data">Do not mark activities as synced on the device. Useful if Gadgetbridge is used together with other apps. This may cause the watch to run out of space and/or stop syncing properly.</string>
+    <string name="xiaomi_send_sleep_result_title">Send sleep to the device (experimental)</string>
+    <string name="xiaomi_send_sleep_result_summary">After each transfer of activity data, send the sleep of today back to the device, so that it can show it</string>
     <string name="pref_title_keep_data_on_device">Keep activity data on device</string>
     <string name="miband_fwinstaller_incompatible_version">Incompatible firmware</string>
     <string name="fwinstaller_firmware_not_compatible_to_device">This firmware is not compatible with the device</string>
@@ -7103,6 +7105,4 @@ The result is the average of all the measurements.</string>
     <string name="magic_touch_head_init_title">Massage head init</string>
     <string name="magic_touch_unplug_charger">Unplug the charger to control the massager</string>
     <string name="magic_touch_turn_on_first">Turn the massager on first</string>
-    <string name="xiaomi_send_sleep_result_title">Send sleep to the device (experimental)</string>
-    <string name="xiaomi_send_sleep_result_summary">After each transfer of activity data, send the sleep of today back to the device, so that it can show it</string>
 </resources>
