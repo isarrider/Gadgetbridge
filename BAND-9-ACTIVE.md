@@ -46,9 +46,10 @@ second while the view is open, so it goes on by itself.
 |---|---|---|---|
 | `8/7` | Band to phone | Asks for the user profile. Came in all 5 connects in which the first commands were ignored, and in none of the 16 others. | Seen, Others |
 | `18/0`, `10/3` | Band to phone | Ask for the music and the weather. Came in the same 5 connects. | Seen |
+| `2/81` | Phone to band | Confirms data from the band. In `xiaomi-event-log`. | Guess |
 | `17/7` | Band to phone | Unknown. Follows one of these: set time, set user info, get SpO₂ settings. | Seen |
 | `8/14`, `2/78`, `17/14`, `17/10`, `2/39`, `2/51`, `2/53`, `8/35` | Phone to band | Never answered: stress settings, device status, reminders, world clocks, workout types, widgets, widget parts, vitality score | Seen |
-| `8/41` | Phone to band | Writes the sleep result to the band, so that it can show it. Mi Fitness does this after each sync. | Others |
+| `8/41` | Phone to band | Writes the sleep result to the band, so that it can show it. Mi Fitness does this after each sync. In `xiaomi-sleep-result`, off by default. | Others |
 
 ## Data for each minute
 
@@ -58,10 +59,10 @@ One file covers 4 hours and always has its full size, even before the 4 hours ar
 |---|---|---|---|
 | 0 to 1 | Bit 14: extra byte follows. Bits 13 to 0: steps | Yes | Code |
 | 2 | Bits 7 to 6: kind of activity. Bits 5 to 0: active calories | Calories only | Others, Code |
-| 3 | Bits 7 to 5: **intensity**, 0 quiet, 1 light, 2 low, 3 medium, 4 high, 5 severe. Bits 4 to 0: kind of sport | No | Others |
+| 3 | Bits 7 to 5: **intensity**, 0 quiet, 1 light, 2 low, 3 medium, 4 high, 5 severe. Bits 4 to 0: kind of sport | In `xiaomi-activity-intensity`: intensity | Others |
 | 4 to 5 | Distance in metres | Yes | Code |
 | 6 | Heart rate | Yes | Code |
-| 7 to 8 | Bits 15 to 10: **total calories**. Bits 9 to 8: energy status. Bits 7 to 0: its value | No | Others |
+| 7 to 8 | Bits 15 to 10: **total calories**. Bits 9 to 8: energy status. Bits 7 to 0: its value | In `xiaomi-activity-intensity`: total calories, only in the log | Others |
 | 9 | SpO₂ | Yes | Code |
 | 10 | Stress | Yes | Code |
 | 11 | Extra byte, always 0 so far | No | Seen |
@@ -70,14 +71,29 @@ Bytes 3 and 7 to 8 were called "unknown value 2" and "unknown value 1" before. B
 `0x6000`, `0x6800` and `0x0000`, which would be 24, 26 and 0 total calories. That is too much for a minute, so
 the unit must be smaller than 1 kcal. Mi Fitness counts a minute as active if its intensity is 3 to 5.
 
+With `xiaomi-activity-intensity`, the log has a line for each file that starts with `Daily details from`. It counts
+the minutes for each kind of activity, intensity and total calories, and helps with E1 to E4.
+
 ## Event log
 
 With each full transfer, the band also sends a CSV file on the data channel, for example
-`N69_eventdata_20261223111005_2.4.152R.csv`. Gadgetbridge ignores it. Xiaomi says that its bands
+`N69_eventdata_20261223111005_2.4.152R.csv`. Gadgetbridge ignores it, except with `xiaomi-event-log`.
+Xiaomi says that its bands
 [record charging, usage, power consumption and restarts](https://i02.appmifile.com/471_operatorx_operatorx_xm/10/09/2025/f4cab889cf16c714dc27f8102d34dc66.pdf)
 and that Mi Fitness uploads this. With Gadgetbridge, it is not uploaded.
 
 Two transfers contained the same old events. The band probably waits for a confirmation before it sends newer ones.
+
+`xiaomi-event-log` saves the file and then sends `2/81` with type 2 (statistics) and status 0 (success). This is a
+guess, from the names in the message definitions of [AstroBox](https://github.com/AstralSightStudios/AstroBox-NG-Module-Pb).
+It worked if "Event log" in the device details shows a newer date after a later transfer. The format of the file:
+
+| Part | Content |
+|---|---|
+| Start of each packet, 6 bytes | `00`, flags, number of packets and number of this packet (2 bytes each, low byte first) |
+| Only in the first packet | Length of the name, the name, 5 unknown bytes (`40 FF FF FF FF`) |
+| Then | The lines, filled up with zeros |
+| Last 4 bytes | CRC32 of everything except for the 6 bytes at the start of each packet |
 
 Each line is `group,event,time,values`:
 
@@ -105,7 +121,7 @@ Each line is `group,event,time,values`:
 | E3 | Change the weight in the app by 20 kg, wait a few minutes, change it back | If bytes 7 to 8 are the total calories, the value at rest changes |
 | E4 | Compare the sum of a day with the numbers on the band | Unit of the total calories |
 | E5 | Do one thing at a time on the band and write down the time | Unknown events of the event log |
-| E6 | Confirm the event log in different ways, and see if newer events come | How to get new events |
+| E6 | Confirm the event log in different ways, and see if newer events come. The first way is in `xiaomi-event-log`. | How to get new events |
 | E7 | Set an alarm on the band, then read the list again | What the fields of an alarm mean |
 
 ## Not reviewed
