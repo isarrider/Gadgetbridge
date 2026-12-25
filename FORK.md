@@ -103,7 +103,8 @@ From logs of one band with firmware 2.4.152, in December 2026. They may not hold
 | Probably has room for about 46 files or 130 kB, which is about 7 days | The number of files stayed at 46 although new data was added. The band does not report its capacity. |
 | Sends the time when the last charge ended | Charging at 3 to 4 percent at 14:20, the time sent later was 15:25 |
 | Doesn't send body energy, although the app has a chart for it | Not in the list of values at the start of its files with data for every minute |
-| Sends the lowest, highest and average heart rate of the day | The app stores them, but doesn't show them |
+| Sends the lowest, highest and average heart rate of the day | The app stores them, but shows its own values instead, which it calculates from the heart rate of every minute |
+| Transmits with at most 12 dBm, which is about 16 mW | [Manual](https://manuals.plus/xiaomi/9-active-smart-band-manual). Not known if it uses less when the phone is close. |
 | Transfers with 84 to 182 kbit/s | Two transfers of about 130 kB, in 12 and 6 seconds |
 
 ### Not understood yet
@@ -115,7 +116,18 @@ From logs of one band with firmware 2.4.152, in December 2026. They may not hold
 | A byte in the daily summary that Gadgetbridge expects to be 0 | Has different values, which causes the warning "Expected 0 padding" in the log |
 | Four Bluetooth services: `0000aa01`, `00003802`, `cc353442`, `e49a25f8` (first part of the UUID) | Offered by the band, not used by Gadgetbridge |
 
-Idea for later: skip the files that the app already has. A transfer currently fetches all 7 days again.
+### Why the app still transfers all files each time
+
+Skipping the files that the app already has would save about 4 seconds. This was not done on purpose, because
+data could be lost:
+
+- A file has its full size before its 4 hours are over. The file that started at 09:00 already had all its
+  minutes until 13:00 when it was sent at 11:05. If it was skipped after that, the rest would be missing.
+- Fetching everything again repairs files that were not saved correctly the first time.
+
+If it is added one day: only skip files that were fetched again at least 24 hours after their end, that were
+saved without an error, and whose minutes are really in the database. Never skip sleep, workouts and daily
+totals, because it is not known how these files behave.
 
 ## Branches
 
