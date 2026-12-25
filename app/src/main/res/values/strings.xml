@@ -717,6 +717,9 @@
     <string name="pref_explanation_authkey_new_protocol">If you get \"Update the app to latest version\" message on the band, make sure to check the \"New Auth Protocol\" above. Tap here for more details on the website.</string>
     <string name="pref_title_xiaomi_device_id">Device ID</string>
     <string name="pref_summary_xiaomi_device_id">Identifier for the phone registered with the watch when it was paired with the vendor app. Watches running Wear OS require this in addition to the auth key.</string>
+    <string name="xiaomi_event_log_title">"Event log: "</string>
+    <!-- Example: 115 events, latest Dec 25, 10:12 -->
+    <string name="xiaomi_event_log_value">%1$d events, latest %2$s</string>
     <string name="prefs_hr_alarm_activity">Heart rate alarm during sports activity</string>
     <string name="prefs_hr_alarm_low">Low limit</string>
     <string name="prefs_hr_alarm_high">High limit</string>
@@ -7103,7 +7106,4 @@ The result is the average of all the measurements.</string>
     <string name="magic_touch_head_init_title">Massage head init</string>
     <string name="magic_touch_unplug_charger">Unplug the charger to control the massager</string>
     <string name="magic_touch_turn_on_first">Turn the massager on first</string>
-    <string name="xiaomi_event_log_title">"Event log: "</string>
-    <!-- Example: 115 events, latest Dec 25, 10:12 -->
-    <string name="xiaomi_event_log_value">%1$d events, latest %2$s</string>
 </resources>
