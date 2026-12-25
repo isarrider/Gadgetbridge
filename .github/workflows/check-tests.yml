@@ -23,7 +23,7 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - name: Run the tests
-        run: ./gradlew :app:testMainDebugUnitTest --tests '*devices.xiaomi*' --tests '*GBTransferNotificationTest*' --stacktrace
+        run: ./gradlew :app:testMainDebugUnitTest --tests '*devices.xiaomi*' --tests '*GBTransferNotificationTest*' --tests '*DateTimeUtilsIsoTest*' --stacktrace
       - name: Show the results
         if: always()
         run: grep -ho '<testsuite [^>]*' app/build/test-results/*/*.xml | sed 's/timestamp.*//'
