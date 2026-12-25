@@ -1272,6 +1272,17 @@
     <string name="ecg_wrist">Wrist</string>
     <string name="movement_intensity">Movement intensity</string>
     <string name="battery">Battery</string>
+    <string name="battery_last_charged_title">"Last charged: "</string>
+    <!-- Example: Dec 22, 15:25, about 6 days left -->
+    <string name="battery_last_charged_and_left">%1$s, %2$s</string>
+    <plurals name="battery_about_days_left">
+        <item quantity="one">about %1$d day left</item>
+        <item quantity="other">about %1$d days left</item>
+    </plurals>
+    <plurals name="battery_about_hours_left">
+        <item quantity="one">about %1$d hour left</item>
+        <item quantity="other">about %1$d hours left</item>
+    </plurals>
     <string name="no_limit">No limit</string>
     <string name="seconds_5">5 seconds</string>
     <string name="seconds_6">6 seconds</string>
