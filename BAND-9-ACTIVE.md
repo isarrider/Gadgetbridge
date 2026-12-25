@@ -9,6 +9,7 @@ Gadgetbridge affect it, and how the open questions can be answered. As of 25 Dec
 - **Code:** read in the code of Gadgetbridge
 - **Others:** from the notes of [freeband](https://github.com/pacceka-buddha/freeband), a project for the
   Band 10 Pro. They come from that band and from the official Mi Fitness app, and are not checked here.
+- **Mi Fitness:** seen in a log of the official app with this band
 
 ## Bugs
 
