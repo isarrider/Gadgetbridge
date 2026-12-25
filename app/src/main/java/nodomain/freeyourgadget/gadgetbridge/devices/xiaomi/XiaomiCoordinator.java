@@ -89,6 +89,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.Xiao
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiActivityTrackProvider;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiLastTransfer;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.impl.WorkoutSummaryParser;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.XiaomiLastCharge;
 import nodomain.freeyourgadget.gadgetbridge.util.FileUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
 
@@ -100,6 +101,7 @@ public abstract class XiaomiCoordinator extends AbstractBLEDeviceCoordinator {
     public GBDevice createDevice(final Device dbDevice, final DeviceType deviceType) {
         final GBDevice gbDevice = super.createDevice(dbDevice, deviceType);
         XiaomiLastTransfer.restore(gbDevice, GBApplication.getContext());
+        XiaomiLastCharge.restore(gbDevice, GBApplication.getContext());
         return gbDevice;
     }
 

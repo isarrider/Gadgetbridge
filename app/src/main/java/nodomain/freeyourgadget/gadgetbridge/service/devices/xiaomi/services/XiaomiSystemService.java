@@ -414,33 +414,25 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
         }
 
         final Context context = getSupport().getContext();
-        final String time = DateUtils.formatDateTime(
-                context,
-                chargeMillis,
-                DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_ABBREV_MONTH
-        );
 
         // No estimate while charging
         final long remainingMillis = currentBatteryState == BatteryState.BATTERY_NORMAL
                 ? estimateRemainingMillis(chargeMillis, battery.getLevel())
                 : -1;
 
-        final String details;
+        final String remaining;
         if (remainingMillis < 0) {
-            details = time;
+            remaining = null;
         } else {
             final int hours = (int) (remainingMillis / DateUtils.HOUR_IN_MILLIS);
             final int days = Math.round(hours / 24f);
             // Days are too coarse for the last two days
-            final String remaining = hours >= 48
+            remaining = hours >= 48
                     ? context.getResources().getQuantityString(R.plurals.battery_about_days_left, days, days)
                     : context.getResources().getQuantityString(R.plurals.battery_about_hours_left, hours, hours);
-            details = context.getString(R.string.battery_last_charged_and_left, time, remaining);
         }
 
-        getSupport().getDevice().addDeviceInfo(
-                new GenericItem(context.getString(R.string.battery_last_charged_title), details)
-        );
+        XiaomiLastCharge.update(getSupport().getDevice(), context, chargeMillis, remaining);
     }
 
     /** @return the time until the battery is empty, or -1 if unknown. */
