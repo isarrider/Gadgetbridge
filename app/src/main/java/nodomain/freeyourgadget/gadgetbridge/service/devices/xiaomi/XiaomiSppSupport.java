@@ -41,6 +41,7 @@ import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.XiaomiProto;
 import nodomain.freeyourgadget.gadgetbridge.service.btbr.AbstractBTBRDeviceSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.btbr.TransactionBuilder;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiChannelHandler.Channel;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.XiaomiSystemService;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 
 public class XiaomiSppSupport extends XiaomiConnectionSupport {
@@ -238,7 +239,7 @@ public class XiaomiSppSupport extends XiaomiConnectionSupport {
 
     public void sendCommand(final TransactionBuilder builder, final XiaomiProto.Command command) {
         final byte[] commandBytes = command.toByteArray();
-        LOG.debug("sendCommand(): encoded command for task '{}': {}", builder.getTaskName(), GB.lazyHexdump(commandBytes));
+        LOG.debug("sendCommand(): encoded command for task '{}': {}", builder.getTaskName(), XiaomiSystemService.forLog(command, commandBytes));
         if (command.getType() == XiaomiAuthService.COMMAND_TYPE) {
             mProtocol.writePacket(builder, Channel.Authentication, commandBytes);
         } else {

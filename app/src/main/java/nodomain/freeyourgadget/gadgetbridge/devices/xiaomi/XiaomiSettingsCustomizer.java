@@ -76,6 +76,8 @@ public class XiaomiSettingsCustomizer implements DeviceSpecificSettingsCustomize
             });
         }
 
+        handler.addPreferenceHandlerFor(XiaomiPreferences.PREF_LOG_PASSWORD);
+
         final Preference vibrationPatternsPref = handler.findPreference(XiaomiVibrationManager.PREF_PATTERNS_SCREEN);
         if (vibrationPatternsPref != null) {
             vibrationPatternsPref.setOnPreferenceClickListener(preference -> {
