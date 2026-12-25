@@ -52,7 +52,8 @@ After connecting a Smart Band 9 Active, the battery level stayed empty and the t
   the remaining time. The band doesn't announce the size of its files, so the total size and the remaining
   time are estimates.
 - After the transfer, the device details show "Last transfer" and "Stored on device". These numbers are
-  measured. They are gone after a restart of the app, until the next transfer.
+  measured. The time of the transfer is at the end. Both are kept after a restart of the app, in the settings of the
+  device (branch `xiaomi-remember-last-transfer`).
 - Applies to all Xiaomi devices that send their activity data this way, not only to the Band 9 Active.
 
 ### Last charge and remaining battery time
