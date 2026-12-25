@@ -102,7 +102,7 @@ public class XiaomiCalendarService extends AbstractXiaomiService {
             int nEvents = 0;
 
             for (final CalendarEvent calendarEvent : calendarEvents) {
-                if (nEvents++ > MAX_EVENTS) {
+                if (nEvents++ >= MAX_EVENTS) {
                     LOG.warn("Syncing only first {} events of {}", MAX_EVENTS, calendarEvents.size());
                     break;
                 }
