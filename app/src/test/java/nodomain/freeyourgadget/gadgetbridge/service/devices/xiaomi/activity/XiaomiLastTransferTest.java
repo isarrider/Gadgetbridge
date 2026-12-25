@@ -21,8 +21,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import android.text.format.DateUtils;
-
 import org.junit.Test;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
@@ -32,6 +30,7 @@ import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.DeviceType;
 import nodomain.freeyourgadget.gadgetbridge.model.ItemWithDetails;
 import nodomain.freeyourgadget.gadgetbridge.test.TestBase;
+import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils;
 
 public class XiaomiLastTransferTest extends TestBase {
     private static final long TIMESTAMP = 1_790_000_000_000L;
@@ -61,8 +60,7 @@ public class XiaomiLastTransferTest extends TestBase {
         assertNotNull(summary);
         assertTrue(summary, summary.contains("00:07 (204 kbit/s)"));
         // The time of the transfer is at the end
-        assertTrue(summary, summary.endsWith(", " + DateUtils.formatDateTime(
-                getContext(), TIMESTAMP, DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_ABBREV_MONTH)));
+        assertTrue(summary, summary.endsWith(", " + DateTimeUtils.formatIsoDateTime(TIMESTAMP)));
 
         final GBDevice after = restart(before);
         assertEquals(summary, getInfo(after, R.string.activity_transfer_summary_title));

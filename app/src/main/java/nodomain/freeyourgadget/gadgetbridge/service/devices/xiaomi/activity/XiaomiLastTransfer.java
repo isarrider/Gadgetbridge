@@ -34,12 +34,13 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.GenericItem;
+import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils;
 
 /**
  * The last finished transfer of activity data, for the details of the device. It is kept in the
  * preferences of the device, so that it is still there after a restart of the app.
  * <p>
- * Only the numbers are stored, not the text, so that it follows the language and the time format of the phone.
+ * Only the numbers are stored, not the text, so that it follows the language and the time zone of the phone.
  */
 public class XiaomiLastTransfer {
     private static final Logger LOG = LoggerFactory.getLogger(XiaomiLastTransfer.class);
@@ -130,11 +131,7 @@ public class XiaomiLastTransfer {
                 size,
                 DateUtils.formatElapsedTime((durationMillis + 999) / 1000),
                 Math.round(Math.max(0, bitsPerSecond) / 1000f),
-                DateUtils.formatDateTime(
-                        context,
-                        timestampMillis,
-                        DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_ABBREV_MONTH
-                )
+                DateTimeUtils.formatIsoDateTime(timestampMillis)
         );
         // Everything that the device has stored. The Smart Band 9 Active keeps its files after they are
         // acked and sends all of them again each time. It doesn't report its capacity.
