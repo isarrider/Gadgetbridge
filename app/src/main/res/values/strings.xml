@@ -1396,6 +1396,8 @@
     <string name="pref_summary_do_not_archive_activity_data">Do not mark activities as synced on the device. Useful if Gadgetbridge is used together with other apps. This may cause the watch to run out of space and/or stop syncing properly.</string>
     <string name="xiaomi_send_sleep_result_title">Send sleep to the device (experimental)</string>
     <string name="xiaomi_send_sleep_result_summary">After each transfer of activity data, send the sleep of today back to the device, so that it can show it</string>
+    <string name="xiaomi_log_password_title">Write the password to the log</string>
+    <string name="xiaomi_log_password_summary">To look up a forgotten password of the device. Don\'t share the log while this is on.</string>
     <string name="pref_title_keep_data_on_device">Keep activity data on device</string>
     <string name="miband_fwinstaller_incompatible_version">Incompatible firmware</string>
     <string name="fwinstaller_firmware_not_compatible_to_device">This firmware is not compatible with the device</string>

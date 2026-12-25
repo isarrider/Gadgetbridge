@@ -288,6 +288,10 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
             case PasswordCapabilityImpl.PREF_PASSWORD:
                 setPassword();
                 return true;
+            case XiaomiPreferences.PREF_LOG_PASSWORD:
+                // So that turning it on is enough to look it up
+                logPassword(prefs.getString(PasswordCapabilityImpl.PREF_PASSWORD, null));
+                return true;
             case HuamiConst.PREF_DISPLAY_ITEMS_SORTABLE:
                 setDisplayItems();
                 return true;
@@ -558,6 +562,7 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
             LOG.warn("Not setting the password, since there is none");
             return;
         }
+        logPassword(password);
 
         final var passwordBuilder = XiaomiSystem.Password.newBuilder()
                 .setState(passwordEnabled ? 2 : 1)
@@ -585,6 +590,13 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
         return GB.lazyHexdump(bytes);
     }
 
+    private void logPassword(final String password) {
+        if (!XiaomiPreferences.logPassword(getSupport().getDevice())) {
+            return;
+        }
+        LOG.info("Password of the device: {}", StringUtils.isNullOrEmpty(password) ? "none is stored" : password);
+    }
+
     private void handlePassword(final XiaomiSystem.Password password) {
         LOG.debug("Got device password");
         final GBDeviceEventUpdatePreferences eventUpdatePreferences = new GBDeviceEventUpdatePreferences(
@@ -592,6 +604,7 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
                 password.getState() == 2
         );
         if (password.hasPassword()) {
+            logPassword(password.getPassword());
             eventUpdatePreferences.withPreference(
                     PasswordCapabilityImpl.PREF_PASSWORD,
                     password.getPassword()

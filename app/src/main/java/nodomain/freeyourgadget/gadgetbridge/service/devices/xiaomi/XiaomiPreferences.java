@@ -63,6 +63,7 @@ public final class XiaomiPreferences {
     public static final String FEAT_MULTIPLE_WEATHER_LOCATIONS = "feat_multiple_weather_locations";
 
     public static final String PREF_SEND_SLEEP_RESULT = "xiaomi_send_sleep_result";
+    public static final String PREF_LOG_PASSWORD = "xiaomi_log_password";
 
     private XiaomiPreferences() {
         // util class
@@ -97,6 +98,12 @@ public final class XiaomiPreferences {
     public static boolean keepActivityDataOnDevice(final GBDevice gbDevice) {
         final Prefs prefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()));
         return prefs.getBoolean("keep_activity_data_on_device", false);
+    }
+
+    /** Whether to write the password of the device to the log, to be able to look it up. */
+    public static boolean logPassword(final GBDevice gbDevice) {
+        final Prefs prefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()));
+        return prefs.getBoolean(PREF_LOG_PASSWORD, false);
     }
 
     /** Whether to send the sleep back to the device, for its own display. */

@@ -674,7 +674,8 @@ public abstract class XiaomiCoordinator extends AbstractBLEDeviceCoordinator {
                 DeviceSpecificSettingsScreen.DEVELOPER,
                 R.xml.devicesettings_reprocess_activity_files,
                 R.xml.devicesettings_keep_activity_data_on_device,
-                R.xml.devicesettings_xiaomi_send_sleep_result
+                R.xml.devicesettings_xiaomi_send_sleep_result,
+                R.xml.devicesettings_xiaomi_log_password
         );
 
         return deviceSpecificSettings;
