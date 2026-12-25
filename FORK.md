@@ -28,10 +28,10 @@ Each change has its own branch, based on the official `master`.
 | [Device details open by default](#device-details-open-by-default) | `device-details-default` | Stays in this fork |
 | [Workflows to build and sync](#workflows) | `master` | Stays in this fork |
 
-The changes from "Alarms" to "Sleep on the band" are **not tested on a real band yet**. Until then, they are only in
-`nightly-test-all`. After a successful test, their pull requests are merged into `nightly-with-band-fix`.
+The changes from "Alarms" to "Sleep on the band" are **not tested on a real band yet**. The
+[guided test](#guided-test) checks them.
 
-The app is built from `nightly-with-band-fix`. It contains all of the other changes above, with
+The app is built from `nightly-with-band-fix`. It contains all of the changes above, with
 `device-details-default` in place of `device-details-remember`: the two are the same, except for what is
 shown before the user has chosen.
 
@@ -186,8 +186,8 @@ totals, because it is not known how these files behave.
 | Branch | Purpose |
 |---|---|
 | `master` | Official `master`, plus the workflows and this file |
-| `nightly-with-band-fix` | Everything that was tested. The app is built from it. |
-| `nightly-test-all` | The same, plus the changes that are not tested yet |
+| `nightly-with-band-fix` | Everything combined. The app is built from it. |
+| `nightly-test-all` | Not needed anymore. It was used to build the first app with the changes from "Alarms" to "Sleep on the band". |
 | The branches in the table at the top | One change each |
 | `band-self-test` | Test only: a menu entry that tests connecting, battery, time and lost connections on a real band. It sets a wrong time on purpose. |
 | `check-xiaomi-tests`, `check-transfer-tests` | Test only: run the Xiaomi unit tests on GitHub |
