@@ -75,6 +75,21 @@ public class XiaomiSleepResultTest extends TestBase {
     }
 
     @Test
+    public void timeZone_isWithoutDaylightSavingTime() {
+        // Half a year later, it is summer in Berlin
+        final long summer = EVENING + 180 * 24 * HOUR;
+        final TimeZone berlin = TimeZone.getTimeZone("Europe/Berlin");
+        assertEquals(2 * HOUR, berlin.getOffset(summer));
+
+        final SleepSession night = new SleepSession(List.of(
+                new SleepStage(ActivityKind.LIGHT_SLEEP, summer, summer + 6 * HOUR)
+        ));
+        final SleepResult result = XiaomiSleepResult.of(List.of(night), berlin, section -> 0, section -> 0);
+        assertNotNull(result);
+        assertEquals(4, result.getSection(0).getTimeZone().getOffset());
+    }
+
+    @Test
     public void bytes() {
         final SleepSession night = new SleepSession(List.of(stage(ActivityKind.LIGHT_SLEEP, 0, 1)));
         final SleepResult result = XiaomiSleepResult.of(List.of(night), TimeZone.getTimeZone("GMT+1"), section -> 0, section -> 0);
