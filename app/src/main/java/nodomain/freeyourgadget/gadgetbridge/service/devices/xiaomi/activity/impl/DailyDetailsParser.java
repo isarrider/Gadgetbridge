@@ -17,6 +17,7 @@
 package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.impl;
 
 import android.content.Context;
+import android.text.format.DateUtils;
 import android.widget.Toast;
 
 import org.slf4j.Logger;
@@ -26,9 +27,11 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Date;
 import java.util.List;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
+import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
@@ -39,12 +42,59 @@ import nodomain.freeyourgadget.gadgetbridge.entities.User;
 import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample;
+import nodomain.freeyourgadget.gadgetbridge.model.GenericItem;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiActivityFileId;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiActivityParser;
+import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 
 public class DailyDetailsParser extends XiaomiActivityParser {
     private static final Logger LOG = LoggerFactory.getLogger(DailyDetailsParser.class);
+
+    /** The levels go from 0 (quiet) to 5 (severe). The official app counts a minute as active from here. */
+    static final int MIN_ACTIVE_INTENSITY = 3;
+    private static final int MAX_INTENSITY = 5;
+
+    /** From 0 to 100, which is the scale of {@link nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.XiaomiSampleProvider}. */
+    static int toRawIntensity(final int intensity) {
+        // Some devices use 7 when there is no level
+        return intensity <= MAX_INTENSITY ? intensity * 100 / MAX_INTENSITY : 0;
+    }
+
+    /**
+     * Shows the active minutes in the details of the device, if the samples are from today. They can be
+     * compared with the number on the device.
+     */
+    private static void showActiveMinutes(final Context context,
+                                          final GBDevice gbDevice,
+                                          final SampleProvider<XiaomiActivitySample> sampleProvider,
+                                          final List<XiaomiActivitySample> samples) {
+        final int startOfDay = (int) (DateTimeUtils.dayStart(new Date()).getTime() / 1000L);
+        if (samples.isEmpty() || samples.get(samples.size() - 1).getTimestamp() < startOfDay) {
+            return;
+        }
+
+        final int now = (int) (System.currentTimeMillis() / 1000L);
+        final int activeMinutes = countActiveMinutes(sampleProvider.getAllActivitySamples(startOfDay, now));
+        gbDevice.addDeviceInfo(new GenericItem(
+                context.getString(R.string.xiaomi_active_minutes_title),
+                context.getString(
+                        R.string.xiaomi_active_minutes_value,
+                        activeMinutes,
+                        DateUtils.formatDateTime(context, startOfDay * 1000L, DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_ABBREV_MONTH)
+                )
+        ));
+    }
+
+    static int countActiveMinutes(final List<XiaomiActivitySample> samples) {
+        int activeMinutes = 0;
+        for (final XiaomiActivitySample sample : samples) {
+            if (sample.getRawIntensity() >= toRawIntensity(MIN_ACTIVE_INTENSITY)) {
+                activeMinutes++;
+            }
+        }
+        return activeMinutes;
+    }
 
     @Override
     public boolean parse(final Context context, final GBDevice gbDevice, final XiaomiActivityFileId fileId, final byte[] bytes) {
@@ -79,10 +129,46 @@ public class DailyDetailsParser extends XiaomiActivityParser {
 
         LOG.debug("Daily Details Header: {}", GB.lazyHexdump(header));
 
+        final DailyDetailsStats stats = new DailyDetailsStats();
+        final List<XiaomiActivitySample> samples = decode(version, header, buf, fileId.getTimestamp(), stats);
+        LOG.info("Daily details from {}: {}", fileId.getTimestamp(), stats);
+
+        // save all the samples that we got
+        try (DBHandler handler = GBApplication.acquireDB()) {
+            final DaoSession session = handler.getDaoSession();
+
+            final DeviceCoordinator coordinator = gbDevice.getDeviceCoordinator();
+            final SampleProvider<XiaomiActivitySample> sampleProvider = (SampleProvider<XiaomiActivitySample>) coordinator.getSampleProvider(gbDevice, session);
+            final Device device = DBHelper.getDevice(gbDevice, session);
+            final User user = DBHelper.getUser(session);
+
+            for (final XiaomiActivitySample sample : samples) {
+                sample.setDevice(device);
+                sample.setUser(user);
+                sample.setProvider(sampleProvider);
+            }
+            sampleProvider.addGBActivitySamples(samples);
+
+            showActiveMinutes(context, gbDevice, sampleProvider, samples);
+
+            return true;
+        } catch (final Exception e) {
+            GB.toast(context, "Error saving activity samples", Toast.LENGTH_LONG, GB.ERROR);
+            LOG.error("Error saving activity samples", e);
+            return false;
+        }
+    }
+
+    /** Reads all minutes until the end of the buffer. */
+    static List<XiaomiActivitySample> decode(final int version,
+                                             final byte[] header,
+                                             final ByteBuffer buf,
+                                             final Date start,
+                                             final DailyDetailsStats stats) {
         final XiaomiComplexActivityParser complexParser = new XiaomiComplexActivityParser(header, buf);
 
         final Calendar timestamp = Calendar.getInstance();
-        timestamp.setTime(fileId.getTimestamp());
+        timestamp.setTime(start);
 
         final List<XiaomiActivitySample> samples = new ArrayList<>();
         while (buf.position() < buf.limit()) {
@@ -107,14 +193,22 @@ public class DailyDetailsParser extends XiaomiActivityParser {
             }
 
             if (complexParser.nextGroup(8)) {
-                // TODO activity type?
+                if (complexParser.hasFirst()) {
+                    // TODO activity type, the meaning of the values is unknown
+                    stats.addActivityType(complexParser.get(0, 2));
+                }
                 if (complexParser.hasSecond()) {
                     sample.setActiveCalories(complexParser.get(2, 6));
                 }
             }
 
             if (complexParser.nextGroup(8)) {
-                // TODO
+                if (complexParser.hasFirst()) {
+                    // The other 5 bits are the type of the sport
+                    final int intensity = complexParser.get(0, 3);
+                    stats.addIntensity(intensity);
+                    sample.setRawIntensity(toRawIntensity(intensity));
+                }
             }
 
             if (complexParser.nextGroup(16)) {
@@ -138,7 +232,12 @@ public class DailyDetailsParser extends XiaomiActivityParser {
             }
 
             if (complexParser.nextGroup(16)) {
-                // TODO
+                if (complexParser.hasFirst()) {
+                    // TODO store the total calories, once their unit is known. It must be less than
+                    //  1 kcal, as the Smart Band 9 Active sent 24 for minutes without any movement.
+                    stats.addTotalCalories(complexParser.get(0, 6));
+                }
+                // TODO the other bits are the energy status (2 bits) and its value (8 bits)
             }
 
             if (version >= 3) {
@@ -177,27 +276,6 @@ public class DailyDetailsParser extends XiaomiActivityParser {
             timestamp.add(Calendar.MINUTE, 1);
         }
 
-        // save all the samples that we got
-        try (DBHandler handler = GBApplication.acquireDB()) {
-            final DaoSession session = handler.getDaoSession();
-
-            final DeviceCoordinator coordinator = gbDevice.getDeviceCoordinator();
-            final SampleProvider<XiaomiActivitySample> sampleProvider = (SampleProvider<XiaomiActivitySample>) coordinator.getSampleProvider(gbDevice, session);
-            final Device device = DBHelper.getDevice(gbDevice, session);
-            final User user = DBHelper.getUser(session);
-
-            for (final XiaomiActivitySample sample : samples) {
-                sample.setDevice(device);
-                sample.setUser(user);
-                sample.setProvider(sampleProvider);
-            }
-            sampleProvider.addGBActivitySamples(samples);
-
-            return true;
-        } catch (final Exception e) {
-            GB.toast(context, "Error saving activity samples", Toast.LENGTH_LONG, GB.ERROR);
-            LOG.error("Error saving activity samples", e);
-            return false;
-        }
+        return samples;
     }
 }
