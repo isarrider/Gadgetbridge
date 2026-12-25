@@ -43,6 +43,7 @@ import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.model.GenericItem;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFeatureTest;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiActivityFileId;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiActivityParser;
 import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils;
@@ -132,6 +133,7 @@ public class DailyDetailsParser extends XiaomiActivityParser {
         final DailyDetailsStats stats = new DailyDetailsStats();
         final List<XiaomiActivitySample> samples = decode(version, header, buf, fileId.getTimestamp(), stats);
         LOG.info("Daily details from {}: {}", fileId.getTimestamp(), stats);
+        XiaomiBandFeatureTest.onDailyDetails(fileId.getTimestamp(), stats.getTotalCalories());
 
         // save all the samples that we got
         try (DBHandler handler = GBApplication.acquireDB()) {
