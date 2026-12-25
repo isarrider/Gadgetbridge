@@ -49,7 +49,6 @@ import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
 import nodomain.freeyourgadget.gadgetbridge.entities.Device;
 import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiActivityFile;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
-import nodomain.freeyourgadget.gadgetbridge.model.GenericItem;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.BLETypeConversions;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiPreferences;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiSupport;
@@ -337,36 +336,22 @@ public class XiaomiActivityFileFetcher {
         );
     }
 
-    /** Shows the finished transfer in the details of the device, until the next one. */
+    /** Shows the finished transfer in the details of the device, until the next one, also after a restart of the app. */
     private void publishSummary() {
         final XiaomiTransferStats stats = this.stats;
         if (stats.getBytes() == 0) {
             return;
         }
 
-        final Context context = mHealthService.getSupport().getContext();
-        final GBDevice device = mHealthService.getSupport().getDevice();
-        final String size = Formatter.formatShortFileSize(context, stats.getBytes());
-        final String summary = context.getString(
-                R.string.activity_transfer_summary,
-                size,
-                DateUtils.formatElapsedTime((stats.getDurationMillis() + 999) / 1000),
-                Math.round(Math.max(0, stats.getBitsPerSecond()) / 1000f)
-        );
-        // Everything that the device has stored. The Smart Band 9 Active keeps its files after they are
-        // acked and sends all of them again each time. It doesn't report its capacity.
-        final String stored = context.getString(
-                // Files that did not arrive are still on the device, and their size is unknown
-                stats.getFailedFiles() > 0 ? R.string.activity_transfer_stored_at_least : R.string.activity_transfer_stored,
-                size, stats.getFiles(), stats.getDays()
-        );
         LOG.info(
                 "Transfer finished: {} files ({} failed) from {} days, {} bytes in {} ms, {} bit/s",
                 stats.getFiles(), stats.getFailedFiles(), stats.getDays(),
                 stats.getBytes(), stats.getDurationMillis(), stats.getBitsPerSecond()
         );
-        device.addDeviceInfo(new GenericItem(context.getString(R.string.activity_transfer_summary_title), summary));
-        device.addDeviceInfo(new GenericItem(context.getString(R.string.activity_transfer_stored_title), stored));
+        final GBDevice device = mHealthService.getSupport().getDevice();
+        final XiaomiLastTransfer lastTransfer = XiaomiLastTransfer.of(stats, System.currentTimeMillis());
+        lastTransfer.save(device);
+        lastTransfer.show(device, mHealthService.getSupport().getContext());
     }
 
     @Nullable
