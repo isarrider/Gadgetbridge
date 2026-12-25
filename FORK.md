@@ -23,6 +23,7 @@ Each change has its own branch, based on the official `master`.
 | [Small fixes](#small-fixes) | `xiaomi-small-fixes` | Planned |
 | [Event log](#event-log) | `xiaomi-event-log` | Not decided |
 | [Sleep on the band](#sleep-on-the-band) | `xiaomi-sleep-result` | Not decided |
+| [Guided test](#guided-test) | `xiaomi-band-feature-test` | Stays in this fork |
 | [Device details as a table](#device-details-as-a-table) | `device-details-layout` | Planned |
 | [Remember open device details](#remember-open-device-details) | `device-details-remember` | Planned |
 | [Device details open by default](#device-details-open-by-default) | `device-details-default` | Stays in this fork |
@@ -114,6 +115,26 @@ data" is on.
 
 Off by default: device settings > Developer settings > "Send sleep to the device (experimental)". After each transfer,
 the app sends the sleep of today to the band, with the average heart rate and SpO₂, as the official app does.
+
+### Guided test
+
+Debug > "Band test". It tests the changes from "Alarms" to "Sleep on the band" on a real band, and asks for what only a
+person can see. "Write log files" has to be on.
+
+| Part | What it does | Time |
+|---|---|---|
+| 1. Alarms | Sets the first and the last alarm, lets one ring, and deletes both | 5 min |
+| 2. Time right after connecting | Connects 3 times after a break of a minute, each time with a wrong time on purpose | 6 min |
+| 3. Heart rate and SpO₂ during sleep | Counts the values of the last night | 1 min |
+| 4. Active minutes and calories | Compares the app with the band | 1 min |
+| 4. Brisk walk | 5 minutes of walking, then compares again. Not chosen by default. | 6 min |
+| 5. Heart rate measured by hand | Compares the app with the band | 2 min |
+| 6. Event log | Transfers twice, and checks if newer events come | 1 min |
+| 7. Sleep on the band | Sends the last night, and asks if the band shows it | 2 min |
+
+The parts can be chosen and repeated one by one. The own alarms, the right time and the setting for the sleep are
+restored at the end, also when the test is stopped. If the app is closed during the test, reconnect the band to correct
+its time, and check the alarms. The result is in the log, in the lines with `SELFTEST`.
 
 ### Device details as a table
 
