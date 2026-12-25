@@ -1285,7 +1285,7 @@
     <string name="movement_intensity">Movement intensity</string>
     <string name="battery">Battery</string>
     <string name="battery_last_charged_title">"Last charged: "</string>
-    <!-- Example: Dec 22, 15:25, about 6 days left -->
+    <!-- Example: 2026-12-22 15:25:03, about 6 days left -->
     <string name="battery_last_charged_and_left">%1$s, %2$s</string>
     <plurals name="battery_about_days_left">
         <item quantity="one">about %1$d day left</item>
