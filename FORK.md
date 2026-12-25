@@ -21,7 +21,7 @@ Each change has its own branch, based on the official `master`.
 | [Heart rate and SpO₂ during sleep](#heart-rate-and-spo-during-sleep) | `xiaomi-sleep-vitals` | Planned |
 | [Active minutes](#active-minutes) | `xiaomi-activity-intensity` | Planned, once checked on the band |
 | [Small fixes](#small-fixes) | `xiaomi-small-fixes` | Planned |
-| [Event log](#event-log) | `xiaomi-event-log` | Not decided |
+| [Event log](#event-log) | `xiaomi-event-log`, `xiaomi-event-log-request` | Not decided |
 | [Sleep on the band](#sleep-on-the-band) | `xiaomi-sleep-result` | Not decided |
 | [Guided test](#guided-test) | `xiaomi-band-feature-test` | Stays in this fork |
 | [Device details as a table](#device-details-as-a-table) | `device-details-layout` | Planned |
@@ -105,9 +105,9 @@ Total calories are only counted in the log, because their unit is unknown.
 ### Event log
 
 The band sends a list of what happened on it. It is saved as a CSV file in the folder `eventLogs` of the device, and
-the device details show the number of events and the date of the latest one. The app then confirms the list, so that
-the band sends newer events. Whether this confirmation is the right one is a guess. It is not sent if "Do not archive activity
-data" is on.
+the device details show the number of events and the date of the latest one. After each transfer, the app
+asks for the events since the last time, with the same request as the official app. The band then no longer has them, so
+the app doesn't ask if "Do not archive activity data" is on.
 
 **The CSV files say when the band was used. Don't share them publicly.**
 

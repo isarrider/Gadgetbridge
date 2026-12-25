@@ -9,6 +9,7 @@ Gadgetbridge affect it, and how the open questions can be answered. As of 25 Dec
 - **Code:** read in the code of Gadgetbridge
 - **Others:** from the notes of [freeband](https://github.com/pacceka-buddha/freeband), a project for the
   Band 10 Pro. They come from that band and from the official Mi Fitness app, and are not checked here.
+- **Mi Fitness:** seen in a log of the official app with this band
 
 ## Bugs
 
@@ -46,10 +47,16 @@ second while the view is open, so it goes on by itself.
 |---|---|---|---|
 | `8/7` | Band to phone | Asks for the user profile. Came in all 5 connects in which the first commands were ignored, and in none of the 16 others. | Seen, Others |
 | `18/0`, `10/3` | Band to phone | Ask for the music and the weather. Came in the same 5 connects. | Seen |
-| `2/81` | Phone to band | Confirms data from the band. In `xiaomi-event-log`. | Guess |
+| `2/80` | Phone to band | Asks for the event log, see below. In `xiaomi-event-log-request`. | Mi Fitness |
+| `8/51` | Phone to band | Writes the steps and calories of today to the band, for each half hour. Mi Fitness does this after each transfer. | Mi Fitness, Others |
+| `8/52` | Phone to band | Writes the best results of workouts to the band | Mi Fitness, Others |
+| `2/67` | Phone to band | Asks for a faster connection, every 5 seconds while the list of watch faces is open or one is installed | Mi Fitness, Others |
 | `17/7` | Band to phone | Unknown. Follows one of these: set time, set user info, get SpO₂ settings. | Seen |
 | `8/14`, `2/78`, `17/14`, `17/10`, `2/39`, `2/51`, `2/53`, `8/35` | Phone to band | Never answered: stress settings, device status, reminders, world clocks, workout types, widgets, widget parts, vitality score | Seen |
 | `8/41` | Phone to band | Writes the sleep result to the band, so that it can show it. Mi Fitness does this after each sync. In `xiaomi-sleep-result`, off by default. | Others |
+
+Xiaomi's own list of features for this band has no vitality score, training load, body energy, all-day stress, world
+clocks or widgets. The Smart Band 9 Pro has some of them. So it is right that the band never answers to these.
 
 ## Data for each minute
 
@@ -82,11 +89,16 @@ Xiaomi says that its bands
 [record charging, usage, power consumption and restarts](https://i02.appmifile.com/471_operatorx_operatorx_xm/10/09/2025/f4cab889cf16c714dc27f8102d34dc66.pdf)
 and that Mi Fitness uploads this. With Gadgetbridge, it is not uploaded.
 
-Two transfers contained the same old events. The band probably waits for a confirmation before it sends newer ones.
+Without a request, the band sends the same old events with each transfer. Mi Fitness asks for new ones: after each
+transfer, it sends `2/80` with type 2 (statistics), which is `08 02 10 50 22 05 92 03 02 08 02`. About 6 seconds later,
+the band sends the events since the last request. A second request right after it brings a file without any events, so
+the events are gone from the band then. There is no confirmation. This is from a log of Mi Fitness 3.24.0i with this
+band and the same firmware (2.4.152).
 
-`xiaomi-event-log` saves the file and then sends `2/81` with type 2 (statistics) and status 0 (success). This is a
-guess, from the names in the message definitions of [AstroBox](https://github.com/AstralSightStudios/AstroBox-NG-Module-Pb).
-It worked if "Event log" in the device details shows a newer date after a later transfer. The format of the file:
+`xiaomi-event-log-request` does the same. The first version, `xiaomi-event-log`, sent `2/81` instead, which was a wrong
+guess. Two files within a second can have the same name, and one of them can be empty.
+
+The format of the file:
 
 | Part | Content |
 |---|---|
@@ -121,8 +133,14 @@ Each line is `group,event,time,values`:
 | E3 | Change the weight in the app by 20 kg, wait a few minutes, change it back | If bytes 7 to 8 are the total calories, the value at rest changes |
 | E4 | Compare the sum of a day with the numbers on the band | Unit of the total calories |
 | E5 | Do one thing at a time on the band and write down the time | Unknown events of the event log |
-| E6 | Confirm the event log in different ways, and see if newer events come. The first way is in `xiaomi-event-log`. | How to get new events |
+| E6 | Done: Mi Fitness asks for new events with `2/80` | How to get new events |
 | E7 | Set an alarm on the band, then read the list again | What the fields of an alarm mean |
+
+### Logs of Mi Fitness
+
+Mi Fitness writes its own logs, which are better than a Bluetooth recording. `Transfer.device.log` has every packet,
+and `XiaomiFit.device.log` has the key to decrypt them. **Never publish these logs.** They contain the key and the
+address of the band, its serial number, and the number of the Xiaomi account.
 
 ## Not reviewed
 
