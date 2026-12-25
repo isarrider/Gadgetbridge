@@ -93,6 +93,8 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
     private final XiaomiRpkService rpkService = new XiaomiRpkService(this);
 
 
+    private final XiaomiFirstCommands firstCommands = new XiaomiFirstCommands();
+
     private String cachedFirmwareVersion = null;
     private XiaomiConnectionSupport connectionSupport = null;
     private SleepAsAndroidSender sleepAsAndroidSender;
@@ -469,6 +471,7 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
     protected void onAuthSuccess() {
         LOG.info("onAuthSuccess");
 
+        firstCommands.onLogin();
         getConnectionSpecificSupport().onAuthSuccess();
 
         if (GBApplication.getPrefs().syncTime()) {
@@ -480,11 +483,30 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
         }
     }
 
+    /** Called when the device answered to the user info, which is one of the first commands. */
+    public void onUserInfoAnswered() {
+        firstCommands.onAnswered();
+    }
+
+    /** Called when the device asks for the user profile, see {@link XiaomiFirstCommands}. */
+    public void onUserProfileRequested() {
+        if (firstCommands.onUserProfileRequested()) {
+            repeatFirstCommands();
+        }
+    }
+
+    /** Called when the device had enough time to answer to the first commands. */
+    void onFirstCommandsTimeout() {
+        if (firstCommands.onTimeout()) {
+            repeatFirstCommands();
+        }
+    }
+
     /**
      * Sends the first commands of {@link #onAuthSuccess()} again, for devices that may ignore what
      * they receive right after the login. None of them does any harm when it is executed twice.
      */
-    void repeatFirstCommands() {
+    private void repeatFirstCommands() {
         LOG.debug("Repeating the first commands");
 
         if (GBApplication.getPrefs().syncTime()) {

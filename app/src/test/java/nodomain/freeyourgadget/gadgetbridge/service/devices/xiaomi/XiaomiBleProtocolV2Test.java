@@ -236,21 +236,21 @@ public class XiaomiBleProtocolV2Test extends TestBase {
     }
 
     @Test
-    public void repeatsTheFirstCommandsOnceAfterTheLogin() {
+    public void waitsOnceForTheFirstCommandsAfterTheLogin() {
         protocol.onAuthSuccess();
-        waitFor(XiaomiBleProtocolV2.REPEAT_FIRST_COMMANDS_DELAY_MILLIS - 1);
-        verify(xiaomiSupport, never()).repeatFirstCommands();
+        waitFor(XiaomiBleProtocolV2.FIRST_COMMANDS_TIMEOUT_MILLIS - 1);
+        verify(xiaomiSupport, never()).onFirstCommandsTimeout();
 
         waitFor(60_000);
-        verify(xiaomiSupport, times(1)).repeatFirstCommands();
+        verify(xiaomiSupport, times(1)).onFirstCommandsTimeout();
     }
 
     @Test
-    public void repeatsNothingOnceTheConnectionIsGone() {
+    public void doesNotWaitOnceTheConnectionIsGone() {
         protocol.onAuthSuccess();
         protocol.onDisconnected();
 
         waitFor(60_000);
-        verify(xiaomiSupport, never()).repeatFirstCommands();
+        verify(xiaomiSupport, never()).onFirstCommandsTimeout();
     }
 }

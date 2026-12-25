@@ -45,10 +45,9 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
     static final int DEFAULT_TX_WINDOW = XiaomiSppV2SendWindow.MAX_TRACKED_FRAMES;
     /// Used until the device announces its own send timeout in the session config.
     static final long DEFAULT_RESEND_TIMEOUT_MILLIS = 10_000L;
-    /// Delay after the login until {@link XiaomiSupport#repeatFirstCommands()}. The commands of the
-    /// login take about 2 seconds. The time to set is taken when the command is created, so it must
-    /// not wait behind them.
-    static final long REPEAT_FIRST_COMMANDS_DELAY_MILLIS = 5_000L;
+    /// How long the device has to answer to the first commands after the login, until
+    /// {@link XiaomiSupport#onFirstCommandsTimeout()}. All commands of the login take about 2 seconds.
+    static final long FIRST_COMMANDS_TIMEOUT_MILLIS = 5_000L;
 
     private final XiaomiSupport xiaomiSupport;
     private final AbstractBTLESingleDeviceSupport commsSupport;
@@ -78,7 +77,7 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
 
     private final Handler timeoutHandler = new Handler(Looper.getMainLooper());
     private final Runnable timeoutRunnable = this::onResendTimeout;
-    private final Runnable repeatFirstCommandsRunnable;
+    private final Runnable firstCommandsTimeoutRunnable;
     private boolean timeoutPending = false;
     private int timeoutsWithoutAck = 0;
 
@@ -104,7 +103,7 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
         this.xiaomiSupport = xiaomiBleSupport.getXiaomiSupport();
         this.commsSupport = xiaomiBleSupport.getCommsSupport();
         this.mGbDevice = xiaomiSupport.getDevice();
-        this.repeatFirstCommandsRunnable = xiaomiSupport::repeatFirstCommands;
+        this.firstCommandsTimeoutRunnable = xiaomiSupport::onFirstCommandsTimeout;
 
         mChannelHandlers.put(XiaomiChannelHandler.Channel.Version, this::handleVersionPacket);
         mChannelHandlers.put(XiaomiChannelHandler.Channel.ProtobufCommand, this.xiaomiSupport::handleCommandBytes);
@@ -171,7 +170,7 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
             pendingFrames.clear();
         }
         cancelResendTimeout();
-        timeoutHandler.removeCallbacks(repeatFirstCommandsRunnable);
+        timeoutHandler.removeCallbacks(firstCommandsTimeoutRunnable);
     }
 
     @Override
@@ -266,13 +265,9 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
 
     @Override
     public void onAuthSuccess() {
-        // On some connects, the Smart Band 9 Active acks the commands that fill its first window, but
-        // never answers them, so it seems to drop them. This was seen after an app start and after
-        // the band was out of range, but also once after a regular disconnect. "Set time" is one of
-        // these commands. It has no answer at all, which leaves no way to tell whether it got lost,
-        // so they are always sent a second time.
-        timeoutHandler.removeCallbacks(repeatFirstCommandsRunnable);
-        timeoutHandler.postDelayed(repeatFirstCommandsRunnable, REPEAT_FIRST_COMMANDS_DELAY_MILLIS);
+        // The device may ignore the first commands, see XiaomiFirstCommands
+        timeoutHandler.removeCallbacks(firstCommandsTimeoutRunnable);
+        timeoutHandler.postDelayed(firstCommandsTimeoutRunnable, FIRST_COMMANDS_TIMEOUT_MILLIS);
     }
 
     @Override
