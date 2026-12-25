@@ -33,6 +33,9 @@ message Health {
   optional WorkoutOpenWatch workoutOpenWatch = 25;
   optional WorkoutOpenReply workoutOpenReply = 26;
 
+  // 8, 41
+  optional SleepResult sleepResult = 37;
+
   // 7, 43
   optional GoalsConfig goalsConfig = 38;
 
@@ -48,6 +51,25 @@ message Health {
   optional WorkoutStatsPhone workoutStatsPhone = 41;
   // 8, 50 -- live workout stats, watch -> phone (AstroBox FitnessID.WEAR_SPORT_DATA_V2A)
   optional WorkoutStatsWatch workoutStatsWatch = 42;
+}
+
+// The phone calculates the sleep, and sends the result to the device
+message SleepResult {
+  repeated SleepResultSection section = 1;
+}
+
+message SleepResultSection {
+  optional SleepResultTimeZone timeZone = 1;
+  optional uint32 asleepSeconds = 2;
+  optional uint32 fellAsleep = 3; // seconds since the epoch
+  optional uint32 wokeUp = 4; // seconds since the epoch
+  optional uint32 averageHeartRate = 5; // 0 if there is none
+  optional uint32 averageSpo2 = 6; // 0 if there is none
+}
+
+// Like TimeZone in wear_common.proto, but without the name that is required there
+message SleepResultTimeZone {
+  optional sint32 offset = 1; // in blocks of 15 min, including the daylight saving time
 }
 
 message UserInfo {

@@ -62,6 +62,8 @@ public final class XiaomiPreferences {
     public static final String FEAT_WIDGETS = "feat_widgets";
     public static final String FEAT_MULTIPLE_WEATHER_LOCATIONS = "feat_multiple_weather_locations";
 
+    public static final String PREF_SEND_SLEEP_RESULT = "xiaomi_send_sleep_result";
+
     private XiaomiPreferences() {
         // util class
     }
@@ -95,5 +97,11 @@ public final class XiaomiPreferences {
     public static boolean keepActivityDataOnDevice(final GBDevice gbDevice) {
         final Prefs prefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()));
         return prefs.getBoolean("keep_activity_data_on_device", false);
+    }
+
+    /** Whether to send the sleep back to the device, for its own display. */
+    public static boolean sendSleepResult(final GBDevice gbDevice) {
+        final Prefs prefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()));
+        return prefs.getBoolean(PREF_SEND_SLEEP_RESULT, false);
     }
 }
