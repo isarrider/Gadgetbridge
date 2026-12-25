@@ -23,7 +23,7 @@ Each change has its own branch, based on the official `master`.
 | [Small fixes](#small-fixes) | `xiaomi-small-fixes` | Planned |
 | [Event log](#event-log) | `xiaomi-event-log`, `xiaomi-event-log-request` | Not decided |
 | [Sleep on the band](#sleep-on-the-band) | `xiaomi-sleep-result`, `xiaomi-sleep-result-timezone` | Not decided |
-| [Guided test](#guided-test) | `xiaomi-band-feature-test` | Stays in this fork |
+| [Guided test](#guided-test) | `xiaomi-band-feature-test`, `xiaomi-band-test-choose-band` | Stays in this fork |
 | [Device details as a table](#device-details-as-a-table) | `device-details-layout` | Planned |
 | [Remember open device details](#remember-open-device-details) | `device-details-remember` | Planned |
 | [Device details open by default](#device-details-open-by-default) | `device-details-default` | Stays in this fork |
@@ -124,6 +124,9 @@ was checked with a log of the official app.
 Debug > "Band test". It tests the changes from "Alarms" to "Sleep on the band" on a real band, and asks for what only a
 person can see. "Write log files" has to be on.
 
+With more than one Smart Band 9 Active in the app, it asks which one to test. Other devices can stay connected: the test
+doesn't change them, and doesn't count what they send.
+
 | Part | What it does | Time |
 |---|---|---|
 | 1. Alarms | Sets the first and the last alarm, lets one ring, and deletes both | 5 min |
@@ -193,6 +196,18 @@ From logs of one band with firmware 2.4.152, in December 2026. They may not hold
 | Transmits with at most 12 dBm, which is about 16 mW | [Manual](https://manuals.plus/xiaomi/9-active-smart-band-manual). Probably 10 mW or less. It does not support LE Power Control, so the phone cannot make it use less when it is close, see [Transmission power](BAND-9-ACTIVE.md#transmission-power). |
 | Uses the faster mode of Bluetooth LE with 2 Mbit/s | 7 connects in logs of the official app, 1 in a Bluetooth log |
 | Transfers with 84 to 182 kbit/s | Two transfers of about 130 kB, in 12 and 6 seconds |
+
+### Several bands at once
+
+A refresh asks all connected devices, and their transfers run at the same time. Read in the code, not tested with
+several bands.
+
+- Each device has its own connection, its own thread, its own folder and its own entries in the database. Only one can
+  write to the database at a time, the others wait.
+- One transfer used about 17% of the time on air (calculated from a Bluetooth log), so there is room for others.
+- All of them share one notification for the progress, so it jumps between them.
+- The dashboard adds up the steps of all devices. Whoever wears two at once should choose one of them in the settings
+  of the dashboard, "Devices to include".
 
 More findings, a list of known bugs and the open questions are in [BAND-9-ACTIVE.md](BAND-9-ACTIVE.md).
 
