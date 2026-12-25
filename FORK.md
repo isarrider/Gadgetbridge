@@ -23,15 +23,16 @@ Each change has its own branch, based on the official `master`.
 | [Small fixes](#small-fixes) | `xiaomi-small-fixes` | Planned |
 | [Event log](#event-log) | `xiaomi-event-log` | Not decided |
 | [Sleep on the band](#sleep-on-the-band) | `xiaomi-sleep-result` | Not decided |
+| [Guided test](#guided-test) | `xiaomi-band-feature-test` | Stays in this fork |
 | [Device details as a table](#device-details-as-a-table) | `device-details-layout` | Planned |
 | [Remember open device details](#remember-open-device-details) | `device-details-remember` | Planned |
 | [Device details open by default](#device-details-open-by-default) | `device-details-default` | Stays in this fork |
 | [Workflows to build and sync](#workflows) | `master` | Stays in this fork |
 
-The changes from "Alarms" to "Sleep on the band" are **not tested on a real band yet**. Until then, they are only in
-`nightly-test-all`. After a successful test, their pull requests are merged into `nightly-with-band-fix`.
+The changes from "Alarms" to "Sleep on the band" are **not tested on a real band yet**. The
+[guided test](#guided-test) checks them.
 
-The app is built from `nightly-with-band-fix`. It contains all of the other changes above, with
+The app is built from `nightly-with-band-fix`. It contains all of the changes above, with
 `device-details-default` in place of `device-details-remember`: the two are the same, except for what is
 shown before the user has chosen.
 
@@ -94,7 +95,10 @@ Total calories are only counted in the log, because their unit is unknown.
 - Heart rates measured by hand are shown in the charts.
 - One calendar event without a title no longer stops the sync of all others.
 - At most 50 calendar events are synced. It was 51.
-- The PIN of the band is no longer written to the log.
+- The PIN of the band is no longer written to the log. With the branch `xiaomi-log-pin-option`, it is also left out of
+  the raw messages in the log, which the first version of this fix missed.
+- For a forgotten PIN: device settings > Developer settings > "Write the password to the log". It is off by default.
+  Turning it on writes the PIN that the app has stored. **Don't share the log after that.**
 - Charts for body energy, vitality score and training load are hidden for the Smart Band 9 Active, which doesn't send
   this data.
 
@@ -111,6 +115,26 @@ data" is on.
 
 Off by default: device settings > Developer settings > "Send sleep to the device (experimental)". After each transfer,
 the app sends the sleep of today to the band, with the average heart rate and SpO₂, as the official app does.
+
+### Guided test
+
+Debug > "Band test". It tests the changes from "Alarms" to "Sleep on the band" on a real band, and asks for what only a
+person can see. "Write log files" has to be on.
+
+| Part | What it does | Time |
+|---|---|---|
+| 1. Alarms | Sets the first and the last alarm, lets one ring, and deletes both | 5 min |
+| 2. Time right after connecting | Connects 3 times after a break of a minute, each time with a wrong time on purpose | 6 min |
+| 3. Heart rate and SpO₂ during sleep | Counts the values of the last night | 1 min |
+| 4. Active minutes and calories | Compares the app with the band | 1 min |
+| 4. Brisk walk | 5 minutes of walking, then compares again. Not chosen by default. | 6 min |
+| 5. Heart rate measured by hand | Compares the app with the band | 2 min |
+| 6. Event log | Transfers twice, and checks if newer events come | 1 min |
+| 7. Sleep on the band | Sends the last night, and asks if the band shows it | 2 min |
+
+The parts can be chosen and repeated one by one. The own alarms, the right time and the setting for the sleep are
+restored at the end, also when the test is stopped. If the app is closed during the test, reconnect the band to correct
+its time, and check the alarms. The result is in the log, in the lines with `SELFTEST`.
 
 ### Device details as a table
 
@@ -186,8 +210,8 @@ totals, because it is not known how these files behave.
 | Branch | Purpose |
 |---|---|
 | `master` | Official `master`, plus the workflows and this file |
-| `nightly-with-band-fix` | Everything that was tested. The app is built from it. |
-| `nightly-test-all` | The same, plus the changes that are not tested yet |
+| `nightly-with-band-fix` | Everything combined. The app is built from it. |
+| `nightly-test-all` | Not needed anymore. It was used to build the first app with the changes from "Alarms" to "Sleep on the band". |
 | The branches in the table at the top | One change each |
 | `band-self-test` | Test only: a menu entry that tests connecting, battery, time and lost connections on a real band. It sets a wrong time on purpose. |
 | `check-xiaomi-tests`, `check-transfer-tests` | Test only: run the Xiaomi unit tests on GitHub |
