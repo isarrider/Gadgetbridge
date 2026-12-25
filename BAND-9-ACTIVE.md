@@ -103,15 +103,41 @@ Three nights (version 4) were compared with Mi Fitness:
 | Question | Answer | Source |
 |---|---|---|
 | How much at most? | 12 dBm, about 16 mW | [Manual](https://manuals.plus/xiaomi/9-active-smart-band-manual) |
-| How much really? | Unknown. It is not in the log of Mi Fitness, the event log or any known command. | Mi Fitness |
-| Is it adapted to the distance? | Unknown. Bluetooth 5.2 and later has an optional feature for this, LE Power Control. The band has Bluetooth 5.3, but doesn't have to support it. | Bluetooth specification |
-| How fast is the radio? | 2 Mbit/s (LE 2M) in all 7 connects, with an MTU of 247. This needs about half the time on air of 1 Mbit/s. | Mi Fitness |
-| How much energy does a transfer need? | Very little. 130 kB are about 0.6 seconds on air. With 16 mW, this is about 0.01 J. The full battery has about 4000 J. The chip itself needs more than it transmits, but this doesn't change the result. | Calculated |
+| How much really? | Not known exactly, probably 10 dBm (10 mW) or less. A device with more than 10 dBm belongs to LE Power Class 1, and the band doesn't list this feature. It doesn't announce its power either. | Snoop |
+| Is it adapted to the distance? | Not with the Bluetooth feature for this. The band doesn't support LE Power Control, although the phone (Pixel 8 Pro) does. So the phone can't ask it to use less or more. The chip could still change its power by itself, but nothing points to this. | Snoop |
+| How fast is the radio? | 2 Mbit/s (LE 2M), with an MTU of 247 and up to 251 bytes in a packet. This needs about half the time on air of 1 Mbit/s. | Mi Fitness, Snoop |
+| How much energy does a transfer need? | Very little. 189 kB were 0.8 seconds on air. With 16 mW, this is about 0.013 J. The full battery has about 4000 J. The chip itself needs more than it transmits, but this doesn't change the result. | Calculated |
+
+"Snoop" is a Bluetooth HCI snoop log of one connect with Gadgetbridge, from December 2026.
 
 Mi Fitness has three signal levels for this band, -43, -52 and -63 dBm, probably to unlock a Xiaomi phone when the band
 is close. Fixed levels like these fit better to a fixed power, but this is no proof.
 
-E8 answers the third question.
+### What the band supports
+
+From its answer to "LE Read Remote Features". The chip is from Actions (Zhuhai) Technology and has Bluetooth 5.3.
+
+| Feature | Band | Meaning |
+|---|---|---|
+| LE 2M | Yes | Used |
+| Longer packets | Yes | Used |
+| LE Coded (long range) | Yes | Not used by Gadgetbridge |
+| Extended and periodic advertising | Yes | Not needed |
+| LE Audio streams | Yes | A feature of the chip. The band has no use for it. |
+| LE Power Class 1 (more than 10 dBm) | No | See above |
+| LE Power Control | No | See above |
+
+### How often phone and band talk
+
+| When | Interval | Requested by |
+|---|---|---|
+| Start of the connection | 18.75 ms | Phone |
+| About 2 seconds later | 48.75 ms. Without data, the band can skip 5 of them, so it listens about every 0.3 seconds. | Phone |
+| Before the transfer | 18.75 ms, without skipping | Band, it asked for 7.5 to 18.75 ms |
+
+The band itself asks for the fast connection, so it needs no request from the app. It was still fast 5 seconds after the
+last data. Then the log ended, because Bluetooth was turned off. If the band never goes back to the slow connection, this
+would cost more battery than all transfers. E9 answers this.
 
 ## Event log
 
@@ -167,7 +193,8 @@ Each line is `group,event,time,values`:
 | E5 | Do one thing at a time on the band and write down the time | Unknown events of the event log |
 | E6 | Done: Mi Fitness asks for new events with `2/80` | How to get new events |
 | E7 | Set an alarm on the band, then read the list again | What the fields of an alarm mean |
-| E8 | Bluetooth HCI snoop log of one connect with any app. The answer to "LE Read Remote Features" lists what the band supports. | If the band supports LE Power Control, and the connection interval |
+| E8 | Done, see [What the band supports](#what-the-band-supports) | LE Power Control is not supported |
+| E9 | Snoop log of a connect, with Bluetooth left on for 10 minutes after the transfer | If the band goes back to the slow connection |
 
 ### Logs of Mi Fitness
 

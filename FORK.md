@@ -190,8 +190,8 @@ From logs of one band with firmware 2.4.152, in December 2026. They may not hold
 | Sends the time when the last charge ended | Charging at 3 to 4 percent at 14:20, the time sent later was 15:25 |
 | Doesn't send body energy, although the app has a chart for it | Not in the list of values at the start of its files with data for every minute |
 | Sends the lowest, highest and average heart rate of the day | The app stores them, but shows its own values instead, which it calculates from the heart rate of every minute |
-| Transmits with at most 12 dBm, which is about 16 mW | [Manual](https://manuals.plus/xiaomi/9-active-smart-band-manual). Not known if it uses less when the phone is close, see [Transmission power](BAND-9-ACTIVE.md#transmission-power). |
-| Uses the faster mode of Bluetooth LE with 2 Mbit/s | 7 connects in logs of the official app |
+| Transmits with at most 12 dBm, which is about 16 mW | [Manual](https://manuals.plus/xiaomi/9-active-smart-band-manual). Probably 10 mW or less. It does not support LE Power Control, so the phone cannot make it use less when it is close, see [Transmission power](BAND-9-ACTIVE.md#transmission-power). |
+| Uses the faster mode of Bluetooth LE with 2 Mbit/s | 7 connects in logs of the official app, 1 in a Bluetooth log |
 | Transfers with 84 to 182 kbit/s | Two transfers of about 130 kB, in 12 and 6 seconds |
 
 More findings, a list of known bugs and the open questions are in [BAND-9-ACTIVE.md](BAND-9-ACTIVE.md).
