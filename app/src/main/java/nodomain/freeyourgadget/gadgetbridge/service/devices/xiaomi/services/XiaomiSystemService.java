@@ -28,6 +28,10 @@ import com.google.protobuf.InvalidProtocolBufferException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
@@ -63,6 +67,7 @@ import nodomain.freeyourgadget.gadgetbridge.model.WearingState;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.WearCommon;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.XiaomiProto;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.XiaomiSystem;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiEventLog;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiPreferences;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiSupport;
 import nodomain.freeyourgadget.gadgetbridge.util.CheckSums;
@@ -107,6 +112,10 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
     public static final int CMD_WIDGET_PARTS_GET = 53;
     public static final int CMD_DEVICE_STATE_GET = 78;
     public static final int CMD_DEVICE_STATE = 79;
+    public static final int CMD_REPORT_DATA_RESULT = 81;
+
+    private static final int REPORT_TYPE_STATISTICS = 2;
+    private static final int REPORT_STATUS_SUCCESS = 0;
 
     // Not null if we're installing a firmware
     private XiaomiFWHelper fwHelper = null;
@@ -121,6 +130,7 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
     private SleepState currentSleepDetectionState = SleepState.UNKNOWN;
 
     private final XiaomiVibrationManager vibrationManager;
+    private final XiaomiEventLog.Receiver eventLogReceiver = new XiaomiEventLog.Receiver();
 
     public XiaomiSystemService(final XiaomiSupport support) {
         super(support);
@@ -130,6 +140,7 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
     @Override
     public void initialize() {
         fwHelper = null;
+        eventLogReceiver.reset();
         handler.removeCallbacksAndMessages(null);
         currentWearingState = WearingState.UNKNOWN;
         currentBatteryState = BatteryState.UNKNOWN;
@@ -475,16 +486,76 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
         rearmBatteryStateRequestTimer();
     }
 
+    /** The device sends a list of events by itself, as the only data on this channel. */
+    public void handleEventLogPart(final byte[] part) {
+        final XiaomiEventLog eventLog = eventLogReceiver.addPart(part);
+        if (eventLog == null) {
+            return;
+        }
+
+        LOG.info("Got the event log with {} events, the latest from {}", eventLog.countEvents(), eventLog.getLatestEventTimestamp());
+
+        final GBDevice device = getSupport().getDevice();
+        try {
+            save(eventLog);
+        } catch (final IOException e) {
+            // Without the confirmation below, the device sends the same events again
+            LOG.error("Failed to save the event log", e);
+            return;
+        }
+
+        final String latest = eventLog.getLatestEventTimestamp() == 0 ? "-" : DateUtils.formatDateTime(
+                getSupport().getContext(),
+                eventLog.getLatestEventTimestamp() * 1000L,
+                DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_ABBREV_MONTH
+        );
+        device.addDeviceInfo(new GenericItem(
+                getSupport().getContext().getString(R.string.xiaomi_event_log_title),
+                getSupport().getContext().getString(R.string.xiaomi_event_log_value, eventLog.countEvents(), latest)
+        ));
+        device.sendDeviceUpdateIntent(getSupport().getContext());
+
+        if (XiaomiPreferences.keepActivityDataOnDevice(device)) {
+            return;
+        }
+
+        // The device sends the same events with every sync, so it probably waits for a confirmation.
+        // This one is a guess, from the names of the messages. It is not confirmed that it works.
+        getSupport().sendCommand(
+                "confirm event log",
+                XiaomiProto.Command.newBuilder()
+                        .setType(COMMAND_TYPE)
+                        .setSubtype(CMD_REPORT_DATA_RESULT)
+                        .setSystem(XiaomiSystem.System.newBuilder().setReportDataResult(
+                                XiaomiSystem.ReportDataResult.newBuilder()
+                                        .setType(REPORT_TYPE_STATISTICS)
+                                        .setStatus(REPORT_STATUS_SUCCESS)
+                        ))
+                        .build()
+        );
+    }
+
+    private void save(final XiaomiEventLog eventLog) throws IOException {
+        final GBDevice device = getSupport().getDevice();
+        final File directory = new File(device.getDeviceCoordinator().getWritableExportDirectory(device, true), "eventLogs");
+        if (!directory.isDirectory() && !directory.mkdirs()) {
+            throw new IOException("Failed to create the directory");
+        }
+        try (OutputStream outputStream = new FileOutputStream(new File(directory, eventLog.getFileName()))) {
+            outputStream.write(eventLog.getContent());
+        }
+    }
+
     private void setPassword() {
         final Prefs prefs = getDevicePrefs();
 
         final boolean passwordEnabled = prefs.getBoolean(PasswordCapabilityImpl.PREF_PASSWORD_ENABLED, false);
         final String password = prefs.getString(PasswordCapabilityImpl.PREF_PASSWORD, null);
 
-        LOG.info("Setting password: {}, {}", passwordEnabled, password);
+        LOG.info("Setting password, enabled: {}", passwordEnabled);
 
         if (password == null || password.isEmpty()) {
-            LOG.warn("Invalid password: {}", password);
+            LOG.warn("Not setting the password, since there is none");
             return;
         }
 

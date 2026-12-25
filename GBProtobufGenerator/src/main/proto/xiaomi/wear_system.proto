@@ -83,6 +83,14 @@ message System {
 
   // 2, 79
   optional DeviceState deviceState = 49;
+
+  // 2, 81
+  optional ReportDataResult reportDataResult = 51;
+}
+
+message ReportDataResult {
+  required uint32 type = 1; // 1 log for debugging, 2 statistics, 3 dump
+  required uint32 status = 2; // 0 success, 1 no data, 2 direct url, 3 busy, 10 failed
 }
 
 message Power {

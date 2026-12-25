@@ -22,7 +22,9 @@ import androidx.annotation.Nullable;
 
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import de.greenrobot.dao.AbstractDao;
 import de.greenrobot.dao.Property;
@@ -36,6 +38,7 @@ import nodomain.freeyourgadget.gadgetbridge.entities.Device;
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericDurationSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiActivitySampleDao;
+import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiManualSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiSleepStageSample;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind;
@@ -100,11 +103,31 @@ public class XiaomiSampleProvider extends AbstractSampleProvider<XiaomiActivityS
         final List<XiaomiActivitySample> samples = super.getGBActivitySamples(timestamp_from, timestamp_to);
 
         convertCalories(samples);
+        addSleepHeartRate(samples, timestamp_from, timestamp_to);
         dropSleepAsAndroidCalories(samples, timestamp_from, timestamp_to);
         final XiaomiSleepSessionProvider sleepSessionProvider = new XiaomiSleepSessionProvider(getDevice(), getSession());
         overlaySleep(sleepSessionProvider, samples, timestamp_from, timestamp_to);
+        addManualHeartRate(samples, timestamp_from, timestamp_to);
 
         return samples;
+    }
+
+    /** The device sends the heart rate during sleep in the sleep file. Use it where the minute has none. */
+    private void addSleepHeartRate(final List<XiaomiActivitySample> samples,
+                                   final int timestamp_from,
+                                   final int timestamp_to) {
+        final Map<Integer, Integer> sleepHeartRate = new XiaomiManualSampleProvider(getDevice(), getSession())
+                // A whole minute more, since the sleep samples don't have the exact time of the minute
+                .getSleepValues(XiaomiManualSampleProvider.TYPE_SLEEP_HR, timestamp_from * 1000L, (timestamp_to + 60) * 1000L);
+        if (sleepHeartRate.isEmpty()) {
+            return;
+        }
+        for (final XiaomiActivitySample sample : samples) {
+            final Integer heartRate = sleepHeartRate.get(sample.getTimestamp() / 60);
+            if (heartRate != null && (sample.getHeartRate() <= 0 || sample.getHeartRate() == 255)) {
+                sample.setHeartRate(heartRate);
+            }
+        }
     }
 
     private void convertCalories(final List<XiaomiActivitySample> samples) {
@@ -149,6 +172,33 @@ public class XiaomiSampleProvider extends AbstractSampleProvider<XiaomiActivityS
             if (Boolean.TRUE.equals(synthetic.get(timestamp))
                     && !Boolean.TRUE.equals(workouts.get(timestamp))) {
                 sample.setActiveCalories(0);
+            }
+        }
+    }
+
+    /**
+     * The device sends the heart rates that were measured by hand in a file of their own, and not
+     * always in the minute. Use them where the minute has none.
+     */
+    private void addManualHeartRate(final List<XiaomiActivitySample> samples,
+                                    final int timestamp_from,
+                                    final int timestamp_to) {
+        final Map<Integer, Integer> heartRates = new HashMap<>();
+        // A whole minute more, since they have the exact second
+        for (final XiaomiManualSample manualSample : new XiaomiManualSampleProvider(getDevice(), getSession())
+                .getAllSamples(timestamp_from * 1000L, (timestamp_to + 60) * 1000L)) {
+            if (manualSample.getType() == XiaomiManualSampleProvider.TYPE_HR && manualSample.getValue() > 0) {
+                heartRates.put((int) (manualSample.getTimestamp() / 60_000L), manualSample.getValue());
+            }
+        }
+        if (heartRates.isEmpty()) {
+            return;
+        }
+
+        for (final XiaomiActivitySample sample : samples) {
+            final Integer heartRate = heartRates.get(sample.getTimestamp() / 60);
+            if (heartRate != null && (sample.getHeartRate() <= 0 || sample.getHeartRate() == 255)) {
+                sample.setHeartRate(heartRate);
             }
         }
     }

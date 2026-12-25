@@ -66,6 +66,7 @@ import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.HeartRate;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.HeartRateAlarmLow;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.RealTimeStats;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.RelaxReminder;
+import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.SleepResult;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.SpO2;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.Spo2AlarmLow;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.Spo2Mode;
@@ -95,6 +96,8 @@ public class XiaomiHealthService extends AbstractXiaomiService {
     private static final int CMD_ACTIVITY_FETCH_PAST = 2;
     private static final int CMD_ACTIVITY_FETCH_REQUEST = 3;
     private static final int CMD_ACTIVITY_FETCH_ACK = 5;
+    // The device asks for what CMD_SET_USER_INFO sends
+    private static final int CMD_USER_PROFILE_REQUEST = 7;
     private static final int CMD_CONFIG_SPO2_GET = 8;
     private static final int CMD_CONFIG_SPO2_SET = 9;
     private static final int CMD_CONFIG_HEART_RATE_GET = 10;
@@ -109,6 +112,7 @@ public class XiaomiHealthService extends AbstractXiaomiService {
     static final int CMD_WORKOUT_WATCH_OPEN = 30;
     private static final int CMD_CONFIG_VITALITY_SCORE_GET = 35;
     private static final int CMD_CONFIG_VITALITY_SCORE_SET = 36;
+    private static final int CMD_SLEEP_RESULT_SET = 41;
     private static final int CMD_WORKOUT_LOCATION = 48;
     private static final int CMD_CONFIG_GOALS_GET = 42;
     private static final int CMD_CONFIG_GOALS_SET = 43;
@@ -197,6 +201,11 @@ public class XiaomiHealthService extends AbstractXiaomiService {
         switch (cmd.getSubtype()) {
             case CMD_SET_USER_INFO:
                 LOG.debug("Got user info set ack, status={}", cmd.getStatus());
+                getSupport().onUserInfoAnswered();
+                return;
+            case CMD_USER_PROFILE_REQUEST:
+                LOG.debug("Got user profile request");
+                getSupport().onUserProfileRequested();
                 return;
             case CMD_ACTIVITY_FETCH_TODAY:
             case CMD_ACTIVITY_FETCH_PAST:
@@ -262,6 +271,9 @@ public class XiaomiHealthService extends AbstractXiaomiService {
                 return;
             case CMD_WORKOUT_STATS_PHONE:
                 LOG.debug("Got workout stats echo");
+                return;
+            case CMD_SLEEP_RESULT_SET:
+                LOG.debug("Got sleep result set ack, status={}", cmd.getStatus());
                 return;
         }
 
@@ -1099,6 +1111,37 @@ public class XiaomiHealthService extends AbstractXiaomiService {
             activityFetcher.setAwaitingPastResponse(false);
             activityFetcher.resumeFetching();
         }
+    }
+
+    /** Called after a transfer of activity data. */
+    public void sendSleepResult() {
+        final GBDevice device = getSupport().getDevice();
+        if (!XiaomiPreferences.sendSleepResult(device)) {
+            return;
+        }
+
+        final SleepResult sleepResult;
+        try (final DBHandler dbHandler = GBApplication.acquireDB()) {
+            sleepResult = XiaomiSleepResult.ofToday(device, dbHandler.getDaoSession(), System.currentTimeMillis());
+        } catch (final Exception e) {
+            LOG.error("Failed to get the sleep of today", e);
+            return;
+        }
+
+        if (sleepResult == null) {
+            LOG.debug("No sleep of today to send");
+            return;
+        }
+
+        LOG.debug("Sending the sleep of today in {} parts", sleepResult.getSectionCount());
+        getSupport().sendCommand(
+                "send sleep result",
+                XiaomiProto.Command.newBuilder()
+                        .setType(COMMAND_TYPE)
+                        .setSubtype(CMD_SLEEP_RESULT_SET)
+                        .setHealth(Health.newBuilder().setSleepResult(sleepResult))
+                        .build()
+        );
     }
 
     public void onHeartRateTest() {

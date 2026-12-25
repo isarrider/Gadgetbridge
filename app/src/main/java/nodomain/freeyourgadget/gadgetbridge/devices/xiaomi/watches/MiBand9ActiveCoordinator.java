@@ -61,6 +61,22 @@ public class MiBand9ActiveCoordinator extends XiaomiCoordinator {
     }
 
     @Override
+    public boolean supportsBodyEnergy(@NonNull final GBDevice device) {
+        return false;
+    }
+
+    @Override
+    public boolean supportsPai(@NonNull final GBDevice device) {
+        // It never answers the request for the settings of the vitality score
+        return false;
+    }
+
+    @Override
+    public boolean supportsTrainingLoad(@NonNull final GBDevice device) {
+        return false;
+    }
+
+    @Override
     public DeviceCoordinator.DeviceKind getDeviceKind(@NonNull GBDevice device) {
         return DeviceCoordinator.DeviceKind.FITNESS_BAND;
     }

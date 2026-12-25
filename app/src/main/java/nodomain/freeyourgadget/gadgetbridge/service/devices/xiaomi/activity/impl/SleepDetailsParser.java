@@ -27,6 +27,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
@@ -35,11 +36,13 @@ import nodomain.freeyourgadget.gadgetbridge.devices.HeartPulseSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericRespiratoryRateSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.XiaomiSleepStageSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.XiaomiSleepTimeSampleProvider;
+import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.XiaomiManualSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
 import nodomain.freeyourgadget.gadgetbridge.entities.Device;
 import nodomain.freeyourgadget.gadgetbridge.entities.HeartPulseSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.User;
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericRespiratoryRateSample;
+import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiManualSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiSleepStageSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiSleepTimeSample;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
@@ -137,40 +140,21 @@ public class SleepDetailsParser extends XiaomiActivityParser {
         }
 
         // Heart rate samples
+        final List<XiaomiManualSample> vitals = new ArrayList<>();
         if (validData(header, headerIdx)) {
             LOG.debug("Heart rate samples from offset {}", Integer.toHexString(buf.position()));
-            final int unit = buf.getShort(); // Time unit (i.e sample rate)
-            final int count = buf.getShort();
-
-            if (count > 0) {
-                // If version is less than 2 firstRecordTime is bedTime
-                if (fileId.getVersion() >= 2) {
-                    final int firstRecordTime = buf.getInt();
-                }
-
-                // Skip count samples - each sample is a u8
-                //   timestamp of each sample is firstRecordTime + (unit * index)
-                buf.position(buf.position() + count);
-            }
+            final SleepSampleBlock block = SleepSampleBlock.read(buf, version, bedTime, 20, 250);
+            LOG.info("Heart rate during sleep: {} values, every {} s", block.count, block.interval);
+            addVitals(vitals, block, XiaomiManualSampleProvider.TYPE_SLEEP_HR);
         }
         headerIdx++;
 
         // SpO2 samples
         if (validData(header, headerIdx)) {
             LOG.debug("SpO₂ samples from offset {}", Integer.toHexString(buf.position()));
-            final int unit = buf.getShort(); // Time unit (i.e sample rate)
-            final int count = buf.getShort();
-
-            if (count > 0) {
-                // If version is less than 2 firstRecordTime is bedTime
-                if (fileId.getVersion() >= 2) {
-                    final int firstRecordTime = buf.getInt();
-                }
-
-                // Skip count samples - each sample is a u8
-                //   timestamp of each sample is firstRecordTime + (unit * index)
-                buf.position(buf.position() + count);
-            }
+            final SleepSampleBlock block = SleepSampleBlock.read(buf, version, bedTime, 50, 100);
+            LOG.info("SpO₂ during sleep: {} values, every {} s", block.count, block.interval);
+            addVitals(vitals, block, XiaomiManualSampleProvider.TYPE_SLEEP_SPO2);
         }
         headerIdx++;
 
@@ -180,6 +164,8 @@ public class SleepDetailsParser extends XiaomiActivityParser {
                 LOG.debug("Snore level samples from offset {}", Integer.toHexString(buf.position()));
                 final int unit = buf.getShort(); // Time unit (i.e sample rate)
                 final int count = buf.getShort();
+                // TODO store them, once it is known what the values mean
+                LOG.info("Snoring during sleep: {} values, every {} s", count, unit);
 
                 if (count > 0) {
                     // If version is less than 2 firstRecordTime is bedTime
@@ -413,6 +399,16 @@ public class SleepDetailsParser extends XiaomiActivityParser {
             }
         }
 
+        // Save heart rate and SpO₂
+        if (!vitals.isEmpty()) {
+            try (DBHandler handler = GBApplication.acquireDB()) {
+                new XiaomiManualSampleProvider(gbDevice, handler.getDaoSession()).persistSamples(vitals, context);
+            } catch (final Exception e) {
+                LOG.error("Error saving heart rate and SpO₂ during sleep", e);
+                persistSuccess = false;
+            }
+        }
+
         // Save the heart pulse samples
         try (DBHandler handler = GBApplication.acquireDB()) {
             final DaoSession session = handler.getDaoSession();
@@ -438,6 +434,16 @@ public class SleepDetailsParser extends XiaomiActivityParser {
         }
 
         return persistSuccess;
+    }
+
+    private static void addVitals(final List<XiaomiManualSample> vitals, final SleepSampleBlock block, final int type) {
+        for (final Map.Entry<Integer, Integer> minute : block.valueByMinute.entrySet()) {
+            final XiaomiManualSample sample = new XiaomiManualSample();
+            sample.setTimestamp(XiaomiManualSampleProvider.getSleepSampleTimestamp(minute.getKey(), type));
+            sample.setType(type);
+            sample.setValue(minute.getValue());
+            vitals.add(sample);
+        }
     }
 
     private static boolean readStagePacketHeader(final ByteBuffer buffer) {
