@@ -109,8 +109,8 @@ Idea for later: skip the files that the app already has. A transfer currently fe
 
 ## AI disclosure
 
-The changes in this fork, including this file, were written with Claude (Anthropic) and tested by Alex on
-a real band. For contributions to the official project, its
+The changes in this fork, including this file, were written with Claude (Anthropic). Alex tested the
+battery and time fix and the transfer display on a real band. For contributions to the official project, its
 [rules for AI-assisted contributions](CONTRIBUTING.md#ai-assisted-contributions) apply.
 
 ## License
