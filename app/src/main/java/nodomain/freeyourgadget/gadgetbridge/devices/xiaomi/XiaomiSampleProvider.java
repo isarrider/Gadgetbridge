@@ -23,6 +23,7 @@ import androidx.annotation.Nullable;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 import de.greenrobot.dao.AbstractDao;
 import de.greenrobot.dao.Property;
@@ -100,11 +101,30 @@ public class XiaomiSampleProvider extends AbstractSampleProvider<XiaomiActivityS
         final List<XiaomiActivitySample> samples = super.getGBActivitySamples(timestamp_from, timestamp_to);
 
         convertCalories(samples);
+        addSleepHeartRate(samples, timestamp_from, timestamp_to);
         dropSleepAsAndroidCalories(samples, timestamp_from, timestamp_to);
         final XiaomiSleepSessionProvider sleepSessionProvider = new XiaomiSleepSessionProvider(getDevice(), getSession());
         overlaySleep(sleepSessionProvider, samples, timestamp_from, timestamp_to);
 
         return samples;
+    }
+
+    /** The device sends the heart rate during sleep in the sleep file. Use it where the minute has none. */
+    private void addSleepHeartRate(final List<XiaomiActivitySample> samples,
+                                   final int timestamp_from,
+                                   final int timestamp_to) {
+        final Map<Integer, Integer> sleepHeartRate = new XiaomiManualSampleProvider(getDevice(), getSession())
+                // A whole minute more, since the sleep samples don't have the exact time of the minute
+                .getSleepValues(XiaomiManualSampleProvider.TYPE_SLEEP_HR, timestamp_from * 1000L, (timestamp_to + 60) * 1000L);
+        if (sleepHeartRate.isEmpty()) {
+            return;
+        }
+        for (final XiaomiActivitySample sample : samples) {
+            final Integer heartRate = sleepHeartRate.get(sample.getTimestamp() / 60);
+            if (heartRate != null && (sample.getHeartRate() <= 0 || sample.getHeartRate() == 255)) {
+                sample.setHeartRate(heartRate);
+            }
+        }
     }
 
     private void convertCalories(final List<XiaomiActivitySample> samples) {
