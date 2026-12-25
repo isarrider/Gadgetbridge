@@ -23,6 +23,9 @@ import java.util.TreeMap;
 /**
  * Values that were measured at a fixed interval during sleep, one byte each. A sleep file contains one
  * such block for the heart rate and one for the SpO₂.
+ * <p>
+ * The device leaves out times without a value and doesn't say which ones, so the times of the values after
+ * such a gap are too early. Their average is right.
  */
 final class SleepSampleBlock {
     /** Time between two values, in seconds. */

@@ -30,6 +30,7 @@ import de.greenrobot.dao.AbstractDao;
 import de.greenrobot.dao.Property;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractSampleProvider;
+import nodomain.freeyourgadget.gadgetbridge.devices.XiaomiSleepTimeSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericDurationSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary;
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummaryDao;
@@ -40,6 +41,7 @@ import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiActivitySampleDao;
 import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiManualSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiSleepStageSample;
+import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiSleepTimeSample;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind;
 import nodomain.freeyourgadget.gadgetbridge.util.RangeMap;
@@ -48,6 +50,9 @@ public class XiaomiSampleProvider extends AbstractSampleProvider<XiaomiActivityS
 
     /** {@link GenericDurationSample} type of a span a Sleep as Android synthetic workout covered. */
     public static final int DURATION_TYPE_SLEEP_AS_ANDROID = 1;
+
+    /** So many minutes of a night can be without a heart rate, for the others to still be used. */
+    private static final int MAX_MISSING_SLEEP_MINUTES = 2;
 
     public XiaomiSampleProvider(final GBDevice device, final DaoSession session) {
         super(device, session);
@@ -112,16 +117,52 @@ public class XiaomiSampleProvider extends AbstractSampleProvider<XiaomiActivityS
         return samples;
     }
 
-    /** The device sends the heart rate during sleep in the sleep file. Use it where the minute has none. */
+    /**
+     * The device sends the heart rate during sleep in the sleep file. Use it where the minute has none.
+     * <p>
+     * The sleep file has only the time of the first value. The device leaves out the minutes without a
+     * heart rate, instead of sending an invalid value, and doesn't say which ones. All values after such
+     * a gap would be too early, by more than an hour at the end of some nights. So the values are only
+     * used if there is one for each minute of the night.
+     */
     private void addSleepHeartRate(final List<XiaomiActivitySample> samples,
                                    final int timestamp_from,
                                    final int timestamp_to) {
-        final Map<Integer, Integer> sleepHeartRate = new XiaomiManualSampleProvider(getDevice(), getSession())
-                // A whole minute more, since the sleep samples don't have the exact time of the minute
-                .getSleepValues(XiaomiManualSampleProvider.TYPE_SLEEP_HR, timestamp_from * 1000L, (timestamp_to + 60) * 1000L);
+        if (samples.isEmpty()) {
+            return;
+        }
+
+        // The nights are stored with their start, and they can begin before the range and end after it
+        final long dayMillis = 24 * 60 * 60 * 1000L;
+        final Map<Integer, Integer> values = new XiaomiManualSampleProvider(getDevice(), getSession()).getSleepValues(
+                XiaomiManualSampleProvider.TYPE_SLEEP_HR, timestamp_from * 1000L - dayMillis, timestamp_to * 1000L + dayMillis);
+        if (values.isEmpty()) {
+            return;
+        }
+
+        final Map<Integer, Integer> sleepHeartRate = new HashMap<>();
+        for (final XiaomiSleepTimeSample night : new XiaomiSleepTimeSampleProvider(getDevice(), getSession())
+                .getAllSamples(timestamp_from * 1000L - dayMillis, timestamp_to * 1000L)) {
+            if (night.getWakeupTime() == null) {
+                continue;
+            }
+            final Map<Integer, Integer> valuesOfNight = new HashMap<>();
+            final int firstMinute = (int) (night.getTimestamp() / 60_000L);
+            final int lastMinute = (int) (night.getWakeupTime() / 60_000L);
+            for (int minute = firstMinute; minute < lastMinute; minute++) {
+                final Integer value = values.get(minute);
+                if (value != null) {
+                    valuesOfNight.put(minute, value);
+                }
+            }
+            if (valuesOfNight.size() >= lastMinute - firstMinute - MAX_MISSING_SLEEP_MINUTES) {
+                sleepHeartRate.putAll(valuesOfNight);
+            }
+        }
         if (sleepHeartRate.isEmpty()) {
             return;
         }
+
         for (final XiaomiActivitySample sample : samples) {
             final Integer heartRate = sleepHeartRate.get(sample.getTimestamp() / 60);
             if (heartRate != null && (sample.getHeartRate() <= 0 || sample.getHeartRate() == 255)) {

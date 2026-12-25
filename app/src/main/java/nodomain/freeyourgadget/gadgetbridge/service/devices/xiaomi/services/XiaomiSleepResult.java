@@ -26,6 +26,7 @@ import java.util.TimeZone;
 import java.util.function.Function;
 
 import nodomain.freeyourgadget.gadgetbridge.activities.HeartRateUtils;
+import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.XiaomiManualSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.XiaomiSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.XiaomiSleepSessionProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.XiaomiSpo2SampleProvider;
@@ -112,7 +113,11 @@ final class XiaomiSleepResult {
     }
 
     private static int averageHeartRate(final GBDevice device, final DaoSession session, final SleepResultSection.Builder section) {
-        final List<Integer> values = new ArrayList<>();
+        // Like the official app, prefer the values of the sleep file. They are more than the ones of each minute.
+        final List<Integer> values = sleepValues(device, session, section, XiaomiManualSampleProvider.TYPE_SLEEP_HR);
+        if (!values.isEmpty()) {
+            return average(values);
+        }
         for (final XiaomiActivitySample sample : new XiaomiSampleProvider(device, session)
                 .getAllActivitySamples(section.getFellAsleep(), section.getWokeUp())) {
             if (HeartRateUtils.getInstance().isValidHeartRateValue(sample.getHeartRate())) {
@@ -123,7 +128,10 @@ final class XiaomiSleepResult {
     }
 
     private static int averageSpo2(final GBDevice device, final DaoSession session, final SleepResultSection.Builder section) {
-        final List<Integer> values = new ArrayList<>();
+        final List<Integer> values = sleepValues(device, session, section, XiaomiManualSampleProvider.TYPE_SLEEP_SPO2);
+        if (!values.isEmpty()) {
+            return average(values);
+        }
         for (final Spo2Sample sample : new XiaomiSpo2SampleProvider(device, session)
                 .getAllSamples(section.getFellAsleep() * 1000L, section.getWokeUp() * 1000L)) {
             if (sample.getSpo2() > 0) {
@@ -131,6 +139,13 @@ final class XiaomiSleepResult {
             }
         }
         return average(values);
+    }
+
+    private static List<Integer> sleepValues(final GBDevice device, final DaoSession session,
+                                             final SleepResultSection.Builder section, final int type) {
+        return new ArrayList<>(new XiaomiManualSampleProvider(device, session)
+                .getSleepValues(type, section.getFellAsleep() * 1000L, section.getWokeUp() * 1000L)
+                .values());
     }
 
     /** @return the rounded average, or 0 without any values, which is what the official app sends then */
