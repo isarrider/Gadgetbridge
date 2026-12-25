@@ -54,6 +54,8 @@ After connecting a Smart Band 9 Active, the battery level stayed empty and the t
 - After the transfer, the device details show "Last transfer" and "Stored on device". These numbers are
   measured. The time of the transfer is at the end. Both are kept after a restart of the app, in the settings of the
   device (branch `xiaomi-remember-last-transfer`).
+- Times in the device details look like `2026-12-25 13:24:56`, and don't follow the language of the phone (branch
+  `xiaomi-iso-times`).
 - Applies to all Xiaomi devices that send their activity data this way, not only to the Band 9 Active.
 
 ### Last charge and remaining battery time
@@ -63,7 +65,9 @@ After connecting a Smart Band 9 Active, the battery level stayed empty and the t
 - Next to it is an estimate of the remaining time, for example "about 6 days left". It uses the levels that
   the app stored since the last charge. It appears after the level has dropped by 5 percent, because the
   band doesn't say how full it was after the charge.
-- Only for Xiaomi devices that send the time of the last charge. Not tested on a real band yet.
+- The time is kept after a restart of the app, in the settings of the device (branch `xiaomi-remember-last-charge`). The
+  estimate comes back with the next battery level.
+- Only for Xiaomi devices that send the time of the last charge.
 
 ### Alarms
 
