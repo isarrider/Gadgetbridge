@@ -58,6 +58,7 @@ public class XiaomiBleProtocolV2 extends AbstractXiaomiBleProtocol {
         mChannelHandlers.put(XiaomiChannelHandler.Channel.Version, this::handleVersionPacket);
         mChannelHandlers.put(XiaomiChannelHandler.Channel.ProtobufCommand, this.xiaomiSupport::handleCommandBytes);
         mChannelHandlers.put(XiaomiChannelHandler.Channel.Activity, this.xiaomiSupport.getHealthService().getActivityFetcher()::addChunk);
+        mChannelHandlers.put(XiaomiChannelHandler.Channel.Data, payload -> this.xiaomiSupport.getSystemService().handleEventLogPart(payload));
     }
 
     @Override
