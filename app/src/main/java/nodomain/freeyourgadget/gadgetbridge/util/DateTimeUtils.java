@@ -76,6 +76,16 @@ public class DateTimeUtils {
         return DateUtils.formatDateTime(GBApplication.getContext(), date.getTime(), DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_NO_YEAR);
     }
 
+    /** @return for example 2026-12-25 13:24:56, in the time zone of the phone, but not in the format of its language */
+    public static String formatIsoDateTime(final long timestampMillis) {
+        return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(new Date(timestampMillis));
+    }
+
+    /** @return for example 2026-12-25, in the time zone of the phone, but not in the format of its language */
+    public static String formatIsoDate(final long timestampMillis) {
+        return new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date(timestampMillis));
+    }
+
     public static String formatIso8601(Date date) {
         return new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).format(date);
     }
