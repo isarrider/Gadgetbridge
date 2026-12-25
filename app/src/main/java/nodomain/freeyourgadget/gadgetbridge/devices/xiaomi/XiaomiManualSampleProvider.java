@@ -19,7 +19,10 @@ package nodomain.freeyourgadget.gadgetbridge.devices.xiaomi;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import de.greenrobot.dao.AbstractDao;
 import de.greenrobot.dao.Property;
@@ -37,6 +40,9 @@ public class XiaomiManualSampleProvider extends AbstractTimeSampleProvider<Xiaom
     public static final int TYPE_SPO2 = 0x12;
     public static final int TYPE_STRESS = 0x13;
     public static final int TYPE_TEMPERATURE = 0x44;
+    // Not measured by hand, but during sleep, once each minute. The device never sends these types itself.
+    public static final int TYPE_SLEEP_HR = 0x111;
+    public static final int TYPE_SLEEP_SPO2 = 0x112;
 
     public XiaomiManualSampleProvider(final GBDevice device, final DaoSession session) {
         super(device, session);
@@ -63,6 +69,34 @@ public class XiaomiManualSampleProvider extends AbstractTimeSampleProvider<Xiaom
     @Override
     public XiaomiManualSample createSample() {
         return new XiaomiManualSample();
+    }
+
+    /**
+     * There can be only one sample for each timestamp, whatever its type. So the types get different
+     * milliseconds, which the device never uses for its own samples.
+     */
+    public static long getSleepSampleTimestamp(final int epochMinute, final int type) {
+        return epochMinute * 60_000L + (type & 0xff);
+    }
+
+    /** @return the values that were measured during sleep, by minutes since the epoch */
+    @NonNull
+    public Map<Integer, Integer> getSleepValues(final int type, final long timestampFrom, final long timestampTo) {
+        final Device dbDevice = DBHelper.findDevice(getDevice(), getSession());
+        if (dbDevice == null) {
+            return Collections.emptyMap();
+        }
+        final QueryBuilder<XiaomiManualSample> qb = getSampleDao().queryBuilder();
+        qb.where(getDeviceIdentifierSampleProperty().eq(dbDevice.getId()))
+                .where(XiaomiManualSampleDao.Properties.Type.eq(type))
+                .where(XiaomiManualSampleDao.Properties.Timestamp.ge(timestampFrom))
+                .where(XiaomiManualSampleDao.Properties.Timestamp.le(timestampTo));
+        final Map<Integer, Integer> values = new HashMap<>();
+        for (final XiaomiManualSample sample : qb.build().list()) {
+            values.put((int) (sample.getTimestamp() / 60_000L), sample.getValue());
+        }
+        getSampleDao().detachAll();
+        return values;
     }
 
     @Nullable
