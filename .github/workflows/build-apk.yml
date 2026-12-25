@@ -107,16 +107,24 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           done
 
-      - name: Name artifact
+      # The file is uploaded without a zip around it, and then its name is also the name of the
+      # artifact. So the file has to be renamed: from the original name you can't tell the branch
+      # and the commit.
+      - name: Name APK
         id: name
         env:
           REF: ${{ inputs.ref }}
         run: |
-          echo "artifact=gadgetbridge-nopebble-$(echo "$REF" | tr -c 'A-Za-z0-9._\n-' '-')-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          # Exactly one file is expected. "mv" fails if there are more, because the target is no folder.
+          apk="$RUNNER_TEMP/gadgetbridge-nopebble-$(echo "$REF" | tr -c 'A-Za-z0-9._\n-' '-')-$(git rev-parse --short HEAD).apk"
+          mv app/build/outputs/apk/mainline/nopebble/*.apk "$apk"
+          echo "apk=$apk" >> "$GITHUB_OUTPUT"
 
+      # "archive: false" needs version 7 or newer. It uploads the plain APK, so that it can be
+      # installed right after the download, without unpacking a zip on the phone.
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: ${{ steps.name.outputs.artifact }}
-          path: app/build/outputs/apk/mainline/nopebble/*.apk
+          path: ${{ steps.name.outputs.apk }}
+          archive: false
           if-no-files-found: error
