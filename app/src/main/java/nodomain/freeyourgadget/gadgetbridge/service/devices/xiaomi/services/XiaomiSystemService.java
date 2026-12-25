@@ -481,10 +481,10 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
         final boolean passwordEnabled = prefs.getBoolean(PasswordCapabilityImpl.PREF_PASSWORD_ENABLED, false);
         final String password = prefs.getString(PasswordCapabilityImpl.PREF_PASSWORD, null);
 
-        LOG.info("Setting password: {}, {}", passwordEnabled, password);
+        LOG.info("Setting password, enabled: {}", passwordEnabled);
 
         if (password == null || password.isEmpty()) {
-            LOG.warn("Invalid password: {}", password);
+            LOG.warn("Not setting the password, since there is none");
             return;
         }
 
