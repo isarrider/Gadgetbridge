@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.Set;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
+import nodomain.freeyourgadget.gadgetbridge.capabilities.password.PasswordCapabilityImpl;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 
 public class GBDeviceEventUpdatePreferences extends GBDeviceEvent {
@@ -91,7 +92,8 @@ public class GBDeviceEventUpdatePreferences extends GBDeviceEvent {
             final String key = e.getKey();
             final Object value = e.getValue();
 
-            LOG.trace("Updating {} = {}", key, value);
+            // Logs are often shared
+            LOG.trace("Updating {} = {}", key, PasswordCapabilityImpl.PREF_PASSWORD.equals(key) ? "(password)" : value);
 
             if (value == null) {
                 editor.remove(key);
