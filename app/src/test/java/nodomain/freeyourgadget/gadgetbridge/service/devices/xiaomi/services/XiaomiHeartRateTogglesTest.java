@@ -84,6 +84,14 @@ public class XiaomiHeartRateTogglesTest extends TestBase {
 
         assertEquals(false, prefs.get(XiaomiPreferences.FEAT_IRREGULAR_RHYTHM_ALERT));
         assertEquals(false, prefs.get(XiaomiPreferences.FEAT_SLEEP_RESPIRATORY_RATE));
+        assertEquals(false, prefs.get(XiaomiPreferences.FEAT_SLEEP_BREATHING_SCORE));
+    }
+
+    /** Also if it is turned off, or else the values of the nights before would disappear. */
+    @Test
+    public void breathingScoreIsAFeatureEvenIfTurnedOff() {
+        assertEquals(true, receive(HeartRate.newBuilder().setDisabled(false).setBreathingScore(1)).get(XiaomiPreferences.FEAT_SLEEP_BREATHING_SCORE));
+        assertEquals(true, receive(HeartRate.newBuilder().setDisabled(false).setBreathingScore(2)).get(XiaomiPreferences.FEAT_SLEEP_BREATHING_SCORE));
     }
 
     @Test

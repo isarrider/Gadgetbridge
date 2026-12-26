@@ -31,12 +31,15 @@ import java.util.List;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
+import nodomain.freeyourgadget.gadgetbridge.devices.ComputedHrvSummarySampleProvider;
+import nodomain.freeyourgadget.gadgetbridge.devices.GenericHrvValueSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.HeartPulseSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericRespiratoryRateSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.XiaomiSleepStageSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.XiaomiSleepTimeSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
 import nodomain.freeyourgadget.gadgetbridge.entities.Device;
+import nodomain.freeyourgadget.gadgetbridge.entities.GenericHrvValueSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.HeartPulseSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.User;
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericRespiratoryRateSample;
@@ -199,6 +202,7 @@ public class SleepDetailsParser extends XiaomiActivityParser {
         final List<HeartPulseSample> heartPulseSamples = new ArrayList<>();
         final List<GenericRespiratoryRateSample> respiratoryRateSamples = new ArrayList<>();
         final HeartbeatIntervals heartbeats = new HeartbeatIntervals();
+        final List<GenericHrvValueSample> hrvSamples = new ArrayList<>();
         LOG.debug("Sleep stage packets from offset {}", Integer.toHexString(buf.position()));
 
         // Do not crash if we face a buffer underflow, as the next parsing is not 100% fool-proof,
@@ -412,6 +416,24 @@ public class SleepDetailsParser extends XiaomiActivityParser {
             } catch (final Exception e) {
                 GB.toast(context, "Error saving sleep stage samples", Toast.LENGTH_LONG, GB.ERROR);
                 LOG.error("Error saving sleep stage samples", e);
+                persistSuccess = false;
+            }
+        }
+
+        for (final SleepHeartRateVariability.Sample value : SleepHeartRateVariability.calculate(heartbeats)) {
+            final GenericHrvValueSample hrvSample = new GenericHrvValueSample();
+            hrvSample.setTimestamp(value.millis);
+            hrvSample.setValue(value.rmssd);
+            hrvSamples.add(hrvSample);
+        }
+
+        // Save the heart rate variability
+        if (!hrvSamples.isEmpty()) {
+            try (DBHandler handler = GBApplication.acquireDB()) {
+                new GenericHrvValueSampleProvider(gbDevice, handler.getDaoSession()).persistSamples(hrvSamples, context);
+                ComputedHrvSummarySampleProvider.clearCache(gbDevice.getAddress());
+            } catch (final Exception e) {
+                LOG.error("Error saving heart rate variability samples", e);
                 persistSuccess = false;
             }
         }
