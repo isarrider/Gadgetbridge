@@ -76,11 +76,7 @@ public final class BatteryDetails {
         }
         device.addDeviceInfo(new GenericItem(
                 context.getString(R.string.battery_last_charged_title),
-                DateUtils.formatDateTime(
-                        context,
-                        lastCharge.getTimeInMillis(),
-                        DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_ABBREV_MONTH
-                )
+                DateTimeUtils.formatIsoDateTime(lastCharge.getTimeInMillis())
         ));
     }
 
