@@ -18,9 +18,9 @@ Each change has its own branch, based on the official `master`.
 | [Last charge and remaining battery time](#last-charge-and-remaining-battery-time) | `battery-last-charge`, `general-battery-transfer-details` | Ready, being tested |
 | [Alarms](#alarms) | `xiaomi-alarm-slots` | Planned |
 | [Time right after connecting](#time-right-after-connecting) | `xiaomi-first-commands` | Planned, as part of #7718 |
-| [Heart rate and SpO₂ during sleep](#heart-rate-and-spo-during-sleep) | `xiaomi-sleep-vitals`, `xiaomi-sleep-value-times` | Planned |
-| [Active minutes](#active-minutes) | `xiaomi-activity-intensity`, `xiaomi-unknown-minute-value` | Planned |
-| [Small fixes](#small-fixes) | `xiaomi-small-fixes`, `xiaomi-manual-heart-rate`, `xiaomi-password-not-in-log` | Partly submitted: heart rates measured by hand as [#7735](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7735), password in the log as [#7739](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7739) |
+| [Heart rate and SpO₂ during sleep](#heart-rate-and-spo-during-sleep) | `xiaomi-sleep-heart-rate-spo2` (for the official project), `xiaomi-sleep-vitals`, `xiaomi-sleep-value-times` | Prepared, but probably not worth it, see below |
+| [Active minutes](#active-minutes) | `xiaomi-active-minutes` (for the official project), `xiaomi-activity-intensity`, `xiaomi-unknown-minute-value` | Prepared, being tested |
+| [Small fixes](#small-fixes) | `xiaomi-small-fixes`, `xiaomi-manual-heart-rate`, `xiaomi-password-not-in-log` | Partly submitted: heart rates measured by hand as [#7735](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7735), password in the log as [#7739](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7739). Hidden charts prepared in `band-9-active-empty-charts`. |
 | [Reminders](#reminders) | `xiaomi-reminders-unchanged`, `xiaomi-weekly-reminders` | Partly submitted: unchanged reminders as [#7743](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7743). The weekday needs a test on a watch with reminders first. |
 | [Event log](#event-log) | `xiaomi-event-log`, `xiaomi-event-log-request` | Not decided |
 | [Sleep on the band](#sleep-on-the-band) | `xiaomi-sleep-result`, `xiaomi-sleep-result-timezone` | Not decided |
@@ -84,12 +84,16 @@ The app now uses this as a sign to repeat the first commands at once, instead of
 
 ### Heart rate and SpO₂ during sleep
 
-The values in the sleep files were skipped. The average of the night now uses them.
+The values in the sleep files were skipped. Now they are read. The averages are only used for the
+[sleep that is sent to the band](#sleep-on-the-band).
 
 The band leaves out minutes without a heart rate and doesn't say which ones. So the heart rate of the sleep file is only
 used for single minutes in nights without gaps. In all other nights, the chart has a value every 10 minutes, as before.
 The SpO₂ is only added where the band sent no value within 15 minutes. Snoring is not shown, because the meaning of its
 values is unknown.
+
+**There is little to see of this on the Smart Band 9 Active:** all three nights that were checked had gaps, and their SpO₂
+was also in the data of each minute. So a pull request to the official project would not bring much.
 
 ### Active minutes
 
