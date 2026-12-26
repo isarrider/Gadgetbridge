@@ -32,7 +32,7 @@ band yet.
 | B15 | The sleep result was sent with the daylight saving time | From `xiaomi-sleep-result`: probably one hour off in summer | Mi Fitness | `xiaomi-sleep-result-timezone` |
 | B10 | A file with a wrong checksum counts as received in the transfer display | The number of missing files can be too low. From `xiaomi-transfer-progress`. | Code | Fixed in `transfer-details` and `transfer-damaged-files` |
 | B16 | `SleepDetailsParser` takes the length of each movement (second byte of the packets `0A`) for the breathing rate | The breathing rate during sleep is wrong, and far too low. Probably also on other Xiaomi devices, since the comments in the code describe the same format for version 5. | Mi Fitness | `xiaomi-sleep-breathing-rate` |
-| B17 | `XiaomiCoordinator` only shows the settings page with SpO₂ and alerts if the band answers the request for the stress settings (`FEAT_STRESS`). This band doesn't. | Missing in the app, although the band has them: breathing score, SpO₂ all day and its alert, alerts for a high or low heart rate | Seen, Code | Open. The breathing score can be turned on on the band. |
+| B17 | `XiaomiCoordinator` only shows the settings page with SpO₂ and alerts if the band answers the request for the stress settings (`FEAT_STRESS`). This band doesn't. | Missing in the app, although the band has them: breathing score, SpO₂ all day and its alert, alerts for a high or low heart rate | Seen, Code | `xiaomi-settings-without-stress` |
 
 B7 was a mistake: the live view was said to stop after a lost connection. The app asks for live data again every
 second while the view is open, so it goes on by itself.
@@ -146,8 +146,9 @@ third to a half of the minutes. With the same heartbeats in random order, there 
 intervals only then. Xiaomi says that it
 [needs noticeably more battery](https://www.mi.com/uk/support/faq/details/KA-517407/).
 
-**Space:** `HeartPulseSample` stores every heartbeat, about 30,000 in a night, but nothing in the app reads them. This is
-estimated to need 160 to 375 MB per year and band.
+**Space:** the official app stores every heartbeat in `HeartPulseSample`, about 30,000 in a night, but nothing in the app
+reads them. This is estimated to need 160 to 375 MB per year and band. This fork no longer does it. The original files are
+kept, so the heartbeats can be read again.
 
 ## Transmission power
 
