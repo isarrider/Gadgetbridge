@@ -14,16 +14,14 @@
 
     You should have received a copy of the GNU Affero General Public License
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
-package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity;
+package nodomain.freeyourgadget.gadgetbridge.util;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.text.format.DateUtils;
 import android.text.format.Formatter;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.VisibleForTesting;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -34,19 +32,19 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.GenericItem;
-import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils;
 
 /**
- * The last finished transfer of activity data, for the details of the device. It is kept in the
- * preferences of the device, so that it is still there after a restart of the app.
+ * The last finished transfer, for the details of the device. It is kept in the preferences of the device, so that it is
+ * still there after a restart of the app.
  * <p>
- * Only the numbers are stored, not the text, so that it follows the language and the time zone of the phone.
+ * Only the numbers are stored, not the text, so that it follows the language of the phone.
  */
-public class XiaomiLastTransfer {
-    private static final Logger LOG = LoggerFactory.getLogger(XiaomiLastTransfer.class);
+public class LastTransfer {
+    private static final Logger LOG = LoggerFactory.getLogger(LastTransfer.class);
 
-    @VisibleForTesting
-    static final String PREF_LAST_TRANSFER = "xiaomi_last_transfer";
+    static final String PREF_LAST_TRANSFER = "last_transfer";
+    /** From the time when this was only for Xiaomi. It was always shown as everything on the device. */
+    static final String PREF_LAST_TRANSFER_OLD = "xiaomi_last_transfer";
 
     /// When it was finished
     private final long timestampMillis;
@@ -56,9 +54,11 @@ public class XiaomiLastTransfer {
     private final int files;
     private final int failedFiles;
     private final int days;
+    /// Whether this was everything that is stored on the device
+    private final boolean isEverything;
 
-    XiaomiLastTransfer(final long timestampMillis, final long bytes, final long durationMillis, final long bitsPerSecond,
-                       final int files, final int failedFiles, final int days) {
+    LastTransfer(final long timestampMillis, final long bytes, final long durationMillis, final long bitsPerSecond,
+                 final int files, final int failedFiles, final int days, final boolean isEverything) {
         this.timestampMillis = timestampMillis;
         this.bytes = bytes;
         this.durationMillis = durationMillis;
@@ -66,27 +66,29 @@ public class XiaomiLastTransfer {
         this.files = files;
         this.failedFiles = failedFiles;
         this.days = days;
+        this.isEverything = isEverything;
     }
 
-    static XiaomiLastTransfer of(final XiaomiTransferStats stats, final long timestampMillis) {
-        return new XiaomiLastTransfer(
+    static LastTransfer of(final TransferStats stats, final long timestampMillis, final boolean isEverything) {
+        return new LastTransfer(
                 timestampMillis, stats.getBytes(), stats.getDurationMillis(), stats.getBitsPerSecond(),
-                stats.getFiles(), stats.getFailedFiles(), stats.getDays()
+                stats.getFiles(), stats.getFailedFiles(), stats.getDays(), isEverything
         );
     }
 
     /** @return the stored one, or null if there was no transfer yet */
     @Nullable
-    static XiaomiLastTransfer load(final GBDevice device) {
-        final String stored = getPreferences(device).getString(PREF_LAST_TRANSFER, null);
+    private static LastTransfer load(final GBDevice device) {
+        final SharedPreferences prefs = GBApplication.getDeviceSpecificSharedPrefs(device.getAddress());
+        final String stored = prefs.getString(PREF_LAST_TRANSFER, prefs.getString(PREF_LAST_TRANSFER_OLD, null));
         if (stored == null) {
             return null;
         }
         try {
             final JSONObject json = new JSONObject(stored);
-            return new XiaomiLastTransfer(
+            return new LastTransfer(
                     json.getLong("timestamp"), json.getLong("bytes"), json.getLong("duration"), json.getLong("bitrate"),
-                    json.getInt("files"), json.getInt("failed"), json.getInt("days")
+                    json.getInt("files"), json.getInt("failed"), json.getInt("days"), json.optBoolean("everything", true)
             );
         } catch (final JSONException e) {
             LOG.warn("Failed to read the last transfer", e);
@@ -104,43 +106,45 @@ public class XiaomiLastTransfer {
                     .put("files", files)
                     .put("failed", failedFiles)
                     .put("days", days)
+                    .put("everything", isEverything)
                     .toString();
-            getPreferences(device).edit().putString(PREF_LAST_TRANSFER, json).apply();
+            GBApplication.getDeviceSpecificSharedPrefs(device.getAddress()).edit().putString(PREF_LAST_TRANSFER, json).apply();
         } catch (final JSONException e) {
             LOG.warn("Failed to store the last transfer", e);
         }
     }
 
-    private static SharedPreferences getPreferences(final GBDevice device) {
-        return GBApplication.getDeviceSpecificSharedPrefs(device.getAddress());
-    }
-
-    /** Adds the stored transfer to the details of a device that was not connected yet since the start of the app. */
-    public static void restore(@NonNull final GBDevice device, @NonNull final Context context) {
-        final XiaomiLastTransfer lastTransfer = load(device);
+    /** Shows the stored transfer of a device that was not connected yet since the start of the app. */
+    public static void restore(@NonNull final Context context, @NonNull final GBDevice device) {
+        final LastTransfer lastTransfer = load(device);
         if (lastTransfer != null) {
-            lastTransfer.show(device, context);
+            lastTransfer.show(context, device);
         }
     }
 
     /** Replaces the previous transfer in the details of the device. */
-    void show(final GBDevice device, final Context context) {
+    void show(final Context context, final GBDevice device) {
         final String size = Formatter.formatShortFileSize(context, bytes);
-        final String summary = context.getString(
-                R.string.activity_transfer_summary,
-                size,
-                DateUtils.formatElapsedTime((durationMillis + 999) / 1000),
-                Math.round(Math.max(0, bitsPerSecond) / 1000f),
-                DateTimeUtils.formatIsoDateTime(timestampMillis)
-        );
-        // Everything that the device has stored. The Smart Band 9 Active keeps its files after they are
-        // acked and sends all of them again each time. It doesn't report its capacity.
-        final String stored = context.getString(
-                // Files that did not arrive are still on the device, and their size is unknown
-                failedFiles > 0 ? R.string.activity_transfer_stored_at_least : R.string.activity_transfer_stored,
-                size, files, days
-        );
-        device.addDeviceInfo(new GenericItem(context.getString(R.string.activity_transfer_summary_title), summary));
-        device.addDeviceInfo(new GenericItem(context.getString(R.string.activity_transfer_stored_title), stored));
+        device.addDeviceInfo(new GenericItem(
+                context.getString(R.string.transfer_last_title),
+                context.getString(
+                        R.string.transfer_last,
+                        size,
+                        TransferDetails.formatDuration(durationMillis),
+                        Math.round(Math.max(0, bitsPerSecond) / 1000f),
+                        DateTimeUtils.formatIsoDateTime(timestampMillis)
+                )
+        ));
+
+        if (isEverything) {
+            device.addDeviceInfo(new GenericItem(
+                    context.getString(R.string.transfer_stored_title),
+                    context.getString(
+                            // Files that did not arrive are still on the device, and their size is unknown
+                            failedFiles > 0 ? R.string.transfer_stored_at_least : R.string.transfer_stored,
+                            size, files, days
+                    )
+            ));
+        }
     }
 }

@@ -14,7 +14,7 @@
 
     You should have received a copy of the GNU Affero General Public License
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
-package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity;
+package nodomain.freeyourgadget.gadgetbridge.util;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -22,17 +22,16 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Size, speed and remaining time of an activity data transfer.
+ * Size, speed and remaining time of a transfer of files from a device.
  * <p>
- * The device only announces the IDs of its files, never their sizes. The size of the files that are
- * still missing is therefore estimated from the files of the same kind that already arrived. This
- * works well, since most files of a kind have the same size. The numbers of a finished transfer are
- * exact.
+ * For devices that announce their files, but not how large they are. The size of the files that are
+ * still missing is estimated from the files of the same kind that already arrived. This works well if
+ * most files of a kind have the same size. The numbers of a finished transfer are exact.
  * <p>
  * Has no Android dependencies, the caller passes the time in. Synchronized, since the chunks arrive
  * on the Bluetooth thread, but timeouts on the main thread.
  */
-public class XiaomiTransferStats {
+public class TransferStats {
     /**
      * A longer time without any data is not part of the transfer. The connection was lost then, and
      * the transfer went on after the reconnect. Longer than the timeout for a file.
@@ -187,12 +186,6 @@ public class XiaomiTransferStats {
             missing += Math.max(0, waiting) * average;
         }
         return bytes + Math.round(missing);
-    }
-
-    /** @return 1 to 99, or 0 before anything can be estimated. */
-    public synchronized int getPercent() {
-        final long estimated = getEstimatedBytes();
-        return estimated <= 0 ? 0 : (int) Math.max(1, Math.min(99, bytes * 100 / estimated));
     }
 
     /** @return the remaining time, or -1 if unknown. */

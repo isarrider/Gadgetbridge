@@ -688,6 +688,12 @@ public class GBDevice implements Parcelable {
         mDeviceInfos.add(info);
     }
 
+    public void removeDeviceInfo(@NonNull final String name) {
+        if (mDeviceInfos != null) {
+            mDeviceInfos.removeIf(info -> name.equals(info.getName()));
+        }
+    }
+
     public enum State {
         NOT_CONNECTED(R.string.not_connected),
         WAITING_FOR_RECONNECT(R.string.waiting_for_reconnect),

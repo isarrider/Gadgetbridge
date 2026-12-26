@@ -51,6 +51,7 @@ import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.BatteryConfig;
 import nodomain.freeyourgadget.gadgetbridge.model.BatteryState;
+import nodomain.freeyourgadget.gadgetbridge.util.BatteryDetails;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.preferences.DevicePrefs;
 
@@ -103,6 +104,14 @@ public class GBDeviceEventBatteryInfo extends GBDeviceEvent {
 
         setDeviceValues(device);
 
+        final boolean showDetails = batteryIndex == 0 && BatteryDetails.isSupported(device);
+        if (showDetails) {
+            BatteryDetails.showLastCharge(context, device, lastChargeTime);
+            if (BatteryDetails.isCharging(device)) {
+                BatteryDetails.showRemaining(context, device, -1);
+            }
+        }
+
         final DevicePrefs devicePrefs = GBApplication.getDevicePrefs(device);
 
         final int notificationSignal = shouldHaveNotification(devicePrefs, device, batteryIndex);
@@ -125,7 +134,11 @@ public class GBDeviceEventBatteryInfo extends GBDeviceEvent {
             }
         } else {
             //noinspection unchecked
-            new StoreDataTask(context, device, this).executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
+            new StoreDataTask(
+                    context, device, this,
+                    // It only changes with the level, and has to read all levels since the last charge
+                    showDetails && (isLevelDrop || isLevelIncrease) && !BatteryDetails.isCharging(device)
+            ).executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
 
             if (notificationSignal < 0 && isLevelDrop) {
                 updateBatteryLowNotification(context.getString(R.string.notif_battery_low_percent, device.getAliasOrName(), String.valueOf(this.level)),
@@ -276,11 +289,15 @@ public class GBDeviceEventBatteryInfo extends GBDeviceEvent {
     private static class StoreDataTask extends DBAccess {
         private final GBDeviceEventBatteryInfo deviceEvent;
         private final GBDevice gbDevice;
+        private final boolean estimateRemaining;
+        private long remainingMillis = -1;
 
-        public StoreDataTask(final Context context, final GBDevice device, final GBDeviceEventBatteryInfo deviceEvent) {
+        public StoreDataTask(final Context context, final GBDevice device, final GBDeviceEventBatteryInfo deviceEvent,
+                             final boolean estimateRemaining) {
             super("Storing battery data", context, true);
             this.deviceEvent = deviceEvent;
             this.gbDevice = device;
+            this.estimateRemaining = estimateRemaining;
         }
 
         @Override
@@ -302,6 +319,20 @@ public class GBDeviceEventBatteryInfo extends GBDeviceEvent {
                 voltageSample.setBatteryIndex(deviceEvent.batteryIndex);
                 voltageSample.setVoltage(deviceEvent.voltage);
                 batteryVoltageSampleProvider.persistSamples(voltageSample, getContext());
+            }
+
+            if (estimateRemaining) {
+                remainingMillis = BatteryDetails.estimateRemainingMillis(gbDevice, daoSession, deviceEvent.lastChargeTime, tsMillis);
+            }
+        }
+
+        @Override
+        protected void onPostExecute(final Object o) {
+            super.onPostExecute(o);
+            // It can be charging by now
+            if (estimateRemaining && !BatteryDetails.isCharging(gbDevice)) {
+                BatteryDetails.showRemaining(getContext(), gbDevice, remainingMillis);
+                gbDevice.sendDeviceUpdateIntent(getContext());
             }
         }
     }

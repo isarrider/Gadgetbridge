@@ -113,10 +113,12 @@ import nodomain.freeyourgadget.gadgetbridge.model.WeightSample;
 import nodomain.freeyourgadget.gadgetbridge.model.WorkoutLoadSample;
 import nodomain.freeyourgadget.gadgetbridge.model.heartratezones.HeartRateZonesSpec;
 import nodomain.freeyourgadget.gadgetbridge.service.ServiceDeviceSupport;
+import nodomain.freeyourgadget.gadgetbridge.util.BatteryDetails;
 import nodomain.freeyourgadget.gadgetbridge.util.CompanionDeviceUtil;
 import nodomain.freeyourgadget.gadgetbridge.util.FileUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs;
+import nodomain.freeyourgadget.gadgetbridge.util.LastTransfer;
 import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
 import nodomain.freeyourgadget.gadgetbridge.util.permissions.DevicePermission;
 import nodomain.freeyourgadget.gadgetbridge.util.permissions.GBPermission;
@@ -306,6 +308,10 @@ public abstract class AbstractDeviceCoordinator implements DeviceCoordinator {
                 gbDevice.setVolatileAddress(attrs.getVolatileIdentifier());
             }
         }
+
+        // Until the device is connected again
+        BatteryDetails.restore(GBApplication.getContext(), gbDevice);
+        LastTransfer.restore(GBApplication.getContext(), gbDevice);
 
         return gbDevice;
     }

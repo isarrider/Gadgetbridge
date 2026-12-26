@@ -17,11 +17,9 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services;
 
-import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
-import android.text.format.DateUtils;
 
 import com.google.protobuf.InvalidProtocolBufferException;
 
@@ -47,7 +45,6 @@ import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsUtils;
 import nodomain.freeyourgadget.gadgetbridge.capabilities.password.PasswordCapabilityImpl;
-import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventBatteryInfo;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventFindPhone;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventSleepStateDetection;
@@ -55,10 +52,8 @@ import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventUpdateDevi
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventUpdatePreferences;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventVersionInfo;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventWearState;
-import nodomain.freeyourgadget.gadgetbridge.devices.BatteryLevelProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.huami.HuamiConst;
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.XiaomiFWHelper;
-import nodomain.freeyourgadget.gadgetbridge.entities.BatteryLevel;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.BatteryState;
 import nodomain.freeyourgadget.gadgetbridge.model.GenericItem;
@@ -402,59 +397,6 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
         return BatteryState.UNKNOWN;
     }
 
-    /**
-     * Shows in the details of the device when it was charged, and how long the battery will last.
-     * The Smart Band 9 Active sends the time when the last charge ended.
-     */
-    private void showLastCharge(final XiaomiSystem.Battery battery) {
-        final long chargeMillis = battery.getLastCharge().getTimestampSeconds() * 1000L;
-        if (chargeMillis <= 0) {
-            // The band doesn't send it while charging
-            return;
-        }
-
-        final Context context = getSupport().getContext();
-
-        // No estimate while charging
-        final long remainingMillis = currentBatteryState == BatteryState.BATTERY_NORMAL
-                ? estimateRemainingMillis(chargeMillis, battery.getLevel())
-                : -1;
-
-        final String remaining;
-        if (remainingMillis < 0) {
-            remaining = null;
-        } else {
-            final int hours = (int) (remainingMillis / DateUtils.HOUR_IN_MILLIS);
-            final int days = Math.round(hours / 24f);
-            // Days are too coarse for the last two days
-            remaining = hours >= 48
-                    ? context.getResources().getQuantityString(R.plurals.battery_about_days_left, days, days)
-                    : context.getResources().getQuantityString(R.plurals.battery_about_hours_left, hours, hours);
-        }
-
-        XiaomiLastCharge.update(getSupport().getDevice(), context, chargeMillis, remaining);
-    }
-
-    /** @return the time until the battery is empty, or -1 if unknown. */
-    private long estimateRemainingMillis(final long chargeMillis, final int level) {
-        final long now = System.currentTimeMillis();
-        final XiaomiBatteryEstimate estimate = new XiaomiBatteryEstimate();
-
-        try (DBHandler handler = GBApplication.acquireDB()) {
-            final BatteryLevelProvider provider = new BatteryLevelProvider(getSupport().getDevice(), handler.getDaoSession());
-            for (final BatteryLevel sample : provider.getAllSamples(0, chargeMillis, now)) {
-                estimate.add(sample.getTimestamp() * 1000L, sample.getLevel());
-            }
-        } catch (final Exception e) {
-            LOG.error("Failed to read the battery levels since the last charge", e);
-            return -1;
-        }
-
-        // The current level is stored later
-        estimate.add(now, level);
-        return estimate.getRemainingMillis();
-    }
-
     private void handleBattery(final XiaomiSystem.Battery battery) {
         LOG.debug("Got battery: {}", battery.getLevel());
 
@@ -475,8 +417,12 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
 
         batteryInfo.state = currentBatteryState;
 
-        // Before the event, which updates the device on the screen
-        showLastCharge(battery);
+        // The Smart Band 9 Active sends when the last charge ended, but not while it is charging
+        final int lastCharge = battery.getLastCharge().getTimestampSeconds();
+        if (lastCharge > 0) {
+            batteryInfo.lastChargeTime = new GregorianCalendar();
+            batteryInfo.lastChargeTime.setTimeInMillis(lastCharge * 1000L);
+        }
 
         getSupport().evaluateGBDeviceEvent(batteryInfo);
 

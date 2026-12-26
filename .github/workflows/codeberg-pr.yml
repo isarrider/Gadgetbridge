@@ -1,0 +1,63 @@
+# Fork-only: copies a finished branch to Alex's fork on Codeberg, and opens a pull request for the
+# official Gadgetbridge there. Not meant for upstream (Codeberg).
+#
+# Start it from the Actions tab ("Codeberg PR" > "Run workflow"), with the dropdown on master.
+# It only runs when it is started by hand.
+#
+# Each branch needs a file with the title and the text: .github/codeberg/<branch>.md
+#
+# It needs the secret CODEBERG_TOKEN: an access token from Codeberg > Settings > Applications, with
+# the permission "repository: Read and write". "Check only" works without it.
+
+name: Codeberg PR
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch
+        required: true
+        default: xiaomi-manual-heart-rate
+      mode:
+        description: What to do
+        type: choice
+        default: Open the PR
+        options:
+          - Open the PR
+          - Only copy the branch
+          - Check only
+      tested:
+        description: I have tested this on my band
+        type: boolean
+        default: false
+
+permissions:
+  contents: read # nothing in this repository is changed
+
+concurrency:
+  group: codeberg-pr
+  cancel-in-progress: false
+
+jobs:
+  pr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out master
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          # Codeberg needs the full history of the branch
+          fetch-depth: 0
+          # The script has no use for the access to this repository
+          persist-credentials: false
+
+      - name: Check, copy the branch, and open the pull request
+        # The inputs are passed as variables, never as part of the script
+        env:
+          BRANCH: ${{ inputs.branch }}
+          MODE: ${{ inputs.mode }}
+          TESTED: ${{ inputs.tested }}
+          CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
+        run: bash .github/scripts/codeberg-pr.sh
