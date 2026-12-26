@@ -23,12 +23,14 @@ Each change has its own branch, based on the official `master`.
 | [Movement during sleep](#movement-during-sleep) | `xiaomi-sleep-movement` | Needs a test |
 | [Settings for SpO₂ and alerts](#settings-for-spo-and-alerts) | `xiaomi-settings-without-stress` | Prepared, needs a test |
 | [Shorter transfers](#shorter-transfers) | `reuse-finished-files`, `xiaomi-duplicate-files` | Being tested. The second one is prepared. |
+| [Faster transfers](#faster-transfers) | `xiaomi-request-files-together` | Needs a test |
 | [Active minutes](#active-minutes) | `xiaomi-active-minutes` (for the official project), `xiaomi-activity-intensity`, `xiaomi-unknown-minute-value` | Prepared, being tested |
 | [Small fixes](#small-fixes) | `xiaomi-small-fixes`, `xiaomi-manual-heart-rate`, `xiaomi-password-not-in-log` | Partly submitted: heart rates measured by hand as [#7735](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7735), password in the log as [#7739](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7739). Hidden charts prepared in `band-9-active-empty-charts`. |
 | [Reminders](#reminders) | `xiaomi-reminders-unchanged`, `xiaomi-weekly-reminders` | Partly submitted: unchanged reminders as [#7743](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7743). The weekday needs a test on a watch with reminders first. |
 | [Event log](#event-log) | `xiaomi-event-log`, `xiaomi-event-log-request` | Not decided |
 | [Sleep on the band](#sleep-on-the-band) | `xiaomi-sleep-result`, `xiaomi-sleep-result-timezone` | Not decided |
 | [Guided test](#guided-test) | `xiaomi-band-feature-test`, `xiaomi-band-test-choose-band` | Stays in this fork |
+| [Automatic checks](#automatic-checks) | `xiaomi-band-checks` | Stays in this fork |
 | [Device details as a table](#device-details-as-a-table) | `device-details-table` | Submitted as [#7740](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7740) |
 | [Remember open device details](#remember-open-device-details) | `device-details-remember` | Planned |
 | [Device details open by default](#device-details-open-by-default) | `device-details-default` | Stays in this fork |
@@ -297,6 +299,33 @@ nothing is missing in the database, also after an older backup was restored. A f
 
 If anything is different, the file is transferred as before. It can be turned off in the developer settings of the
 device: "Shorter transfers".
+
+### Faster transfers
+
+The app asked for one file, waited for it, and then asked for the next one. In the logs, this took 125 to 262 ms for each file.
+Now it asks for all files at once, as Mi Fitness does. How much faster this is with Gadgetbridge is not measured yet.
+
+- It is only used for the Smart Band 9 Active, where Mi Fitness was seen doing it.
+- If a file is damaged or does not arrive, the app asks for it again on its own, in the old way.
+- Workouts are still fetched one by one, since their summary has to come first.
+- It can be turned off in the developer settings of the device: "Faster transfers".
+
+### Automatic checks
+
+The app answers some of the [open questions](PROTOCOL.md#what-is-still-unknown) by itself. The results are remembered and
+written to the log after each transfer, so a single log is enough. All of these lines contain "Band check".
+
+| Check | What it finds out | What is needed |
+|---|---|---|
+| `files` | Which files the band offers again after they were confirmed, and if the oldest one goes for a new one | Two transfers |
+| `speed` | How long each transfer took, and if files had to be repeated | Nothing |
+| `connection` | How long the connection stays fast after a transfer. This uses a callback that Android doesn't document, so it may not work on each phone. | Bluetooth stays on for 10 minutes |
+| `alarms` | If `17/7` means that the alarms changed, and what changed | Change an alarm on the band while it is connected |
+| `sleep` | For how many minutes of a night there are a breathing rate, HRV and movement | The breathing score is on |
+| `workouts` | Format of the files, and if the app could read them | Record a workout |
+
+The lines contain numbers, times and alarms, but no health values, names or addresses. The rest of the log does, so
+**never publish it**.
 
 ## Branches
 
