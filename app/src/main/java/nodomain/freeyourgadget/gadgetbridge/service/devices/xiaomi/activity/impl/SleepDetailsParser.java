@@ -34,7 +34,6 @@ import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
 import nodomain.freeyourgadget.gadgetbridge.devices.ComputedHrvSummarySampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericHrvValueSampleProvider;
-import nodomain.freeyourgadget.gadgetbridge.devices.HeartPulseSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericRespiratoryRateSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.XiaomiSleepStageSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.XiaomiSleepTimeSampleProvider;
@@ -42,7 +41,6 @@ import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.XiaomiManualSamplePro
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
 import nodomain.freeyourgadget.gadgetbridge.entities.Device;
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericHrvValueSample;
-import nodomain.freeyourgadget.gadgetbridge.entities.HeartPulseSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.User;
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericRespiratoryRateSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiManualSample;
@@ -106,19 +104,6 @@ public class SleepDetailsParser extends XiaomiActivityParser {
             }
             headerIdx++;
         }
-
-        // note on RR-intervals (msg type 1) on Xiaomi band 9, FW 2.3.93, HW M2345B1:
-        //
-        // the band collects RR interval in groups of ~10 minutes, which are then sent as msg type 1
-        // along with an associated RTC timestamp. RTC timestamp jitter and drift of up to
-        // +/-several seconds was observed, compared to the sum of intervals in a given msg.
-        //
-        // In order to preserve RR-interval continuity throughout the entire duration of sleep, as
-        // is necessary for breath-detection algorithm, and to avoid negative or impossibly large
-        // (false) RR intervals, we maintain an running timestamp of last heart pulse.
-        // While processing msgs, in case the detected jitter is too large, the running timestamp
-        // is reset to the current msg timestamp.
-        long lastHeartPulseTimestamp = 0;  // tracks the true timestamp of last heart pulse across the jittery 10-minute segments
 
         LOG.debug("Sleep sample: bedTime: {}, wakeupTime: {}, isAwake: {}", bedTime, wakeupTime, isAwake);
 
@@ -186,7 +171,6 @@ public class SleepDetailsParser extends XiaomiActivityParser {
         }
 
         final List<XiaomiSleepStageSample> stages = new ArrayList<>();
-        final List<HeartPulseSample> heartPulseSamples = new ArrayList<>();
         final List<GenericRespiratoryRateSample> respiratoryRateSamples = new ArrayList<>();
         final HeartbeatIntervals heartbeats = new HeartbeatIntervals();
         long wrongRespiratoryRatesFrom = -1;
@@ -234,24 +218,9 @@ public class SleepDetailsParser extends XiaomiActivityParser {
 
                 if (type == 1) {
                     // RR intervals: https://en.wikipedia.org/wiki/RR_interval
+                    // Only used for calculations. Storing each heartbeat needs about 30,000 rows for a night, and nothing
+                    // reads them. The file with all of them is kept.
                     heartbeats.add(ts, data);
-
-                    // add first heartbeat before intervals, if necessary
-                    if (Math.abs(lastHeartPulseTimestamp - ts) > 30000) {  // 30 seconds
-                        // we drifted too far from RTC timestamp, or this is the very first sample:
-                        lastHeartPulseTimestamp = ts;  // resync
-                        final HeartPulseSample heartPulseSample = new HeartPulseSample();
-                        heartPulseSample.setTimestamp(lastHeartPulseTimestamp);
-                        heartPulseSamples.add(heartPulseSample);
-                    }
-                    // add heartbeats after intervals
-                    while (dataBuf.position() < dataBuf.limit()) {
-                        final int delta = dataBuf.get() & 0xff;  // delta is in 10msec units
-                        lastHeartPulseTimestamp += 10 * delta;  // convert to 1msec units for timestamps
-                        final HeartPulseSample heartPulseSample = new HeartPulseSample();
-                        heartPulseSample.setTimestamp(lastHeartPulseTimestamp);
-                        heartPulseSamples.add(heartPulseSample);
-                    }
                 } else if (type == 16) {
                     final int data_0 = dataBuf.get() & 0xFF;
                     final int sleep_index = data_0 >> 4;
@@ -415,19 +384,6 @@ public class SleepDetailsParser extends XiaomiActivityParser {
                 LOG.error("Error saving heart rate variability samples", e);
                 persistSuccess = false;
             }
-        }
-
-        // Save the heart pulse samples
-        try (DBHandler handler = GBApplication.acquireDB()) {
-            final DaoSession session = handler.getDaoSession();
-
-            final HeartPulseSampleProvider sampleProvider = new HeartPulseSampleProvider(gbDevice, session);
-
-            sampleProvider.persistSamples(heartPulseSamples, context);
-        } catch (final Exception e) {
-            GB.toast(context, "Error saving heart pulse samples", Toast.LENGTH_LONG, GB.ERROR);
-            LOG.error("Error saving heart pulse samples", e);
-            persistSuccess = false;
         }
 
         if (!respiratoryRateSamples.isEmpty() || wrongRespiratoryRatesFrom >= 0) {
