@@ -32,6 +32,8 @@ import java.util.Map;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
+import nodomain.freeyourgadget.gadgetbridge.devices.ComputedHrvSummarySampleProvider;
+import nodomain.freeyourgadget.gadgetbridge.devices.GenericHrvValueSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.HeartPulseSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericRespiratoryRateSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.XiaomiSleepStageSampleProvider;
@@ -39,6 +41,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.XiaomiSleepTimeSampleProvide
 import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.XiaomiManualSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
 import nodomain.freeyourgadget.gadgetbridge.entities.Device;
+import nodomain.freeyourgadget.gadgetbridge.entities.GenericHrvValueSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.HeartPulseSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.User;
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericRespiratoryRateSample;
@@ -392,6 +395,24 @@ public class SleepDetailsParser extends XiaomiActivityParser {
                 new XiaomiManualSampleProvider(gbDevice, handler.getDaoSession()).persistSamples(vitals, context);
             } catch (final Exception e) {
                 LOG.error("Error saving heart rate and SpO₂ during sleep", e);
+                persistSuccess = false;
+            }
+        }
+
+        // Save the heart rate variability
+        final List<GenericHrvValueSample> hrvSamples = new ArrayList<>();
+        for (final SleepHeartRateVariability.Sample value : SleepHeartRateVariability.calculate(heartbeats)) {
+            final GenericHrvValueSample hrvSample = new GenericHrvValueSample();
+            hrvSample.setTimestamp(value.millis);
+            hrvSample.setValue(value.rmssd);
+            hrvSamples.add(hrvSample);
+        }
+        if (!hrvSamples.isEmpty()) {
+            try (DBHandler handler = GBApplication.acquireDB()) {
+                new GenericHrvValueSampleProvider(gbDevice, handler.getDaoSession()).persistSamples(hrvSamples, context);
+                ComputedHrvSummarySampleProvider.clearCache(gbDevice.getAddress());
+            } catch (final Exception e) {
+                LOG.error("Error saving heart rate variability samples", e);
                 persistSuccess = false;
             }
         }
