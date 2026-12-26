@@ -824,4 +824,9 @@ public abstract class XiaomiCoordinator extends AbstractBLEDeviceCoordinator {
     public boolean supportsAlarms() {
         return true;
     }
+
+    /** Whether the device keeps its activity data after it was acked, and sends all of it again each time. */
+    public boolean keepsActivityDataAfterSync() {
+        return false;
+    }
 }
