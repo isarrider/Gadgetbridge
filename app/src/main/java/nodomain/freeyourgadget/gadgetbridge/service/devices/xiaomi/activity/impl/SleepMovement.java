@@ -42,7 +42,7 @@ final class SleepMovement {
 
     /**
      * @param endNanos time of the packet, which is the end of its values and not the start. Compared with the movement in
-     *                 the data of each minute, this fits (correlation 0.83), and the start does not (0.23).
+     *                 the data of each minute, this fits (correlation 0.82), and the start does not (0.23).
      */
     void add(final long endNanos, @NonNull final byte[] packet) {
         if (packet.length != PACKET_LENGTH || containsUnknown(packet)) {
