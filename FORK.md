@@ -20,6 +20,7 @@ Each change has its own branch, based on the official `master`.
 | [Time right after connecting](#time-right-after-connecting) | `xiaomi-first-commands` | Planned, as part of #7718 |
 | [Heart rate and SpO₂ during sleep](#heart-rate-and-spo-during-sleep) | `xiaomi-sleep-heart-rate-spo2` (for the official project), `xiaomi-sleep-vitals`, `xiaomi-sleep-value-times` | Prepared, but probably not worth it, see below |
 | [Breathing rate and heart rate variability during sleep](#breathing-rate-and-heart-rate-variability-during-sleep) | `xiaomi-sleep-breathing-rate`, `xiaomi-sleep-hrv`, together in `sleep-heartbeats` | Prepared, needs a test |
+| [Movement during sleep](#movement-during-sleep) | `xiaomi-sleep-movement` | Needs a test |
 | [Settings for SpO₂ and alerts](#settings-for-spo-and-alerts) | `xiaomi-settings-without-stress` | Prepared, needs a test |
 | [Shorter transfers](#shorter-transfers) | `reuse-finished-files`, `xiaomi-duplicate-files` | Being tested. The second one is prepared. |
 | [Active minutes](#active-minutes) | `xiaomi-active-minutes` (for the official project), `xiaomi-activity-intensity`, `xiaomi-unknown-minute-value` | Prepared, being tested |
@@ -113,6 +114,19 @@ The single heartbeats are no longer stored, since nothing else uses them and the
 Both probably need the breathing score. It can be turned on in the [settings](#settings-for-spo-and-alerts), or on the band:
 Sleep > Set > Breathing score. They are estimates and not meant for
 medical use. How it works is in [PROTOCOL.md](PROTOCOL.md#packets-in-the-sleep-files).
+
+### Movement during sleep
+
+The band records for each second of the night if somebody moved. The app ignored this. Now the sleep chart has:
+
+- **Movement:** a button above the chart, like the ones for heart rate and SpO₂. It shows the seconds with movement in each
+  minute.
+- **Restless Moments:** how often somebody moved for at least 10 seconds of a minute while asleep. Minutes that follow
+  each other count once. In two real nights, there were 27 and 29. The limit of 10 seconds is a choice of this fork.
+
+It also needs the breathing score: a night without it had this data only for the time after waking up. Nights that are
+already on the phone can be read again in the developer settings of the device. The format is in
+[PROTOCOL.md](PROTOCOL.md#packets-in-the-sleep-files).
 
 ### Settings for SpO₂ and alerts
 
