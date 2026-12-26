@@ -1107,6 +1107,8 @@ public class XiaomiHealthService extends AbstractXiaomiService {
             }
             fileIds.add(fileId);
         }
+        getSupport().getBandChecks().onFilesOffered(subtype == CMD_ACTIVITY_FETCH_PAST, fileIds);
+
         if (subtype == CMD_ACTIVITY_FETCH_TODAY) {
             activityFetcher.setAwaitingPastResponse(true);
         }

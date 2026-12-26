@@ -23,6 +23,7 @@ import android.bluetooth.BluetoothGattCharacteristic;
 import android.bluetooth.BluetoothGattDescriptor;
 import android.os.Build;
 
+import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
 
@@ -225,6 +226,26 @@ public class NoThrowBluetoothGattCallback<T extends BluetoothGattCallback> exten
             LOG.error("onMtuChanged", t);
             throw t;
         }
+    }
+
+    /// Not part of the public API, so there is no {@link Override}. Android still calls it.
+    @Keep
+    @SuppressWarnings("unused")
+    public void onConnectionUpdated(BluetoothGatt gatt, int interval, int latency, int timeout, int status) {
+        try {
+            if (Delegate instanceof ConnectionUpdateCallback callback) {
+                callback.onConnectionUpdated(gatt, interval, latency, timeout, status);
+            }
+        } catch (Exception ex) {
+            LOG.error("onConnectionUpdated", ex);
+        } catch (Throwable t) {
+            LOG.error("onConnectionUpdated", t);
+            throw t;
+        }
+    }
+
+    interface ConnectionUpdateCallback {
+        void onConnectionUpdated(BluetoothGatt gatt, int interval, int latency, int timeout, int status);
     }
 
     @RequiresApi(api = Build.VERSION_CODES.S)

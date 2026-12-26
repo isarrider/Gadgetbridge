@@ -55,6 +55,7 @@ import nodomain.freeyourgadget.gadgetbridge.entities.Device;
 import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiActivityFile;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.BLETypeConversions;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandChecks;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiPreferences;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.XiaomiHealthService;
@@ -101,6 +102,11 @@ public class XiaomiActivityFileFetcher {
     private volatile int openFilesTogether;
     /// Something went wrong when asking for several files at once, so the rest of the transfer goes one by one
     private volatile boolean onlyOneByOne;
+
+    /// For XiaomiBandChecks
+    private int largestRequest;
+    private int repeatedFiles;
+    private long phoneMillis;
 
     public XiaomiActivityFileFetcher(final XiaomiHealthService healthService) {
         this.mHealthService = healthService;
@@ -252,6 +258,7 @@ public class XiaomiActivityFileFetcher {
     private void retryOneByOne() {
         LOG.warn("{} files did not arrive after asking for several at once, trying again one by one", filesTogether.size());
         onlyOneByOne = true;
+        repeatedFiles += filesTogether.size();
         stats.cancelFile();
         mFetchQueue.addAll(filesTogether);
         filesTogether.clear();
@@ -284,16 +291,20 @@ public class XiaomiActivityFileFetcher {
             LOG.debug("Acking recorded data {}", fileId);
             // TODO is this too early?
             mHealthService.ackRecordedData(fileId);
+            checks().onFileConfirmed(fileId);
         }
 
         final XiaomiActivityParser activityParser = XiaomiActivityParser.create(fileId, mHealthService.getSupport().getContext());
         if (activityParser == null) {
             LOG.warn("Failed to find parser for {}", fileId);
+            checks().onFileParsed(fileId, data, false);
             return;
         }
 
+        boolean success = false;
         try {
-            if (activityParser.parse(mHealthService.getSupport().getContext(), mHealthService.getSupport().getDevice(), fileId, data)) {
+            success = activityParser.parse(mHealthService.getSupport().getContext(), mHealthService.getSupport().getDevice(), fileId, data);
+            if (success) {
                 LOG.info("Successfully parsed {}", fileId);
             } else if (data != null && data.length <= 16) {
                 // Indoor / no-fix placeholder (13-byte GPS_TRACK shell) — parser already logged
@@ -305,6 +316,11 @@ public class XiaomiActivityFileFetcher {
         } catch (final Exception ex) {
             LOG.error("Exception while parsing {}", fileId, ex);
         }
+        checks().onFileParsed(fileId, data, success);
+    }
+
+    private XiaomiBandChecks checks() {
+        return mHealthService.getSupport().getBandChecks();
     }
 
     /**
@@ -324,6 +340,7 @@ public class XiaomiActivityFileFetcher {
         if (wasWaiting) {
             clearTimeout();
         }
+        final long startMillis = SystemClock.elapsedRealtime();
         final List<XiaomiActivityFileId> remaining = new ArrayList<>();
         for (final XiaomiActivityFileId fileId : fileIds) {
             if (reusedFiles.contains(fileId)) {
@@ -339,6 +356,7 @@ public class XiaomiActivityFileFetcher {
             stats.addReusedFile(getLocalDay(fileId), data.length);
             handleFile(fileId, data);
         }
+        phoneMillis += SystemClock.elapsedRealtime() - startMillis;
         if (wasWaiting) {
             setTimeout();
         }
@@ -382,6 +400,9 @@ public class XiaomiActivityFileFetcher {
             stats = new TransferStats();
             reusedFiles.clear();
             onlyOneByOne = false;
+            largestRequest = 0;
+            repeatedFiles = 0;
+            phoneMillis = 0;
         }
 
         // #4305 - ensure unique files
@@ -442,6 +463,7 @@ public class XiaomiActivityFileFetcher {
             }
         }
 
+        largestRequest = Math.max(largestRequest, Math.max(1, together.size()));
         if (together.size() > 1) {
             LOG.debug("Triggering next fetch for {} files at once", together.size());
             filesTogether.addAll(together);
@@ -500,6 +522,7 @@ public class XiaomiActivityFileFetcher {
                 stats.getBytes(), stats.getDurationMillis(), stats.getBitsPerSecond()
         );
         TransferDetails.show(mHealthService.getSupport().getContext(), device, stats, keepsFiles(device));
+        checks().onTransferFinished(stats, largestRequest, repeatedFiles, phoneMillis);
     }
 
     @Nullable
