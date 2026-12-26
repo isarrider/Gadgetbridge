@@ -42,6 +42,7 @@ import java.util.PriorityQueue;
 import java.util.Queue;
 import java.util.Set;
 import java.util.TimeZone;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
@@ -65,6 +66,10 @@ import nodomain.freeyourgadget.gadgetbridge.util.notifications.GBProgressNotific
 
 public class XiaomiActivityFileFetcher {
     private static final Logger LOG = LoggerFactory.getLogger(XiaomiActivityFileFetcher.class);
+
+    /// The most files that Mi Fitness was seen to ask for at once
+    @VisibleForTesting
+    static final int MAX_FILES_TOGETHER = 45;
 
     private final XiaomiHealthService mHealthService;
 
@@ -90,6 +95,13 @@ public class XiaomiActivityFileFetcher {
     /// Whether the device was asked for a file and did not send all of it yet
     private boolean isWaitingForFile = false;
 
+    /// The files that the device was asked for at once and that did not arrive yet. Empty if it was asked for a single one.
+    private final Set<XiaomiActivityFileId> filesTogether = ConcurrentHashMap.newKeySet();
+    /// How many files the device still has to send. Can be less than above, if one arrived with errors.
+    private volatile int openFilesTogether;
+    /// Something went wrong when asking for several files at once, so the rest of the transfer goes one by one
+    private volatile boolean onlyOneByOne;
+
     public XiaomiActivityFileFetcher(final XiaomiHealthService healthService) {
         this.mHealthService = healthService;
     }
@@ -97,6 +109,8 @@ public class XiaomiActivityFileFetcher {
     public void dispose() {
         clearTimeout();
         isWaitingForFile = false;
+        filesTogether.clear();
+        openFilesTogether = 0;
         awaitingPastResponse = false;
         queueHeld.set(false);
         finishNotification();
@@ -116,6 +130,10 @@ public class XiaomiActivityFileFetcher {
         this.timeoutHandler.postDelayed(() -> {
             LOG.warn("Timed out waiting for activity file with {} bytes in the buffer", mBuffer.size());
             awaitingPastResponse = false;
+            if (!filesTogether.isEmpty()) {
+                retryOneByOne();
+                return;
+            }
             stats.endFile(false);
             triggerNextFetch();
         }, 5000L);
@@ -130,6 +148,11 @@ public class XiaomiActivityFileFetcher {
         if (num == 1) {
             // reset buffer
             mBuffer = new ByteArrayOutputStream();
+            if (!filesTogether.isEmpty() && chunk.length >= 4 + 7) {
+                // Only now it is known which of the files this is. The device chooses the order.
+                stats.cancelFile();
+                stats.startFile(getKind(XiaomiActivityFileId.from(Arrays.copyOfRange(chunk, 4, 4 + 7))));
+            }
         }
 
         LOG.debug("Got activity chunk {}/{}", num, total);
@@ -150,9 +173,7 @@ public class XiaomiActivityFileFetcher {
 
         if (data.length < 13) {
             LOG.warn("Activity data length of {} is too short", data.length);
-            stats.endFile(false);
-            // FIXME this may mess up the order.. maybe we should just abort
-            triggerNextFetch();
+            onDamagedFile();
             return;
         }
 
@@ -165,9 +186,7 @@ public class XiaomiActivityFileFetcher {
                     String.format("%08X", arrCrc32),
                     String.format("%08X", expectedCrc32)
             );
-            stats.endFile(false);
-            // FIXME this may mess up the order.. maybe we should just abort
-            triggerNextFetch();
+            onDamagedFile();
             return;
         }
 
@@ -187,7 +206,69 @@ public class XiaomiActivityFileFetcher {
         getFinishedFiles().onReceived(fileId, data, getCurrentMillis());
 
         handleFile(fileId, data);
+
+        if (filesTogether.isEmpty()) {
+            triggerNextFetch();
+            return;
+        }
+        if (filesTogether.remove(fileId)) {
+            openFilesTogether--;
+        } else {
+            // For example if the device sent it twice
+            LOG.warn("Got {}, but did not ask for it", fileId);
+        }
+        onFileTogetherEnded();
+    }
+
+    private void onDamagedFile() {
+        if (filesTogether.isEmpty()) {
+            stats.endFile(false);
+            // FIXME this may mess up the order.. maybe we should just abort
+            triggerNextFetch();
+            return;
+        }
+        // Its ID can be damaged too, so the file that is missing in the end is the one. It gets a second chance then.
+        stats.cancelFile();
+        openFilesTogether--;
+        onFileTogetherEnded();
+    }
+
+    /** Waits for the next file of those that the device was asked for at once, or goes on after the last one. */
+    private void onFileTogetherEnded() {
+        if (filesTogether.isEmpty()) {
+            openFilesTogether = 0;
+            triggerNextFetch();
+        } else if (openFilesTogether <= 0) {
+            retryOneByOne();
+        } else {
+            mBuffer = new ByteArrayOutputStream();
+            isWaitingForFile = true;
+            setTimeout();
+            updateNotification();
+        }
+    }
+
+    /** Asks again for the files that did not arrive, but in the way that works with all devices. */
+    private void retryOneByOne() {
+        LOG.warn("{} files did not arrive after asking for several at once, trying again one by one", filesTogether.size());
+        onlyOneByOne = true;
+        stats.cancelFile();
+        mFetchQueue.addAll(filesTogether);
+        filesTogether.clear();
+        openFilesTogether = 0;
         triggerNextFetch();
+    }
+
+    /** Whether the device can be asked for this file together with others. */
+    private boolean canFetchTogether(final XiaomiActivityFileId fileId) {
+        final GBDevice device = mHealthService.getSupport().getDevice();
+        // The summary of a workout has to be there before the other files of it. The device chooses the order, so
+        // these are always fetched one by one.
+        return !onlyOneByOne
+                && fileId.getType() == XiaomiActivityFileId.Type.ACTIVITY
+                && device.getDeviceCoordinator() instanceof XiaomiCoordinator coordinator
+                && coordinator.supportsFetchingFilesTogether()
+                && XiaomiPreferences.fetchFilesTogether(device);
     }
 
     private FinishedActivityFiles getFinishedFiles() {
@@ -300,11 +381,12 @@ public class XiaomiActivityFileFetcher {
         if (!isFetching) {
             stats = new TransferStats();
             reusedFiles.clear();
+            onlyOneByOne = false;
         }
 
         // #4305 - ensure unique files
         for (final XiaomiActivityFileId fileId : reuseFinishedFiles(fileIds)) {
-            if (!mFetchQueue.contains(fileId)) {
+            if (!mFetchQueue.contains(fileId) && !filesTogether.contains(fileId)) {
                 mFetchQueue.add(fileId);
                 stats.announce(getKind(fileId), getLocalDay(fileId), SystemClock.elapsedRealtime());
             } else {
@@ -349,13 +431,27 @@ public class XiaomiActivityFileFetcher {
             return;
         }
 
-        LOG.debug("Triggering next fetch for: {}", fileId);
-
         setTimeout();
         isWaitingForFile = true;
 
-        stats.startFile(getKind(fileId));
-        mHealthService.requestRecordedData(fileId);
+        final List<XiaomiActivityFileId> together = new ArrayList<>();
+        if (canFetchTogether(fileId)) {
+            together.add(fileId);
+            while (together.size() < MAX_FILES_TOGETHER && mFetchQueue.peek() != null && canFetchTogether(mFetchQueue.peek())) {
+                together.add(mFetchQueue.poll());
+            }
+        }
+
+        if (together.size() > 1) {
+            LOG.debug("Triggering next fetch for {} files at once", together.size());
+            filesTogether.addAll(together);
+            openFilesTogether = together.size();
+            mHealthService.requestRecordedData(together);
+        } else {
+            LOG.debug("Triggering next fetch for: {}", fileId);
+            stats.startFile(getKind(fileId));
+            mHealthService.requestRecordedData(fileId);
+        }
 
         // Last, so that a problem with the notification can't stop the transfer
         updateNotification();

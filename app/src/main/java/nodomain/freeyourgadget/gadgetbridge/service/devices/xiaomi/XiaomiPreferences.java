@@ -66,6 +66,7 @@ public final class XiaomiPreferences {
     public static final String PREF_SEND_SLEEP_RESULT = "xiaomi_send_sleep_result";
     public static final String PREF_LOG_PASSWORD = "xiaomi_log_password";
     public static final String PREF_REUSE_FINISHED_FILES = "xiaomi_reuse_finished_files";
+    public static final String PREF_FETCH_FILES_TOGETHER = "xiaomi_fetch_files_together";
 
     private XiaomiPreferences() {
         // util class
@@ -108,6 +109,12 @@ public final class XiaomiPreferences {
     public static boolean reuseFinishedFiles(final GBDevice gbDevice) {
         final Prefs prefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()));
         return prefs.getBoolean(PREF_REUSE_FINISHED_FILES, true);
+    }
+
+    /** Whether to ask for several activity files at once, instead of waiting for each one before asking for the next. */
+    public static boolean fetchFilesTogether(final GBDevice gbDevice) {
+        final Prefs prefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()));
+        return prefs.getBoolean(PREF_FETCH_FILES_TOGETHER, true);
     }
 
     /** Whether to write the password of the device to the log, to be able to look it up. */
