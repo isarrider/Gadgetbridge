@@ -14,17 +14,17 @@ Each change has its own branch, based on the official `master`.
 | Change | Branch | Official project |
 |---|---|---|
 | [Battery level and time after connecting](#battery-level-and-time-after-connecting) | `xiaomi-ble-v2-tx-window` | Submitted as [#7718](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7718) |
-| [Size, speed and remaining time of transfers](#size-speed-and-remaining-time-of-transfers) | `xiaomi-transfer-progress`, `xiaomi-transfer-notification-per-device` | Planned |
-| [Last charge and remaining battery time](#last-charge-and-remaining-battery-time) | `xiaomi-battery-details` | Planned |
+| [Size, speed and remaining time of transfers](#size-speed-and-remaining-time-of-transfers) | `transfer-details`, `general-battery-transfer-details` | Ready, being tested |
+| [Last charge and remaining battery time](#last-charge-and-remaining-battery-time) | `battery-last-charge`, `general-battery-transfer-details` | Ready, being tested |
 | [Alarms](#alarms) | `xiaomi-alarm-slots` | Planned |
 | [Time right after connecting](#time-right-after-connecting) | `xiaomi-first-commands` | Planned, as part of #7718 |
 | [Heart rate and SpO₂ during sleep](#heart-rate-and-spo-during-sleep) | `xiaomi-sleep-vitals`, `xiaomi-sleep-value-times` | Planned |
 | [Active minutes](#active-minutes) | `xiaomi-activity-intensity`, `xiaomi-unknown-minute-value` | Planned |
-| [Small fixes](#small-fixes) | `xiaomi-small-fixes` | Planned |
+| [Small fixes](#small-fixes) | `xiaomi-small-fixes`, `xiaomi-manual-heart-rate`, `xiaomi-password-not-in-log` | Partly submitted: heart rates measured by hand as [#7735](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7735), password in the log as [#7739](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7739) |
 | [Event log](#event-log) | `xiaomi-event-log`, `xiaomi-event-log-request` | Not decided |
 | [Sleep on the band](#sleep-on-the-band) | `xiaomi-sleep-result`, `xiaomi-sleep-result-timezone` | Not decided |
 | [Guided test](#guided-test) | `xiaomi-band-feature-test`, `xiaomi-band-test-choose-band` | Stays in this fork |
-| [Device details as a table](#device-details-as-a-table) | `device-details-layout` | Planned |
+| [Device details as a table](#device-details-as-a-table) | `device-details-table` | Submitted as [#7740](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7740) |
 | [Remember open device details](#remember-open-device-details) | `device-details-remember` | Planned |
 | [Device details open by default](#device-details-open-by-default) | `device-details-default` | Stays in this fork |
 | [Workflows to build and sync](#workflows) | `master` | Stays in this fork |
@@ -48,26 +48,26 @@ After connecting a Smart Band 9 Active, the battery level stayed empty and the t
 
 ### Size, speed and remaining time of transfers
 
-- While activity data is transferred, the notification shows the number of files, the size, the speed and
-  the remaining time. Each device has its own notification with its name. The band doesn't announce the size of its files, so the total size and the remaining
-  time are estimates.
-- After the transfer, the device details show "Last transfer" and "Stored on device". These numbers are
-  measured. The time of the transfer is at the end. Both are kept after a restart of the app, in the settings of the
-  device (branch `xiaomi-remember-last-transfer`).
-- Times in the device details look like `2026-12-25 13:24:56`, and don't follow the language of the phone (branch
-  `xiaomi-iso-times`).
-- Applies to all Xiaomi devices that send their activity data this way, not only to the Band 9 Active.
+- While activity data is transferred, the notification shows the number of files, the size, the speed and the remaining
+  time. Each device has its own notification with its name. The band doesn't announce the size of its files, so the
+  total size and the remaining time are estimates.
+- After the transfer, the device details show "Last transfer", with the time at the end. These numbers are measured.
+- "Stored on device" is only shown for devices that keep their data after a transfer and send all of it again each time.
+  This is known for the Smart Band 9 Active. It also applies if "Keep activity data on device" is on.
+- The calculation and the texts are the same for all devices (`TransferStats`, `TransferDetails`). So far, only Xiaomi
+  devices use them, because each brand has its own code for the transfer.
 
 ### Last charge and remaining battery time
 
-- The device details show when the last charge ended. The band sends this time with every battery level,
-  but not while it is charging.
-- Next to it is an estimate of the remaining time, for example "about 6 days left". It uses the levels that
-  the app stored since the last charge. It appears after the level has dropped by 5 percent, because the
-  band doesn't say how full it was after the charge.
-- The time is kept after a restart of the app, in the settings of the device (branch `xiaomi-remember-last-charge`). The
-  estimate comes back with the next battery level.
-- Only for Xiaomi devices that send the time of the last charge.
+- **Last charged:** for all devices that send this time: Xiaomi, Amazfit and older Mi Bands. Only seen on the Smart
+  Band 9 Active so far. It sends the time with every battery level, but not while it is charging.
+- **Remaining battery time:** for all devices with a single battery, for example "about 6 days". It uses the levels that
+  the app stores anyway. It appears after the level has dropped at least twice and by 5 percent, because most devices
+  don't say how full they were after the charge. It is hidden while charging.
+- An official pull request must not have the following two, since they are only in this fork so far:
+  - The last charge and the last transfer are kept after a restart of the app, in the settings of the device. The
+    remaining time comes back with the next battery level.
+  - Times look like `2026-12-25 13:24:56`, and don't follow the language of the phone.
 
 ### Alarms
 
