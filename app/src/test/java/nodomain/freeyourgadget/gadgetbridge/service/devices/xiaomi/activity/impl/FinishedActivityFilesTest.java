@@ -41,6 +41,7 @@ import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
 import nodomain.freeyourgadget.gadgetbridge.devices.GenericHrvValueSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
+import nodomain.freeyourgadget.gadgetbridge.model.DeviceType;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiPreferences;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiActivityFileFetcher;
@@ -65,12 +66,10 @@ public class FinishedActivityFilesTest extends TestBase {
     @Override
     public void setUp() throws Exception {
         super.setUp();
-        device = createDummyGDevice("AA:BB:CC:DD:EE:01");
-        DBHelper.getDevice(device, daoSession);
-        setPreference("keep_activity_data_on_device", true);
+        setDevice(DeviceType.MIBAND9ACTIVE);
 
         final XiaomiSupport support = mock(XiaomiSupport.class);
-        when(support.getDevice()).thenReturn(device);
+        when(support.getDevice()).thenAnswer(invocation -> device);
         when(support.getContext()).thenReturn(getContext());
         healthService = mock(XiaomiHealthService.class);
         when(healthService.getSupport()).thenReturn(support);
@@ -79,6 +78,12 @@ public class FinishedActivityFilesTest extends TestBase {
             return null;
         }).when(healthService).requestRecordedData(any(XiaomiActivityFileId.class));
         restartApp();
+    }
+
+    private void setDevice(final DeviceType type) {
+        device = new GBDevice("AA:BB:CC:DD:EE:01", "Test", "", null, type);
+        device.setFirmwareVersion("1");
+        DBHelper.getDevice(device, daoSession);
     }
 
     private void setPreference(final String key, final boolean value) {
@@ -251,9 +256,16 @@ public class FinishedActivityFilesTest extends TestBase {
 
     @Test
     public void onlyForDevicesThatKeepTheirFiles() {
-        final byte[] night = finishedNight();
-        setPreference("keep_activity_data_on_device", false);
-        assertEquals(1, transfer(28 * HOUR, night));
+        setDevice(DeviceType.MIBAND8);
+        restartApp();
+        final byte[] night = night(WAKEUP_TIME, 60);
+        assertEquals(1, transfer(HOUR, night));
+        assertEquals(1, transfer(26 * HOUR, night));
+        assertEquals(1, transfer(27 * HOUR, night));
+
+        // The user can choose that a device keeps its files
+        setPreference("keep_activity_data_on_device", true);
+        assertEquals(0, transfer(28 * HOUR, night));
     }
 
     /** The files of today are offered first, and those of the past while the first one is still on its way. */
