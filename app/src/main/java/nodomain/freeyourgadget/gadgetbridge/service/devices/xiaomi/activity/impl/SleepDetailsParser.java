@@ -419,19 +419,6 @@ public class SleepDetailsParser extends XiaomiActivityParser {
             }
         }
 
-        // Save the heart pulse samples
-        try (DBHandler handler = GBApplication.acquireDB()) {
-            final DaoSession session = handler.getDaoSession();
-
-            final HeartPulseSampleProvider sampleProvider = new HeartPulseSampleProvider(gbDevice, session);
-
-            sampleProvider.persistSamples(heartPulseSamples, context);
-        } catch (final Exception e) {
-            GB.toast(context, "Error saving heart pulse samples", Toast.LENGTH_LONG, GB.ERROR);
-            LOG.error("Error saving heart pulse samples", e);
-            persistSuccess = false;
-        }
-
         // Save the heart rate variability
         final List<GenericHrvValueSample> hrvSamples = new ArrayList<>();
         for (final SleepHeartRateVariability.Sample value : SleepHeartRateVariability.calculate(heartbeats)) {
@@ -448,6 +435,19 @@ public class SleepDetailsParser extends XiaomiActivityParser {
                 LOG.error("Error saving heart rate variability samples", e);
                 persistSuccess = false;
             }
+        }
+
+        // Save the heart pulse samples
+        try (DBHandler handler = GBApplication.acquireDB()) {
+            final DaoSession session = handler.getDaoSession();
+
+            final HeartPulseSampleProvider sampleProvider = new HeartPulseSampleProvider(gbDevice, session);
+
+            sampleProvider.persistSamples(heartPulseSamples, context);
+        } catch (final Exception e) {
+            GB.toast(context, "Error saving heart pulse samples", Toast.LENGTH_LONG, GB.ERROR);
+            LOG.error("Error saving heart pulse samples", e);
+            persistSuccess = false;
         }
 
         if (!respiratoryRateSamples.isEmpty()) {
