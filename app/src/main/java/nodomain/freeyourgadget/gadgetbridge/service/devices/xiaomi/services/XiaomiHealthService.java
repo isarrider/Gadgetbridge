@@ -618,6 +618,7 @@ public class XiaomiHealthService extends AbstractXiaomiService {
         eventUpdatePreferences.withPreference(DeviceSettingsPreferenceConst.PREF_HEARTRATE_SLEEP_BREATHING_QUALITY_MONITORING, heartRate.getBreathingScore() == 1);
 
         // 0 = the watch does not have the toggle, 1 = on, 2 = off
+        eventUpdatePreferences.withPreference(XiaomiPreferences.FEAT_SLEEP_BREATHING_SCORE, heartRate.getBreathingScore() != 0);
         eventUpdatePreferences.withPreference(XiaomiPreferences.FEAT_IRREGULAR_RHYTHM_ALERT, heartRate.getIrregularRhythmAlert() != 0);
         eventUpdatePreferences.withPreference(DeviceSettingsPreferenceConst.PREF_HEARTRATE_ALERT_IRREGULAR_RHYTHM, heartRate.getIrregularRhythmAlert() == 1);
         eventUpdatePreferences.withPreference(XiaomiPreferences.FEAT_SLEEP_RESPIRATORY_RATE, heartRate.getSleepRespiratoryRate() != 0);
