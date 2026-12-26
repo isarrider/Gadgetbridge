@@ -198,6 +198,7 @@ public class SleepDetailsParser extends XiaomiActivityParser {
         final List<XiaomiSleepStageSample> stages = new ArrayList<>();
         final List<HeartPulseSample> heartPulseSamples = new ArrayList<>();
         final List<GenericRespiratoryRateSample> respiratoryRateSamples = new ArrayList<>();
+        final HeartbeatIntervals heartbeats = new HeartbeatIntervals();
         LOG.debug("Sleep stage packets from offset {}", Integer.toHexString(buf.position()));
 
         // Do not crash if we face a buffer underflow, as the next parsing is not 100% fool-proof,
@@ -241,6 +242,8 @@ public class SleepDetailsParser extends XiaomiActivityParser {
 
                 if (type == 1) {
                     // RR intervals: https://en.wikipedia.org/wiki/RR_interval
+                    heartbeats.add(ts, data);
+
                     // add first heartbeat before intervals, if necessary
                     if (Math.abs(lastHeartPulseTimestamp - ts) > 30000) {  // 30 seconds
                         // we drifted too far from RTC timestamp, or this is the very first sample:
