@@ -31,7 +31,7 @@ band yet.
 | B14 | The heart rate during sleep was put on the wrong minutes. The sleep file has only the time of the first value, and the band leaves out minutes without a heart rate. In 3 nights, 38, 81 and 99 minutes were missing. | From `xiaomi-sleep-vitals`: values up to 1.5 hours too early at the end of the night. The averages were right. | Mi Fitness | `xiaomi-sleep-value-times` |
 | B15 | The sleep result was sent with the daylight saving time | From `xiaomi-sleep-result`: probably one hour off in summer | Mi Fitness | `xiaomi-sleep-result-timezone` |
 | B10 | A file with a wrong checksum counts as received in the transfer display | The number of missing files can be too low. From `xiaomi-transfer-progress`. | Code | Fixed in `transfer-details` and `transfer-damaged-files` |
-| B16 | `SleepDetailsParser` takes the second byte of the packets `0A` for the breathing rate | The breathing rate during sleep is most likely wrong, only about half of the one calculated from the heartbeats. The band doesn't list it as a feature either: field 11 of `8/10` is missing. | Mi Fitness | Open |
+| B16 | `SleepDetailsParser` takes the length of each movement (second byte of the packets `0A`) for the breathing rate | The breathing rate during sleep is wrong, and far too low. Probably also on other Xiaomi devices, since the comments in the code describe the same format for version 5. | Mi Fitness | `xiaomi-sleep-breathing-rate` |
 
 B7 was a mistake: the live view was said to stop after a lost connection. The app asks for live data again every
 second while the view is open, so it goes on by itself.
@@ -79,7 +79,7 @@ One file covers 4 hours and always has its full size, even before the 4 hours ar
 | Bytes | Content | Used by Gadgetbridge | Source |
 |---|---|---|---|
 | 0 to 1 | Bit 14: extra byte follows. Bits 13 to 0: steps | Yes | Code |
-| 2 | Bits 7 to 6: kind of activity. Bits 5 to 0: active calories | Calories only | Others, Code |
+| 2 | Bits 7 to 6: **how much movement**, 0 still, 1 and 2 some, 3 walking. Bits 5 to 0: active calories | Calories only | Mi Fitness, Code |
 | 3 | Bits 7 to 5: **intensity**, 0 quiet, 1 light, 2 low, 3 medium, 4 high, 5 severe. Bits 4 to 0: kind of sport | In `xiaomi-activity-intensity`: intensity | Mi Fitness |
 | 4 to 5 | Distance in metres | Yes | Code |
 | 6 | Heart rate | Yes | Code |
@@ -94,6 +94,8 @@ Fitness from May 2026, with 10,320 minutes of this band:
 - **Active minutes:** Mi Fitness counts a minute as active if its intensity is 3 or more. All 20 files with active
   minutes have the same number of them in Mi Fitness. Only the levels 0 to 3 occurred.
 - **Calories:** the calories in Mi Fitness are the sum of byte 2.
+- **How much movement:** of the minutes with 3, 93% had steps, 78 on average. During sleep, about 98% were 0.
+- **Kind of sport:** always 0 so far, since there was no workout.
 - **"Total calories":** other projects call bits 15 to 10 of bytes 7 to 8 so. But they are only a counter that goes on by
   the active calories of each minute. This was true for 10,319 minutes. The other one was at the end of the data.
 
@@ -118,20 +120,33 @@ than 90% of the file. The third night had no packets of type `01`, and Mi Fitnes
 
 | Type | Content | Used by Gadgetbridge | How sure |
 |---|---|---|---|
-| `00` | 150 bytes about every 10 minutes, mostly `AA` | No | Unknown, maybe movement |
-| `01` | **Intervals between the heartbeats**, one byte for each beat, in units of 10 ms. A packet covers 10 minutes. | Stored, but not shown anywhere | Sure: the sum of the intervals of a packet is 592 to 601 seconds |
-| `0A` | Records of 4 bytes, about every 10 minutes | The second byte is shown as the breathing rate, see B16 | Unknown |
-| `0B` | Records of 8 bytes, as many as in the packet `0A` before | No | Unknown |
+| `00` | **Movement in each second.** 150 bytes for 10 minutes, 2 bits for each second, upper bits first: 2 still, 1 a bit, 0 a lot. | No | Sure: whenever there is no packet `0A`, all 600 values are 2 |
+| `01` | **Intervals between the heartbeats**, one byte for each beat, in units of 10 ms. A packet covers 10 minutes and has the time of its start. | In `xiaomi-sleep-breathing-rate` and `xiaomi-sleep-hrv` | Sure: the sum of the intervals of a packet is 592 to 601 seconds |
+| `0A` | **Movements** in 10 minutes, 4 bytes for each: start second (byte 0, and as upper bits the upper half of byte 3), length in seconds (byte 1), probably strength (byte 2) | Was taken for the breathing rate, see B16 | Sure for the start: it rises in all 368 cases and is never over 597 |
+| `0B` | More about the same movements, 8 bytes for each: start second (byte 0, upper 2 bits of byte 5), then probably the position of the arm | No | Sure for the start: all 327 are also in `0A`. The rest is a guess. |
 | `10`, `11` | Summary and sleep stages | Yes | Code |
 
-- **Resolution:** all intervals are multiples of 40 ms, so the sensor probably takes 25 values per second. For the
-  heart rate variability, this adds noise of about 28 ms to the RMSSD. It was about a third of the squared value here and
-  can be subtracted.
-- **Breathing rate:** the heart beats a bit faster when breathing in. So the breathing rate can be calculated from the
-  intervals. A clear rhythm was found in about 4 of 10 windows of one minute, always in a normal range. With the same
-  intervals in random order, it was found in only 1 of 30.
-- **Setting:** the breathing score was on (field 9 of `8/10`). It is likely, but not checked, that the band sends the
-  intervals only then.
+The packets `00`, `0A` and `0B` go on for up to 40 minutes after waking up.
+
+**Time of the packets `01`:** the band leaves out the times awake. Only if the time is the start of a packet, all times
+awake in both nights are inside of these gaps.
+
+**Resolution:** all intervals are multiples of 40 ms, so the sensor probably takes 25 values per second. Rounding the
+time of each heartbeat adds 40² / 2 = 800 ms² to the mean square of the differences, which is 28 ms in the RMSSD. In
+simulated heartbeats, the result is right within about 2 ms after subtracting this, from an RMSSD of 10 ms on. No window
+of the real nights was below 28 ms before, which fits.
+
+**Breathing rate:** the heart beats a bit faster while breathing in, so the intervals go up and down with each breath.
+A window of 64 seconds is only used if one frequency has at least 40% of these changes, and if a minute nearby has about
+the same rate. In simulations, the error is less than one breath per minute. In the real nights, this gives a rate for a
+third to a half of the minutes. With the same heartbeats in random order, there were only 0 and 2 values.
+
+**Setting:** the breathing score was on (field 9 of `8/10`). It is likely, but not checked, that the band sends the
+intervals only then. Xiaomi says that it
+[needs noticeably more battery](https://www.mi.com/uk/support/faq/details/KA-517407/).
+
+**Space:** `HeartPulseSample` stores every heartbeat, about 30,000 in a night, but nothing in the app reads them. This is
+estimated to need 160 to 375 MB per year and band.
 
 ## Transmission power
 
@@ -221,7 +236,7 @@ Each line is `group,event,time,values`:
 
 | # | Experiment | Answers |
 |---|---|---|
-| E1 | Log of a transfer after a day and a night with the band on, with rough times for sleep, walks and taking it off | Kind of activity |
+| E1 | Log of a transfer after a day and a night with the band on, with rough times for sleep, walks and taking it off | The difference between 1 and 2 in "how much movement" |
 | E2 | Walk slowly for 5 minutes, briskly for 5 minutes, then sit still for 5 minutes. Transfer after 4 hours. | Levels 4 and 5 of the intensity |
 | E3 | Not needed anymore | The "total calories" are a counter |
 | E4 | Done for Mi Fitness. Still open: compare the calories of a day with the number on the band | Which calories the band shows |
