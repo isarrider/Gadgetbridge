@@ -112,7 +112,7 @@ The single heartbeats are no longer stored, since nothing else uses them and the
 
 Both probably need the breathing score. It can be turned on in the [settings](#settings-for-spo-and-alerts), or on the band:
 Sleep > Set > Breathing score. They are estimates and not meant for
-medical use. How it works is in [BAND-9-ACTIVE.md](BAND-9-ACTIVE.md#packets-in-the-sleep-files).
+medical use. How it works is in [PROTOCOL.md](PROTOCOL.md#packets-in-the-sleep-files).
 
 ### Settings for SpO₂ and alerts
 
@@ -241,9 +241,9 @@ From logs of one band with firmware 2.4.152, in December 2026. They may not hold
 |---|---|
 | Sends at most 3 unconfirmed packets, with a timeout of 16 seconds | Announced by the band |
 | Ignored the first three commands in 5 of 21 connects: 2 after an app start, 2 after being out of range, 1 after a regular disconnect | Logs of 21 connects |
-| Keeps its activity files after they are confirmed, and sends them again each time | 43 of 46 files came again after 39 minutes |
+| Keeps the files with data of each minute after they are confirmed, and sends them again each time. Summaries of the day are gone then. | All 43 came again after 39 minutes. Two finished summaries didn't. |
 | Writes a file of about 2.9 kB for every 4 hours | Log of a full transfer |
-| Probably has room for about 46 files or 130 kB, which is about 7 days | The number of files stayed at 46 although new data was added. The band does not report its capacity. |
+| Has room for 43 files with data of each minute (125 kB), which is about 7 days. Most likely a ring buffer. | The same number in all lists of three bands, see [PROTOCOL.md](PROTOCOL.md#what-happens-after-a-confirmation). The band does not report its capacity. |
 | Sends the time when the last charge ended | Charging at 3 to 4 percent at 14:20, the time sent later was 15:25 |
 | Doesn't send body energy, although the app has a chart for it | Not in the list of values at the start of its files with data for every minute |
 | Sends the lowest, highest and average heart rate of the day | The app stores them, but shows its own values instead, which it calculates from the heart rate of every minute |
@@ -263,12 +263,13 @@ several bands.
 - The dashboard adds up the steps of all devices. Whoever wears two at once should choose one of them in the settings
   of the dashboard, "Devices to include".
 
-More findings, a list of known bugs and the open questions are in [BAND-9-ACTIVE.md](BAND-9-ACTIVE.md).
+More findings and a list of known bugs are in [BAND-9-ACTIVE.md](BAND-9-ACTIVE.md). The commands, the files and a list of
+everything that is still unknown are in [PROTOCOL.md](PROTOCOL.md).
 
 ### Shorter transfers
 
-The Smart Band 9 Active keeps its files and sends all of them again each time. After many nights with heartbeats, this
-could take up to about 40 seconds ([how much data](BAND-9-ACTIVE.md#how-much-data-the-band-creates)).
+The Smart Band 9 Active keeps its files and sends them again each time. If it also keeps the sleep files, which is not known
+yet, this could take up to about 30 seconds after a week of nights with heartbeats ([how much data](BAND-9-ACTIVE.md#how-much-data-the-band-creates)).
 
 Files that don't change any more are read from the phone instead. They are then handled exactly like received ones. So
 nothing is missing in the database, also after an older backup was restored. A file has to meet all of these conditions:
