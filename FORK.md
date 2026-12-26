@@ -105,7 +105,8 @@ During sleep, the band sends the intervals between single heartbeats. They were 
 - **Heart rate variability (HRV):** new, in the existing chart of the app. It needs about a week of nights before the
   chart can say what is normal.
 
-Both need the breathing score, which can be turned on in the settings of the band. They are estimates and not meant for
+Both probably need the breathing score. The app has no switch for it with this band yet, but the band has one: Sleep >
+Set > Breathing score. They are estimates and not meant for
 medical use. How it works is in [BAND-9-ACTIVE.md](BAND-9-ACTIVE.md#packets-in-the-sleep-files).
 
 ### Active minutes

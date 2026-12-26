@@ -32,6 +32,7 @@ band yet.
 | B15 | The sleep result was sent with the daylight saving time | From `xiaomi-sleep-result`: probably one hour off in summer | Mi Fitness | `xiaomi-sleep-result-timezone` |
 | B10 | A file with a wrong checksum counts as received in the transfer display | The number of missing files can be too low. From `xiaomi-transfer-progress`. | Code | Fixed in `transfer-details` and `transfer-damaged-files` |
 | B16 | `SleepDetailsParser` takes the length of each movement (second byte of the packets `0A`) for the breathing rate | The breathing rate during sleep is wrong, and far too low. Probably also on other Xiaomi devices, since the comments in the code describe the same format for version 5. | Mi Fitness | `xiaomi-sleep-breathing-rate` |
+| B17 | `XiaomiCoordinator` only shows the settings page with SpO₂ and alerts if the band answers the request for the stress settings (`FEAT_STRESS`). This band doesn't. | Missing in the app, although the band has them: breathing score, SpO₂ all day and its alert, alerts for a high or low heart rate | Seen, Code | Open. The breathing score can be turned on on the band. |
 
 B7 was a mistake: the live view was said to stop after a lost connection. The app asks for live data again every
 second while the view is open, so it goes on by itself.
