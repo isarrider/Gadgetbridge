@@ -138,6 +138,7 @@
     <color name="calories_resting_color" type="color">#3F84E5</color>
     <color name="hydration_color" type="color">#29b6f6</color>
     <color name="respiratory_rate_color" type="color">#3F84E5</color>
+    <color name="sleep_movement_color" type="color">#F2994A</color>
     <color name="chart_temperature" type="color">#ff8f00</color>
     <color name="chart_temperature_average" type="color">#00acc1</color>
     <color name="spo2_color" type="color">#d93832</color>

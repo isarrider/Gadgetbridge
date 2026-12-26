@@ -134,7 +134,7 @@ public class SleepDetailsParser extends XiaomiActivityParser {
             LOG.debug("Heart rate samples from offset {}", Integer.toHexString(buf.position()));
             final SleepSampleBlock block = SleepSampleBlock.read(buf, version, bedTime, 20, 250);
             LOG.info("Heart rate during sleep: {} values, every {} s", block.count, block.interval);
-            addVitals(vitals, block, XiaomiManualSampleProvider.TYPE_SLEEP_HR);
+            addVitals(vitals, block.valueByMinute, XiaomiManualSampleProvider.TYPE_SLEEP_HR);
         }
         headerIdx++;
 
@@ -143,7 +143,7 @@ public class SleepDetailsParser extends XiaomiActivityParser {
             LOG.debug("SpO₂ samples from offset {}", Integer.toHexString(buf.position()));
             final SleepSampleBlock block = SleepSampleBlock.read(buf, version, bedTime, 50, 100);
             LOG.info("SpO₂ during sleep: {} values, every {} s", block.count, block.interval);
-            addVitals(vitals, block, XiaomiManualSampleProvider.TYPE_SLEEP_SPO2);
+            addVitals(vitals, block.valueByMinute, XiaomiManualSampleProvider.TYPE_SLEEP_SPO2);
         }
         headerIdx++;
 
@@ -173,6 +173,7 @@ public class SleepDetailsParser extends XiaomiActivityParser {
         final List<XiaomiSleepStageSample> stages = new ArrayList<>();
         final List<GenericRespiratoryRateSample> respiratoryRateSamples = new ArrayList<>();
         final HeartbeatIntervals heartbeats = new HeartbeatIntervals();
+        final SleepMovement movement = new SleepMovement();
         long wrongRespiratoryRatesFrom = -1;
         long wrongRespiratoryRatesTo = -1;
         LOG.debug("Sleep stage packets from offset {}", Integer.toHexString(buf.position()));
@@ -196,7 +197,7 @@ public class SleepDetailsParser extends XiaomiActivityParser {
                 final int dataLen = ((buf.get() & 0xFF) << 8) | (buf.get() & 0xFF);
 
                 // Known types:
-                //  - acc_unk = 0,
+                //  - Movement = 0, see SleepMovement
                 //  - ppg_unk = 1,
                 //  - fall_asleep = 2,
                 //  - wake_up = 3,
@@ -216,7 +217,9 @@ public class SleepDetailsParser extends XiaomiActivityParser {
 
                 final ByteBuffer dataBuf = ByteBuffer.wrap(data).order(ByteOrder.BIG_ENDIAN);
 
-                if (type == 1) {
+                if (type == 0) {
+                    movement.add(ts, data);
+                } else if (type == 1) {
                     // RR intervals: https://en.wikipedia.org/wiki/RR_interval
                     // Only used for calculations. Storing each heartbeat needs about 30,000 rows for a night, and nothing
                     // reads them. The file with all of them is kept.
@@ -358,12 +361,14 @@ public class SleepDetailsParser extends XiaomiActivityParser {
             }
         }
 
-        // Save heart rate and SpO₂
+        addVitals(vitals, movement.getSecondsByMinute(), XiaomiManualSampleProvider.TYPE_SLEEP_MOVEMENT);
+
+        // Save heart rate, SpO₂ and movement
         if (!vitals.isEmpty()) {
             try (DBHandler handler = GBApplication.acquireDB()) {
                 new XiaomiManualSampleProvider(gbDevice, handler.getDaoSession()).persistSamples(vitals, context);
             } catch (final Exception e) {
-                LOG.error("Error saving heart rate and SpO₂ during sleep", e);
+                LOG.error("Error saving heart rate, SpO₂ and movement during sleep", e);
                 persistSuccess = false;
             }
         }
@@ -409,8 +414,8 @@ public class SleepDetailsParser extends XiaomiActivityParser {
         return persistSuccess;
     }
 
-    private static void addVitals(final List<XiaomiManualSample> vitals, final SleepSampleBlock block, final int type) {
-        for (final Map.Entry<Integer, Integer> minute : block.valueByMinute.entrySet()) {
+    private static void addVitals(final List<XiaomiManualSample> vitals, final Map<Integer, Integer> valueByMinute, final int type) {
+        for (final Map.Entry<Integer, Integer> minute : valueByMinute.entrySet()) {
             final XiaomiManualSample sample = new XiaomiManualSample();
             sample.setTimestamp(XiaomiManualSampleProvider.getSleepSampleTimestamp(minute.getKey(), type));
             sample.setType(type);

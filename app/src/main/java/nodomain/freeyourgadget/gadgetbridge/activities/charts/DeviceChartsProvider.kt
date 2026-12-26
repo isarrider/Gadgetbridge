@@ -38,4 +38,13 @@ interface DeviceChartsProvider {
         tsStart: Int,
         tsEnd: Int
     ): Map<String, ActivitySummarySimpleEntry>
+
+    /** Whether the device records how much somebody moves during sleep. */
+    fun supportsSleepMovement(device: GBDevice): Boolean
+
+    /**
+     * Returns the seconds with movement in each minute, 0 to 60. The keys are minutes since the epoch. Minutes without
+     * data are missing.
+     */
+    fun getSleepMovement(db: DBHandler, device: GBDevice, fromMillis: Long, toMillis: Long): Map<Int, Int>
 }
