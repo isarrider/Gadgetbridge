@@ -107,6 +107,11 @@ public class XiaomiSettingsCustomizer implements DeviceSpecificSettingsCustomize
         }
         customizeSpo2Mode(handler, prefs);
 
+        final Preference stressHeader = handler.findPreference("pref_key_header_stress");
+        if (stressHeader != null) {
+            stressHeader.setVisible(prefs.getBoolean(XiaomiPreferences.FEAT_STRESS, false));
+        }
+
         populateOrHideListPreference(HuamiConst.PREF_DISPLAY_ITEMS_SORTABLE, handler, prefs);
 
         hidePrefIfNoneVisible(handler, DeviceSettingsPreferenceConst.PREF_HEADER_DISPLAY, Arrays.asList(

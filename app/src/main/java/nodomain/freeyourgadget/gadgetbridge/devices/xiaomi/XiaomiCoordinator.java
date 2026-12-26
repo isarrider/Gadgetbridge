@@ -592,7 +592,8 @@ public abstract class XiaomiCoordinator extends AbstractBLEDeviceCoordinator {
         //
         // Health
         //
-        if (supportsStressMeasurement(device) && supports(device, FEAT_STRESS) && supportsSpo2(device) && supports(device, FEAT_SPO2)) {
+        if (supportsSpo2(device) && supports(device, FEAT_SPO2)) {
+            // Also without stress settings, which the Smart Band 9 Active does not report. XiaomiSettingsCustomizer hides them.
             deviceSpecificSettings.addRootScreen(R.xml.devicesettings_heartrate_sleep_alert_activity_stress_spo2);
         } else if (supportsStressMeasurement(device) && supports(device, FEAT_STRESS)) {
             deviceSpecificSettings.addRootScreen(R.xml.devicesettings_heartrate_sleep_alert_activity_stress);
