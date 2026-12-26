@@ -30,7 +30,7 @@ band yet.
 | B9 | The PIN of the band is written to the log in plain text (`setPassword`) | It is in every log that is shared | Code | `xiaomi-small-fixes` |
 | B14 | The heart rate during sleep was put on the wrong minutes. The sleep file has only the time of the first value, and the band leaves out minutes without a heart rate. In 3 nights, 38, 81 and 99 minutes were missing. | From `xiaomi-sleep-vitals`: values up to 1.5 hours too early at the end of the night. The averages were right. | Mi Fitness | `xiaomi-sleep-value-times` |
 | B15 | The sleep result was sent with the daylight saving time | From `xiaomi-sleep-result`: probably one hour off in summer | Mi Fitness | `xiaomi-sleep-result-timezone` |
-| B10 | A file with a wrong checksum counts as received in the transfer display | The number of missing files can be too low. From `xiaomi-transfer-progress`. | Code | Open |
+| B10 | A file with a wrong checksum counts as received in the transfer display | The number of missing files can be too low. From `xiaomi-transfer-progress`. | Code | Fixed in `transfer-details` and `transfer-damaged-files` |
 
 B7 was a mistake: the live view was said to stop after a lost connection. The app asks for live data again every
 second while the view is open, so it goes on by itself.
