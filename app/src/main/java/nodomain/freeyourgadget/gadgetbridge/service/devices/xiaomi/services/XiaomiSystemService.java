@@ -398,6 +398,14 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
         }
 
         batteryInfo.state = currentBatteryState;
+
+        // The Smart Band 9 Active sends when the last charge ended, but not while it is charging
+        final int lastCharge = battery.getLastCharge().getTimestampSeconds();
+        if (lastCharge > 0) {
+            batteryInfo.lastChargeTime = new GregorianCalendar();
+            batteryInfo.lastChargeTime.setTimeInMillis(lastCharge * 1000L);
+        }
+
         getSupport().evaluateGBDeviceEvent(batteryInfo);
 
         // reset battery level request timer
