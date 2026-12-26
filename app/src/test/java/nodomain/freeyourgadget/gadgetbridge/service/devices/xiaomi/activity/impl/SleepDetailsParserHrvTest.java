@@ -76,6 +76,9 @@ public class SleepDetailsParserHrvTest extends TestBase {
         parse(SleepTestData.packet(1, START, intervals));
         assertEquals(6, getSamples().size());
         assertNotNull(new GenericHrvValueSampleProvider(device, daoSession).getLatestSample());
+
+        // They would need a lot of space
+        assertEquals(0, daoSession.getHeartPulseSampleDao().count());
     }
 
     @Test
