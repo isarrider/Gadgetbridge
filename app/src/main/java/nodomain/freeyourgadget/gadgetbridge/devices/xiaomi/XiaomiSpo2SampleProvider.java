@@ -22,6 +22,7 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.TreeSet;
 
 import de.greenrobot.dao.Property;
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractSampleToTimeSampleProvider;
@@ -33,6 +34,12 @@ import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.Spo2Sample;
 
 public class XiaomiSpo2SampleProvider extends AbstractSampleToTimeSampleProvider<Spo2Sample, XiaomiActivitySample> {
+    /**
+     * The device measures every 10 minutes during sleep. In the sleep file, the values have a fixed
+     * distance, so their times are off by several minutes at the end of the night.
+     */
+    private static final long SAME_VALUE_MILLIS = 15 * 60_000L;
+
     private final XiaomiManualSampleProvider manualSampleProvider;
 
     public XiaomiSpo2SampleProvider(final GBDevice device, final DaoSession session) {
@@ -45,15 +52,30 @@ public class XiaomiSpo2SampleProvider extends AbstractSampleToTimeSampleProvider
     public List<Spo2Sample> getAllSamples(final long timestampFrom, final long timestampTo) {
         final List<Spo2Sample> samples = new ArrayList<>(super.getAllSamples(timestampFrom, timestampTo));
 
+        // Also the ones just outside, as they can be the same as a value of the sleep file that is inside
+        final TreeSet<Long> measured = new TreeSet<>();
+        for (final Spo2Sample sample : super.getAllSamples(timestampFrom - SAME_VALUE_MILLIS, timestampTo + SAME_VALUE_MILLIS)) {
+            measured.add(sample.getTimestamp());
+        }
+
         for (final XiaomiManualSample manualSample : manualSampleProvider.getAllSamples(timestampFrom, timestampTo)) {
             final Spo2Sample converted = convertManualSample(manualSample);
-            if (converted != null) {
+            if (converted != null && (converted.getType() == Spo2Sample.Type.MANUAL
+                    || !isMeasured(measured, converted.getTimestamp()))) {
                 samples.add(converted);
             }
         }
 
         samples.sort(Comparator.comparingLong(Spo2Sample::getTimestamp));
         return samples;
+    }
+
+    /**
+     * The values of the sleep file are usually also in the files with the data of each minute, and only
+     * there with their exact time.
+     */
+    private static boolean isMeasured(final TreeSet<Long> measured, final long timestamp) {
+        return !measured.subSet(timestamp - SAME_VALUE_MILLIS, true, timestamp + SAME_VALUE_MILLIS, true).isEmpty();
     }
 
     @Nullable
@@ -72,7 +94,20 @@ public class XiaomiSpo2SampleProvider extends AbstractSampleToTimeSampleProvider
 
     @Nullable
     private Spo2Sample convertManualSample(final XiaomiManualSample sample) {
-        if (sample == null || sample.getType() != XiaomiManualSampleProvider.TYPE_SPO2 || sample.getValue() <= 0) {
+        if (sample == null || sample.getValue() <= 0) {
+            return null;
+        }
+
+        if (sample.getType() == XiaomiManualSampleProvider.TYPE_SLEEP_SPO2) {
+            return new XiaomiSpo2Sample(
+                    // Without the milliseconds, see XiaomiManualSampleProvider.getSleepSampleTimestamp
+                    sample.getTimestamp() / 1000L * 1000L,
+                    sample.getValue(),
+                    Spo2Sample.Type.AUTOMATIC
+            );
+        }
+
+        if (sample.getType() != XiaomiManualSampleProvider.TYPE_SPO2) {
             return null;
         }
 
@@ -87,8 +122,11 @@ public class XiaomiSpo2SampleProvider extends AbstractSampleToTimeSampleProvider
     @Override
     public Spo2Sample getLatestSample() {
         return latest(
-                super.getLatestSample(),
-                convertManualSample(manualSampleProvider.getLatestSample(XiaomiManualSampleProvider.TYPE_SPO2))
+                latest(
+                        super.getLatestSample(),
+                        convertManualSample(manualSampleProvider.getLatestSample(XiaomiManualSampleProvider.TYPE_SPO2))
+                ),
+                convertManualSample(manualSampleProvider.getLatestSample(XiaomiManualSampleProvider.TYPE_SLEEP_SPO2))
         );
     }
 
@@ -96,8 +134,11 @@ public class XiaomiSpo2SampleProvider extends AbstractSampleToTimeSampleProvider
     @Override
     public Spo2Sample getLatestSample(final long until) {
         return latest(
-                super.getLatestSample(until),
-                convertManualSample(manualSampleProvider.getLatestSample(XiaomiManualSampleProvider.TYPE_SPO2, until))
+                latest(
+                        super.getLatestSample(until),
+                        convertManualSample(manualSampleProvider.getLatestSample(XiaomiManualSampleProvider.TYPE_SPO2, until))
+                ),
+                convertManualSample(manualSampleProvider.getLatestSample(XiaomiManualSampleProvider.TYPE_SLEEP_SPO2, until))
         );
     }
 
@@ -105,8 +146,11 @@ public class XiaomiSpo2SampleProvider extends AbstractSampleToTimeSampleProvider
     @Override
     public Spo2Sample getFirstSample() {
         return earliest(
-                super.getFirstSample(),
-                convertManualSample(manualSampleProvider.getFirstSample(XiaomiManualSampleProvider.TYPE_SPO2))
+                earliest(
+                        super.getFirstSample(),
+                        convertManualSample(manualSampleProvider.getFirstSample(XiaomiManualSampleProvider.TYPE_SPO2))
+                ),
+                convertManualSample(manualSampleProvider.getFirstSample(XiaomiManualSampleProvider.TYPE_SLEEP_SPO2))
         );
     }
 
