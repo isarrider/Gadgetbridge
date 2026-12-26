@@ -7103,4 +7103,7 @@ The result is the average of all the measurements.</string>
     <string name="service_upload_failed_generic">Error while uploading to %1$s</string>
     <string name="service_upload_failed">%1$s upload error: %2$s</string>
     <string name="service_remote_edited">The workout changed, but the activity on %1$s was edited there and was left untouched</string>
+    <string name="xiaomi_active_minutes_title">"Active minutes: "</string>
+    <!-- Example: 23 min (Dec 25) -->
+    <string name="xiaomi_active_minutes_value">%1$d min (%2$s)</string>
 </resources>
