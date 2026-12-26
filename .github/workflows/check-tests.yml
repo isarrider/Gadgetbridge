@@ -1,0 +1,29 @@
+# Throwaway branch, not for merging: runs the Xiaomi unit tests with the real Android toolchain,
+# because the "Build APK" workflow doesn't run any tests.
+name: Check Xiaomi tests
+
+on:
+  push:
+    branches: [check-general-details]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the build derives the version from the number of commits
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run the tests
+        run: ./gradlew :app:testMainDebugUnitTest --tests '*gadgetbridge.util.*' --tests '*devices.xiaomi*' --tests '*deviceevents*' --tests '*devices.huami*' --tests '*devices.miband*' --tests '*gadgetbridge.devices.*' --stacktrace
+      - name: Show the results
+        if: always()
+        run: grep -ho '<testsuite [^>]*' app/build/test-results/*/*.xml | sed 's/timestamp.*//'
