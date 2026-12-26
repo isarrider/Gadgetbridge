@@ -44,6 +44,8 @@ public class XiaomiManualSampleProvider extends AbstractTimeSampleProvider<Xiaom
     // The times are only approximate, since the device leaves out times without a value.
     public static final int TYPE_SLEEP_HR = 0x111;
     public static final int TYPE_SLEEP_SPO2 = 0x112;
+    /** Seconds with movement in a minute of sleep, 0 to 60. Its times are exact. */
+    public static final int TYPE_SLEEP_MOVEMENT = 0x120;
 
     public XiaomiManualSampleProvider(final GBDevice device, final DaoSession session) {
         super(device, session);

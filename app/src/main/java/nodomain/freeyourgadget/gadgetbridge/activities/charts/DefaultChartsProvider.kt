@@ -535,4 +535,10 @@ open class DefaultChartsProvider : DeviceChartsProvider {
     ): Map<String, ActivitySummarySimpleEntry> {
         return emptyMap()
     }
+
+    override fun supportsSleepMovement(device: GBDevice): Boolean = false
+
+    override fun getSleepMovement(db: DBHandler, device: GBDevice, fromMillis: Long, toMillis: Long): Map<Int, Int> {
+        return emptyMap()
+    }
 }

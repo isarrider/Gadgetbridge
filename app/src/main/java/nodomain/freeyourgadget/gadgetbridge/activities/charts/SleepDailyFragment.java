@@ -49,6 +49,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
 
 import kotlin.jvm.functions.Function1;
@@ -259,6 +260,17 @@ public class SleepDailyFragment extends SleepFragment<SleepDailyFragment.MyChart
                 return overlay(R.string.respiratoryrate, ContextCompat.getColor(requireContext(), R.color.respiratory_rate_color),
                         points, accumulator.getMin() / 2, 1.5d * accumulator.getMax(), ChartValueFormat.ONE_DECIMAL,
                         value -> formatter.formatValue(value, UNIT_BREATHS_PER_MIN));
+            }
+            case MOVEMENT: {
+                final List<ChartPoint> points = new ArrayList<>();
+                // The map is not sorted
+                for (final Map.Entry<Integer, Integer> minute : new TreeMap<>(
+                        coordinator.getChartsProvider().getSleepMovement(db, device, tsStart, tsEnd)
+                ).entrySet()) {
+                    points.add(new ChartPoint(minute.getKey() * 60d, minute.getValue(), null));
+                }
+                return overlay(R.string.sleep_movement, ContextCompat.getColor(requireContext(), R.color.sleep_movement_color),
+                        points, 0, 60, ChartValueFormat.INTEGER, value -> Math.round(value) + " s");
             }
             default:
                 return null;
@@ -535,6 +547,7 @@ public class SleepDailyFragment extends SleepFragment<SleepDailyFragment.MyChart
         SPO2,
         TEMPERATURE,
         RESPIRATORY_RATE,
+        MOVEMENT,
     }
 
     private OverlayType currentOverlay = OverlayType.NONE;
@@ -604,6 +617,16 @@ public class SleepDailyFragment extends SleepFragment<SleepDailyFragment.MyChart
             tempChip.setChipIconResource(R.drawable.ic_pulmonology);
             tempChip.setTag(OverlayType.RESPIRATORY_RATE);
             chipGroup.addView(tempChip);
+        }
+
+        final GBDevice device = getChartsHost().getDevice();
+        if (device.getDeviceCoordinator().getChartsProvider().supportsSleepMovement(device)) {
+            final Chip movementChip = (Chip) inflater.inflate(R.layout.layout_chart_chip, chipGroup, false);
+            movementChip.setText(ContextCompat.getString(GBApplication.getContext(), R.string.sleep_movement));
+            movementChip.setChipIconVisible(true);
+            movementChip.setChipIconResource(R.drawable.ic_vibration);
+            movementChip.setTag(OverlayType.MOVEMENT);
+            chipGroup.addView(movementChip);
         }
 
         binding.sleepchartInfo.setMaxLines(sleepLinesLimit);
