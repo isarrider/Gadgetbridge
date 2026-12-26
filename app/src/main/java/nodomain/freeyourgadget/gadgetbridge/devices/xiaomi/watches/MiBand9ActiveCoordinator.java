@@ -66,6 +66,11 @@ public class MiBand9ActiveCoordinator extends XiaomiCoordinator {
     }
 
     @Override
+    public boolean keepsActivityDataAfterSync() {
+        return true;
+    }
+
+    @Override
     public Size getScreenSize() {
         return new Size(172, 320);
     }

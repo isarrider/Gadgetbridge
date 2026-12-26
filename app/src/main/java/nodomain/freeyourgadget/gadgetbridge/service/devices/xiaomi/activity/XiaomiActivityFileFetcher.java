@@ -19,6 +19,8 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.text.format.DateUtils;
 
 import androidx.annotation.Nullable;
 
@@ -35,12 +37,14 @@ import java.util.Date;
 import java.util.List;
 import java.util.PriorityQueue;
 import java.util.Queue;
+import java.util.TimeZone;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
+import nodomain.freeyourgadget.gadgetbridge.devices.xiaomi.XiaomiCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
 import nodomain.freeyourgadget.gadgetbridge.entities.Device;
 import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiActivityFile;
@@ -51,6 +55,9 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiSupport
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.XiaomiHealthService;
 import nodomain.freeyourgadget.gadgetbridge.util.CheckSums;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
+import nodomain.freeyourgadget.gadgetbridge.util.TransferDetails;
+import nodomain.freeyourgadget.gadgetbridge.util.TransferStats;
+import nodomain.freeyourgadget.gadgetbridge.util.notifications.GBProgressNotification;
 
 public class XiaomiActivityFileFetcher {
     private static final Logger LOG = LoggerFactory.getLogger(XiaomiActivityFileFetcher.class);
@@ -63,6 +70,12 @@ public class XiaomiActivityFileFetcher {
     private volatile boolean awaitingPastResponse = false;
     private final AtomicBoolean queueHeld = new AtomicBoolean(false);
 
+    /// Size and speed of the running transfer, or of the last one
+    private volatile TransferStats stats = new TransferStats();
+    /// Each device has its own, since several of them can transfer their data at the same time
+    @Nullable
+    private volatile GBProgressNotification notification;
+
     private final Handler timeoutHandler = new Handler(Looper.getMainLooper());
 
     public XiaomiActivityFileFetcher(final XiaomiHealthService healthService) {
@@ -73,6 +86,7 @@ public class XiaomiActivityFileFetcher {
         clearTimeout();
         awaitingPastResponse = false;
         queueHeld.set(false);
+        finishNotification();
     }
 
     private void clearTimeout() {
@@ -84,6 +98,7 @@ public class XiaomiActivityFileFetcher {
         this.timeoutHandler.postDelayed(() -> {
             LOG.warn("Timed out waiting for activity file with {} bytes in the buffer", mBuffer.size());
             awaitingPastResponse = false;
+            stats.endFile(false);
             triggerNextFetch();
         }, 5000L);
     }
@@ -103,8 +118,11 @@ public class XiaomiActivityFileFetcher {
 
         mBuffer.write(chunk, 4, chunk.length - 4);
 
+        stats.addChunk(chunk.length - 4, num, total, SystemClock.elapsedRealtime());
+
         if (num != total) {
             setTimeout();
+            updateNotification();
             return;
         }
 
@@ -186,7 +204,8 @@ public class XiaomiActivityFileFetcher {
         if (wasFetching) {
             mHealthService.getSupport().getDevice().unsetBusyTask();
             GB.signalActivityDataFinish(mHealthService.getSupport().getDevice());
-            GB.updateTransferNotification(null, "", false, 100, mHealthService.getSupport().getContext());
+            finishNotification();
+            showTransfer();
             mHealthService.getSupport().getDevice().sendDeviceUpdateIntent(mHealthService.getSupport().getContext());
         }
     }
@@ -198,10 +217,15 @@ public class XiaomiActivityFileFetcher {
     }
 
     public void fetch(final List<XiaomiActivityFileId> fileIds) {
+        if (!isFetching) {
+            stats = new TransferStats();
+        }
+
         // #4305 - ensure unique files
         for (final XiaomiActivityFileId fileId : fileIds) {
             if (!mFetchQueue.contains(fileId)) {
                 mFetchQueue.add(fileId);
+                stats.announce(getKind(fileId), getLocalDay(fileId), SystemClock.elapsedRealtime());
             } else {
                 LOG.warn("Ignoring duplicated file {}", fileId);
             }
@@ -212,7 +236,13 @@ public class XiaomiActivityFileFetcher {
             isFetching = true;
             final XiaomiSupport support = mHealthService.getSupport();
             final Context context = support.getContext();
-            GB.updateTransferNotification(context.getString(R.string.busy_task_fetch_activity_data), "", true, 0, context);
+            final TransferStats currentStats = stats;
+            final GBProgressNotification newNotification = new GBProgressNotification(context, GB.NOTIFICATION_CHANNEL_ID_TRANSFER);
+            newNotification.start(
+                    R.string.busy_task_fetch_activity_data, 0, 0,
+                    (progress, size) -> TransferDetails.getProgress(context, currentStats)
+            );
+            notification = newNotification;
             support.getDevice().setBusyTask(R.string.busy_task_fetch_activity_data, context);
             support.getDevice().sendDeviceUpdateIntent(support.getContext());
             triggerNextFetch();
@@ -239,7 +269,58 @@ public class XiaomiActivityFileFetcher {
 
         setTimeout();
 
+        stats.startFile(getKind(fileId));
         mHealthService.requestRecordedData(fileId);
+
+        // Last, so that a problem with the notification can't stop the transfer
+        updateNotification();
+    }
+
+    /** Files with the same kind usually have about the same size. */
+    private static int getKind(final XiaomiActivityFileId fileId) {
+        return fileId.getTypeCode() << 16 | fileId.getSubtypeCode() << 8 | fileId.getDetailTypeCode();
+    }
+
+    /** Days since the epoch, in the time zone of the phone. */
+    private static long getLocalDay(final XiaomiActivityFileId fileId) {
+        final long millis = fileId.getTimestamp().getTime();
+        return Math.floorDiv(millis + TimeZone.getDefault().getOffset(millis), DateUtils.DAY_IN_MILLIS);
+    }
+
+    private void updateNotification() {
+        final GBProgressNotification notification = this.notification;
+        final TransferStats stats = this.stats;
+        final long estimatedBytes = stats.getEstimatedBytes();
+        // The files of today are announced first, and those of the past a moment later. Without them, the transfer
+        // looks almost finished, and the progress would jump back.
+        if (notification == null || awaitingPastResponse || estimatedBytes <= 0) {
+            return;
+        }
+        final long bytes = stats.getBytes();
+        // Not 100% before the end, which would remove the notification
+        notification.setTotalSize(Math.max(estimatedBytes, bytes + bytes / 100 + 1));
+        notification.setTotalProgress(bytes);
+    }
+
+    private void finishNotification() {
+        final GBProgressNotification notification = this.notification;
+        if (notification != null) {
+            this.notification = null;
+            notification.finish();
+        }
+    }
+
+    private void showTransfer() {
+        final TransferStats stats = this.stats;
+        final GBDevice device = mHealthService.getSupport().getDevice();
+        LOG.info(
+                "Transfer finished: {} files ({} failed) from {} days, {} bytes in {} ms, {} bit/s",
+                stats.getFiles(), stats.getFailedFiles(), stats.getDays(),
+                stats.getBytes(), stats.getDurationMillis(), stats.getBitsPerSecond()
+        );
+        final boolean isEverything = XiaomiPreferences.keepActivityDataOnDevice(device)
+                || ((XiaomiCoordinator) device.getDeviceCoordinator()).keepsActivityDataAfterSync();
+        TransferDetails.show(mHealthService.getSupport().getContext(), device, stats, isEverything);
     }
 
     @Nullable
