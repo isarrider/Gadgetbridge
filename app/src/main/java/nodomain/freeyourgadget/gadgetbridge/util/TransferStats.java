@@ -58,6 +58,10 @@ public class TransferStats {
     /** Everything that was received, including files that arrived only in part. */
     private long bytes;
 
+    /** Files that are on the device, but did not have to be transferred, since the phone already has them. */
+    private int reusedFiles;
+    private long reusedBytes;
+
     /** The file that is being received, or null between files. */
     private Kind current;
     private long currentBytes;
@@ -73,6 +77,13 @@ public class TransferStats {
         files++;
         days.add(epochDay);
         kind(kind).announced++;
+    }
+
+    /** Adds a file that is on the device, but does not have to be transferred. */
+    public synchronized void addReusedFile(final long epochDay, final long fileBytes) {
+        reusedFiles++;
+        reusedBytes += fileBytes;
+        days.add(epochDay);
     }
 
     public synchronized void startFile(final int kind) {
@@ -140,6 +151,19 @@ public class TransferStats {
 
     public synchronized long getBytes() {
         return bytes;
+    }
+
+    public synchronized int getReusedFiles() {
+        return reusedFiles;
+    }
+
+    /** The files that were transferred and those that did not have to be. */
+    public synchronized long getStoredBytes() {
+        return bytes + reusedBytes;
+    }
+
+    public synchronized int getStoredFiles() {
+        return files + reusedFiles;
     }
 
     /** From the first announced file to the last received chunk. */

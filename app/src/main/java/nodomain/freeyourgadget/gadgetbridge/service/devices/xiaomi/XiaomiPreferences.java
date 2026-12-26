@@ -65,6 +65,7 @@ public final class XiaomiPreferences {
 
     public static final String PREF_SEND_SLEEP_RESULT = "xiaomi_send_sleep_result";
     public static final String PREF_LOG_PASSWORD = "xiaomi_log_password";
+    public static final String PREF_REUSE_FINISHED_FILES = "xiaomi_reuse_finished_files";
 
     private XiaomiPreferences() {
         // util class
@@ -101,6 +102,12 @@ public final class XiaomiPreferences {
     public static boolean keepActivityDataOnDevice(final GBDevice gbDevice) {
         final Prefs prefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()));
         return prefs.getBoolean("keep_activity_data_on_device", false);
+    }
+
+    /** Whether to read finished activity files from the phone, instead of transferring them again each time. */
+    public static boolean reuseFinishedFiles(final GBDevice gbDevice) {
+        final Prefs prefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()));
+        return prefs.getBoolean(PREF_REUSE_FINISHED_FILES, true);
     }
 
     /** Whether to write the password of the device to the log, to be able to look it up. */
