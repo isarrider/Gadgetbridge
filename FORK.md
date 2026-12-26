@@ -21,6 +21,7 @@ Each change has its own branch, based on the official `master`.
 | [Heart rate and SpO₂ during sleep](#heart-rate-and-spo-during-sleep) | `xiaomi-sleep-heart-rate-spo2` (for the official project), `xiaomi-sleep-vitals`, `xiaomi-sleep-value-times` | Prepared, but probably not worth it, see below |
 | [Breathing rate and heart rate variability during sleep](#breathing-rate-and-heart-rate-variability-during-sleep) | `xiaomi-sleep-breathing-rate`, `xiaomi-sleep-hrv`, together in `sleep-heartbeats` | Prepared, needs a test |
 | [Settings for SpO₂ and alerts](#settings-for-spo-and-alerts) | `xiaomi-settings-without-stress` | Prepared, needs a test |
+| [Shorter transfers](#shorter-transfers) | `reuse-finished-files`, `xiaomi-duplicate-files` | Being tested. The second one is prepared. |
 | [Active minutes](#active-minutes) | `xiaomi-active-minutes` (for the official project), `xiaomi-activity-intensity`, `xiaomi-unknown-minute-value` | Prepared, being tested |
 | [Small fixes](#small-fixes) | `xiaomi-small-fixes`, `xiaomi-manual-heart-rate`, `xiaomi-password-not-in-log` | Partly submitted: heart rates measured by hand as [#7735](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7735), password in the log as [#7739](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7739). Hidden charts prepared in `band-9-active-empty-charts`. |
 | [Reminders](#reminders) | `xiaomi-reminders-unchanged`, `xiaomi-weekly-reminders` | Partly submitted: unchanged reminders as [#7743](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7743). The weekday needs a test on a watch with reminders first. |
@@ -264,19 +265,23 @@ several bands.
 
 More findings, a list of known bugs and the open questions are in [BAND-9-ACTIVE.md](BAND-9-ACTIVE.md).
 
-### Why the app still transfers all files each time
+### Shorter transfers
 
-Skipping the files that the app already has would save about 4 seconds, or up to about 40 seconds after many nights with
-heartbeats ([how much data](BAND-9-ACTIVE.md#how-much-data-the-band-creates)). This was not done on purpose, because
-data could be lost:
+The Smart Band 9 Active keeps its files and sends all of them again each time. After many nights with heartbeats, this
+could take up to about 40 seconds ([how much data](BAND-9-ACTIVE.md#how-much-data-the-band-creates)).
 
-- A file has its full size before its 4 hours are over. The file that started at 09:00 already had all its
-  minutes until 13:00 when it was sent at 11:05. If it was skipped after that, the rest would be missing.
-- Fetching everything again repairs files that were not saved correctly the first time.
+Files that don't change any more are read from the phone instead. They are then handled exactly like received ones. So
+nothing is missing in the database, also after an older backup was restored. A file has to meet all of these conditions:
 
-If it is added one day: only skip files that were fetched again at least 24 hours after their end, that were
-saved without an error, and whose minutes are really in the database. Never skip sleep, workouts and daily
-totals, because it is not known how these files behave.
+- It has the data of each minute, or sleep. Everything else is small and is always transferred.
+- It was received at least twice, with at least a day in between, and was the same each time. This matters, because the
+  file of the current 4 hours already has its full size before they are over.
+- It is between 1 and 30 days old. A band that was empty can start with a wrong date, and could use the same one again.
+- The last transfer of it was less than a week ago. So each file still comes from the band once a week.
+- The file on the phone has the right ID, size and checksum.
+
+If anything is different, the file is transferred as before. It can be turned off in the developer settings of the
+device: "Shorter transfers".
 
 ## Branches
 

@@ -33,6 +33,7 @@ band yet.
 | B10 | A file with a wrong checksum counts as received in the transfer display | The number of missing files can be too low. From `xiaomi-transfer-progress`. | Code | Fixed in `transfer-details` and `transfer-damaged-files` |
 | B16 | `SleepDetailsParser` takes the length of each movement (second byte of the packets `0A`) for the breathing rate | The breathing rate during sleep is wrong, and far too low. Probably also on other Xiaomi devices, since the comments in the code describe the same format for version 5. | Mi Fitness | `xiaomi-sleep-breathing-rate` |
 | B17 | `XiaomiCoordinator` only shows the settings page with SpO₂ and alerts if the band answers the request for the stress settings (`FEAT_STRESS`). This band doesn't. | Missing in the app, although the band has them: breathing score, SpO₂ all day and its alert, alerts for a high or low heart rate | Seen, Code | `xiaomi-settings-without-stress` |
+| B18 | `XiaomiActivityFileId` has no `equals`, so the check for files that are already in the queue never finds one | A file that the device offers twice is transferred twice. Not seen in the logs so far. | Code, reproduced in a test | `xiaomi-duplicate-files` |
 
 B7 was a mistake: the live view was said to stop after a lost connection. The app asks for live data again every
 second while the view is open, so it goes on by itself.
@@ -90,6 +91,7 @@ per year and band on the phone, or 7 MB.
 The band had data from 8 to 9 days in all logs. These are days with data, and not the last ones: in December, there were
 still files from the beginning of October. Since it sends all of them each time, a transfer after 9 nights with heartbeats
 would be about 600 kB. At 110 to 190 kbit/s, this takes 25 to 45 seconds. This is calculated, not measured.
+This fork [reads finished files from the phone](FORK.md#shorter-transfers) instead.
 
 ## Data for each minute
 
