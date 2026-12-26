@@ -129,4 +129,19 @@ public class XiaomiWeeklyRemindersTest extends TestBase {
         set(reminder);
         assertEquals(1, sent.size());
     }
+
+    @Test
+    public void reminderWithTheRightWeekday_isLeftAlone() {
+        receiveWednesday(Alarm.ALARM_WED);
+        set(DBHelper.getReminders(device).get(0));
+        assertEquals(0, sent.size());
+    }
+
+    @Test
+    public void reminderOnSeveralDays_isLeftAlone() {
+        // Gadgetbridge can't show the other days, but must not remove them either
+        receiveWednesday(Alarm.ALARM_MON | Alarm.ALARM_WED);
+        set(DBHelper.getReminders(device).get(0));
+        assertEquals(0, sent.size());
+    }
 }
