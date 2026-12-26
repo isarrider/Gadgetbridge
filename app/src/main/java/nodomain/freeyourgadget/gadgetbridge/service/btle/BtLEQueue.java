@@ -37,6 +37,7 @@ import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.Process;
 
+import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
@@ -624,7 +625,7 @@ public final class BtLEQueue implements Thread.UncaughtExceptionHandler {
 
     // Implements callback methods for GATT events that the app cares about.  For example,
     // connection change and services discovered.
-    private final class InternalGattCallback extends BluetoothGattCallback {
+    private final class InternalGattCallback extends BluetoothGattCallback implements NoThrowBluetoothGattCallback.ConnectionUpdateCallback {
         private
         @Nullable
         GattCallback mTransactionGattCallback;
@@ -993,6 +994,26 @@ public final class BtLEQueue implements Thread.UncaughtExceptionHandler {
 
             // not all updates are triggered by GB:
             // can't use mWaitForActionResultLatch here
+        }
+
+        @Override
+        @Keep
+        public void onConnectionUpdated(BluetoothGatt gatt, int interval, int latency, int timeout, int status) {
+            LOG.debug("onConnectionUpdated: interval={} latency={} timeout={} {}", interval, latency, timeout,
+                    BleNamesResolver.getStatusString(status));
+
+            if (!checkCorrectGattInstance(gatt, "onConnectionUpdated check")) {
+                return;
+            }
+
+            final GattCallback callback = getCallbackToUse();
+            if (callback != null) {
+                try {
+                    callback.onConnectionUpdated(gatt, interval, latency, timeout, status);
+                } catch (Exception ex) {
+                    LOG.error("onConnectionUpdated: GattCallback failed", ex);
+                }
+            }
         }
 
         @Override

@@ -98,4 +98,12 @@ public interface GattCallback {
     ///  @see BluetoothGattCallback#onServiceChanged(BluetoothGatt)
     @RequiresApi(Build.VERSION_CODES.S)
     void onServiceChanged(@NonNull BluetoothGatt gatt);
+
+    /// The timing of the connection changed. Android has this callback since version 8, but it is not part of the public
+    /// API, so it may never be called.
+    ///
+    /// @param interval in units of 1.25 ms
+    /// @param latency  how many of these intervals the device can skip
+    default void onConnectionUpdated(BluetoothGatt gatt, int interval, int latency, int timeout, int status) {
+    }
 }

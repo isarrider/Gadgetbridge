@@ -48,6 +48,7 @@ import nodomain.freeyourgadget.gadgetbridge.entities.GenericRespiratoryRateSampl
 import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiSleepStageSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiSleepTimeSample;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandChecks;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiActivityFileId;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiActivityParser;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
@@ -410,6 +411,15 @@ public class SleepDetailsParser extends XiaomiActivityParser {
                 persistSuccess = false;
             }
         }
+
+        int heartbeatCount = 0;
+        for (final HeartbeatIntervals.Run run : heartbeats.getRuns()) {
+            heartbeatCount += run.size();
+        }
+        XiaomiBandChecks.onSleepFile(
+                gbDevice, bedTime, wakeupTime, !stagesParseFailed, heartbeatCount, respiratoryRateSamples.size(), hrvSamples.size(),
+                movement.getSecondsByMinute().size()
+        );
 
         return persistSuccess;
     }

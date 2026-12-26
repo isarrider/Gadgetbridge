@@ -34,6 +34,7 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.ItemWithDetails;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandChecks;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.XiaomiHealthService;
 import nodomain.freeyourgadget.gadgetbridge.test.TestBase;
@@ -59,6 +60,7 @@ public class XiaomiActivityFileFetcherTest extends TestBase {
         final XiaomiSupport support = mock(XiaomiSupport.class);
         when(support.getDevice()).thenReturn(device);
         when(support.getContext()).thenReturn(getContext());
+        when(support.getBandChecks()).thenReturn(mock(XiaomiBandChecks.class));
         final XiaomiHealthService healthService = mock(XiaomiHealthService.class);
         when(healthService.getSupport()).thenReturn(support);
         fetcher = new XiaomiActivityFileFetcher(healthService);

@@ -43,6 +43,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.GenericHrvValueSampleProvide
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.DeviceType;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiPreferences;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandChecks;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiActivityFileFetcher;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiActivityFileId;
@@ -71,6 +72,7 @@ public class FinishedActivityFilesTest extends TestBase {
         final XiaomiSupport support = mock(XiaomiSupport.class);
         when(support.getDevice()).thenAnswer(invocation -> device);
         when(support.getContext()).thenReturn(getContext());
+        when(support.getBandChecks()).thenReturn(mock(XiaomiBandChecks.class));
         healthService = mock(XiaomiHealthService.class);
         when(healthService.getSupport()).thenReturn(support);
         doAnswer(invocation -> {

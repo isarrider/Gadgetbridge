@@ -72,6 +72,7 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
     private static final int CMD_ALARMS_CREATE = 1;
     private static final int CMD_ALARMS_EDIT = 2;
     private static final int CMD_ALARMS_DELETE = 4;
+    private static final int CMD_SCHEDULE_CHANGED = 7;
     private static final int CMD_SLEEP_MODE_GET = 8;
     private static final int CMD_SLEEP_MODE_SET = 9;
     private static final int CMD_WORLD_CLOCKS_GET = 10;
@@ -126,7 +127,14 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
     @Override
     public void handleCommand(final XiaomiProto.Command cmd) {
         switch (cmd.getSubtype()) {
+            case CMD_SCHEDULE_CHANGED:
+                LOG.debug("Got an empty message, maybe the alarms changed");
+                if (getSupport().getBandChecks().onScheduleChanged()) {
+                    requestAlarms();
+                }
+                return;
             case CMD_ALARMS_GET:
+                getSupport().getBandChecks().onAlarms(cmd.getSchedule().getAlarms());
                 handleAlarms(cmd.getSchedule().getAlarms());
                 return;
             case CMD_ALARMS_CREATE:

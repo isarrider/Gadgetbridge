@@ -109,6 +109,9 @@ public class XiaomiBleSupport extends XiaomiConnectionSupport {
             if (newState == BluetoothProfile.STATE_DISCONNECTED && bleProtocol != null) {
                 bleProtocol.onDisconnected();
             }
+            if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                mXiaomiSupport.getBandChecks().onDisconnect();
+            }
         }
 
         @Override
@@ -119,6 +122,13 @@ public class XiaomiBleSupport extends XiaomiConnectionSupport {
             }
             if (bleProtocol != null) {
                 bleProtocol.onMtuChanged(gatt, mtu, status);
+            }
+        }
+
+        @Override
+        public void onConnectionUpdated(final BluetoothGatt gatt, final int interval, final int latency, final int timeout, final int status) {
+            if (status == BluetoothGatt.GATT_SUCCESS) {
+                mXiaomiSupport.getBandChecks().onConnectionUpdated(interval, latency);
             }
         }
 

@@ -96,6 +96,7 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
 
 
     private final XiaomiFirstCommands firstCommands = new XiaomiFirstCommands();
+    private final XiaomiBandChecks bandChecks = new XiaomiBandChecks(this::getDevice);
 
     private String cachedFirmwareVersion = null;
     private XiaomiConnectionSupport connectionSupport = null;
@@ -252,6 +253,11 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
         for (AbstractXiaomiService service : mServiceMap.values()) {
             service.onDisconnect();
         }
+        bandChecks.onDisconnect();
+    }
+
+    public XiaomiBandChecks getBandChecks() {
+        return bandChecks;
     }
 
     public void handleCommandBytes(final byte[] plainValue) {
