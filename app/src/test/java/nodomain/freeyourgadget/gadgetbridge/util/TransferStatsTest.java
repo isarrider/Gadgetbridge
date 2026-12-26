@@ -14,18 +14,18 @@
 
     You should have received a copy of the GNU Affero General Public License
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
-package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity;
+package nodomain.freeyourgadget.gadgetbridge.util;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-public class XiaomiTransferStatsTest {
+public class TransferStatsTest {
     private static final int DETAILS = 1;
     private static final int SUMMARY = 2;
 
-    private final XiaomiTransferStats stats = new XiaomiTransferStats();
+    private final TransferStats stats = new TransferStats();
 
     private void receive(final int kind, final int bytes, final long nowMillis) {
         stats.startFile(kind);
@@ -40,7 +40,6 @@ public class XiaomiTransferStatsTest {
         assertEquals(-1, stats.getEstimatedBytes());
         assertEquals(-1, stats.getRemainingMillis());
         assertEquals(-1, stats.getBitsPerSecond());
-        assertEquals(0, stats.getPercent());
     }
 
     @Test
@@ -56,7 +55,6 @@ public class XiaomiTransferStatsTest {
 
         // 3 more details with 3000 bytes each and one more summary with 100 bytes
         assertEquals(3100 + 9100, stats.getEstimatedBytes());
-        assertEquals(25, stats.getPercent());
         assertEquals(80_000, stats.getBitsPerSecond());
         assertEquals(910, stats.getRemainingMillis());
         assertEquals(2, stats.getDays());
@@ -74,7 +72,6 @@ public class XiaomiTransferStatsTest {
 
         assertEquals(1000 + 4000, stats.getEstimatedBytes());
         assertEquals(1, stats.getEndedFiles());
-        assertEquals(40, stats.getPercent());
     }
 
     /** For example the GPS track of a workout, when there is nothing else to transfer. */
@@ -85,7 +82,6 @@ public class XiaomiTransferStatsTest {
         stats.addChunk(1000, 1, 10, 100);
 
         assertEquals(10_000, stats.getEstimatedBytes());
-        assertEquals(10, stats.getPercent());
         assertEquals(900, stats.getRemainingMillis());
     }
 

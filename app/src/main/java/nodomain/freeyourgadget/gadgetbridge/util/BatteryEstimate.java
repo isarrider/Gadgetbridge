@@ -14,24 +14,27 @@
 
     You should have received a copy of the GNU Affero General Public License
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
-package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services;
+package nodomain.freeyourgadget.gadgetbridge.util;
 
 /**
- * Estimates how long the battery lasts, from the levels that were seen since the last charge.
+ * Estimates how long a battery lasts, from the levels that were seen since the last charge.
  * <p>
- * It does not assume that the battery was full after the last charge, since the device doesn't report
- * the level at that time. So there is no estimate until the level has dropped enough.
+ * It does not assume that the battery was full after the last charge, since most devices don't report
+ * that. So there is no estimate until the level has dropped enough.
  * <p>
  * Has no Android dependencies, the caller passes the times in.
  */
-public class XiaomiBatteryEstimate {
+public class BatteryEstimate {
     /** The level is a whole number, so the estimate from a smaller drop could be far off. */
     static final int MIN_DROP_PERCENT = 5;
+    /** Some devices only know a few levels. After a single drop, nobody knows how long the first level lasted. */
+    static final int MIN_DROPS = 2;
 
     private long firstMillis = -1;
     private int firstLevel;
     private long lastMillis;
     private int lastLevel;
+    private int drops;
 
     /** Adds a level. They have to be added in the order of their time. */
     public void add(final long millis, final int level) {
@@ -39,6 +42,9 @@ public class XiaomiBatteryEstimate {
         if (firstMillis < 0 || level > lastLevel + 1) {
             firstMillis = millis;
             firstLevel = level;
+            drops = 0;
+        } else if (level < lastLevel) {
+            drops++;
         }
         lastMillis = millis;
         lastLevel = level;
@@ -48,7 +54,7 @@ public class XiaomiBatteryEstimate {
     public long getRemainingMillis() {
         final int drop = firstLevel - lastLevel;
         final long duration = lastMillis - firstMillis;
-        if (firstMillis < 0 || drop < MIN_DROP_PERCENT || duration <= 0) {
+        if (firstMillis < 0 || drop < MIN_DROP_PERCENT || drops < MIN_DROPS || duration <= 0) {
             return -1;
         }
         return duration * lastLevel / drop;

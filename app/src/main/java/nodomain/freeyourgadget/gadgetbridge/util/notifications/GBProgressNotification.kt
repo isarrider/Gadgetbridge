@@ -37,9 +37,11 @@ import kotlin.math.roundToInt
  * It is assumed that a chunk is in the same unit as the total progress, and not included in it until the chunk finishes.
  * At any point, the progress percentage of the notification corresponds to (totalProgress + chunkProgress) / totalSize.
  */
-class GBProgressNotification(
+class GBProgressNotification @JvmOverloads constructor(
     private val context: Context,
-    private val channelId: String
+    private val channelId: String,
+    /** Shown as the title instead of titleRes, for example the name of the device. */
+    private val customTitle: CharSequence? = null
 ) {
     private val notificationId: Int = Random().nextInt(100000)
 
@@ -168,7 +170,7 @@ class GBProgressNotification(
 
         visible = true
 
-        val title: CharSequence = if (titleRes != 0) context.getString(titleRes) else "Unknown transfer"
+        val title: CharSequence = customTitle ?: if (titleRes != 0) context.getString(titleRes) else "Unknown transfer"
         val text = if (textRes != 0) {
             context.getString(textRes)
         } else if (totalSize != 0L) {

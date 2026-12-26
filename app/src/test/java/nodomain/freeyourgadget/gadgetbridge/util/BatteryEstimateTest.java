@@ -14,16 +14,16 @@
 
     You should have received a copy of the GNU Affero General Public License
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
-package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services;
+package nodomain.freeyourgadget.gadgetbridge.util;
 
 import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
-public class XiaomiBatteryEstimateTest {
+public class BatteryEstimateTest {
     private static final long HOUR = 60 * 60 * 1000L;
 
-    private final XiaomiBatteryEstimate estimate = new XiaomiBatteryEstimate();
+    private final BatteryEstimate estimate = new BatteryEstimate();
 
     @Test
     public void unknownWithoutEnoughLevels() {
@@ -42,6 +42,16 @@ public class XiaomiBatteryEstimateTest {
     }
 
     @Test
+    public void unknownAfterASingleDrop() {
+        // A device with steps of 25 percent, connected just before the first drop
+        estimate.add(0, 100);
+        estimate.add(HOUR, 75);
+        assertEquals(-1, estimate.getRemainingMillis());
+        estimate.add(49 * HOUR, 50);
+        assertEquals(49 * HOUR, estimate.getRemainingMillis());
+    }
+
+    @Test
     public void usesTheWholeTimeSinceTheFirstLevel() {
         estimate.add(10 * HOUR, 90);
         estimate.add(20 * HOUR, 88);
@@ -53,9 +63,11 @@ public class XiaomiBatteryEstimateTest {
     @Test
     public void startsAgainAfterCharging() {
         estimate.add(0, 50);
+        estimate.add(5 * HOUR, 30);
         estimate.add(10 * HOUR, 20);
         estimate.add(12 * HOUR, 80);
         assertEquals(-1, estimate.getRemainingMillis());
+        estimate.add(17 * HOUR, 75);
         estimate.add(22 * HOUR, 70);
         assertEquals(70 * HOUR, estimate.getRemainingMillis());
     }
@@ -72,6 +84,7 @@ public class XiaomiBatteryEstimateTest {
     @Test
     public void emptyBatteryHasNoTimeLeft() {
         estimate.add(0, 10);
+        estimate.add(5 * HOUR, 5);
         estimate.add(10 * HOUR, 0);
         assertEquals(0, estimate.getRemainingMillis());
     }

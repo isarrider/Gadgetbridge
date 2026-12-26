@@ -14,7 +14,7 @@ Each change has its own branch, based on the official `master`.
 | Change | Branch | Official project |
 |---|---|---|
 | [Battery level and time after connecting](#battery-level-and-time-after-connecting) | `xiaomi-ble-v2-tx-window` | Submitted as [#7718](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7718) |
-| [Size, speed and remaining time of transfers](#size-speed-and-remaining-time-of-transfers) | `xiaomi-transfer-progress` | Planned |
+| [Size, speed and remaining time of transfers](#size-speed-and-remaining-time-of-transfers) | `xiaomi-transfer-progress`, `xiaomi-transfer-notification-per-device` | Planned |
 | [Last charge and remaining battery time](#last-charge-and-remaining-battery-time) | `xiaomi-battery-details` | Planned |
 | [Alarms](#alarms) | `xiaomi-alarm-slots` | Planned |
 | [Time right after connecting](#time-right-after-connecting) | `xiaomi-first-commands` | Planned, as part of #7718 |
@@ -49,10 +49,13 @@ After connecting a Smart Band 9 Active, the battery level stayed empty and the t
 ### Size, speed and remaining time of transfers
 
 - While activity data is transferred, the notification shows the number of files, the size, the speed and
-  the remaining time. The band doesn't announce the size of its files, so the total size and the remaining
+  the remaining time. Each device has its own notification with its name. The band doesn't announce the size of its files, so the total size and the remaining
   time are estimates.
 - After the transfer, the device details show "Last transfer" and "Stored on device". These numbers are
-  measured. They are gone after a restart of the app, until the next transfer.
+  measured. The time of the transfer is at the end. Both are kept after a restart of the app, in the settings of the
+  device (branch `xiaomi-remember-last-transfer`).
+- Times in the device details look like `2026-12-25 13:24:56`, and don't follow the language of the phone (branch
+  `xiaomi-iso-times`).
 - Applies to all Xiaomi devices that send their activity data this way, not only to the Band 9 Active.
 
 ### Last charge and remaining battery time
@@ -62,7 +65,9 @@ After connecting a Smart Band 9 Active, the battery level stayed empty and the t
 - Next to it is an estimate of the remaining time, for example "about 6 days left". It uses the levels that
   the app stored since the last charge. It appears after the level has dropped by 5 percent, because the
   band doesn't say how full it was after the charge.
-- Only for Xiaomi devices that send the time of the last charge. Not tested on a real band yet.
+- The time is kept after a restart of the app, in the settings of the device (branch `xiaomi-remember-last-charge`). The
+  estimate comes back with the next battery level.
+- Only for Xiaomi devices that send the time of the last charge.
 
 ### Alarms
 
@@ -160,15 +165,25 @@ for the official version.
 
 ## Workflows
 
-Both are started by hand in the [Actions](https://github.com/isarrider/Gadgetbridge/actions) tab, with the
+They are started by hand in the [Actions](https://github.com/isarrider/Gadgetbridge/actions) tab, with the
 dropdown on `master`.
 
 | Workflow | What it does |
 |---|---|
 | [Sync upstream](https://github.com/isarrider/Gadgetbridge/actions/workflows/sync-upstream.yml) | Merges the official `master` from Codeberg into `master`. It never force-pushes, and changes nothing if there is a conflict. Other branches are not updated. |
 | [Build APK](https://github.com/isarrider/Gadgetbridge/actions/workflows/build-apk.yml) | Builds the branch that is entered in the text field. For the app with all changes, enter `nightly-with-band-fix`. The APK is under "Artifacts" on the page of the run. It is a plain APK, not a zip. |
+| [Codeberg PR](https://github.com/isarrider/Gadgetbridge/actions/workflows/codeberg-pr.yml) | Copies a finished branch to the fork on Codeberg, and opens a pull request for the official project. See below. |
 
 "Build APK" does not run the unit tests.
+
+### Codeberg PR
+
+- The branch must be based on the official version, without the workflows and notes of this fork.
+- The title and the text are in `.github/codeberg/<branch>.md` on `master`. The first line is the title. A line that
+  starts with `[tested]` is only used if "I have tested this on my band" is ticked.
+- "Check only" shows the text and the changes, and sends nothing to Codeberg.
+- It never replaces a branch on Codeberg, and doesn't open a second pull request for the same branch.
+- It needs the secret `CODEBERG_TOKEN`: an access token of Codeberg with the permission "repository: Read and write".
 
 ## The app
 
@@ -205,7 +220,7 @@ several bands.
 - Each device has its own connection, its own thread, its own folder and its own entries in the database. Only one can
   write to the database at a time, the others wait.
 - One transfer used about 17% of the time on air (calculated from a Bluetooth log), so there is room for others.
-- All of them share one notification for the progress, so it jumps between them.
+- Each Xiaomi device has its own notification for the progress, with its name. Before, they shared one.
 - The dashboard adds up the steps of all devices. Whoever wears two at once should choose one of them in the settings
   of the dashboard, "Devices to include".
 

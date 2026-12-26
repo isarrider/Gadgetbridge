@@ -673,21 +673,11 @@ public class GB {
      */
     @Deprecated
     public static void updateTransferNotification(CharSequence title, CharSequence text, boolean ongoing, int percentage, Context context) {
-        updateTransferNotification(null, title, text, ongoing, percentage, context);
-    }
-
-    /**
-     * Several transfers can run at the same time. Those with a different tag have their own notification.
-     *
-     * @param tag for example the address of the device, or null for the notification that all others share
-     */
-    public static void updateTransferNotification(@Nullable final String tag, final CharSequence title, final CharSequence text,
-                                                  final boolean ongoing, final int percentage, final Context context) {
         if (percentage == 100) {
-            removeNotification(tag, NOTIFICATION_ID_TRANSFER, context);
+            removeNotification(NOTIFICATION_ID_TRANSFER, context);
         } else {
-            final Notification notification = createTransferNotification(title, text, ongoing, percentage, context);
-            notify(tag, NOTIFICATION_ID_TRANSFER, notification, context);
+            Notification notification = createTransferNotification(title, text, ongoing, percentage, context);
+            notify(NOTIFICATION_ID_TRANSFER, notification, context);
         }
     }
 
