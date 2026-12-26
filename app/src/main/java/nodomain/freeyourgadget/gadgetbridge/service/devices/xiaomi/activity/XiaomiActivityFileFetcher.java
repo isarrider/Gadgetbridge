@@ -237,7 +237,9 @@ public class XiaomiActivityFileFetcher {
             final XiaomiSupport support = mHealthService.getSupport();
             final Context context = support.getContext();
             final TransferStats currentStats = stats;
-            final GBProgressNotification newNotification = new GBProgressNotification(context, GB.NOTIFICATION_CHANNEL_ID_TRANSFER);
+            final GBProgressNotification newNotification = new GBProgressNotification(
+                    context, GB.NOTIFICATION_CHANNEL_ID_TRANSFER, support.getDevice().getAliasOrName()
+            );
             newNotification.start(
                     R.string.busy_task_fetch_activity_data, 0, 0,
                     (progress, size) -> TransferDetails.getProgress(context, currentStats)
