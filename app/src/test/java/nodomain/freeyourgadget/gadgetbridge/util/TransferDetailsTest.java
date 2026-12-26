@@ -43,9 +43,10 @@ public class TransferDetailsTest extends TestBase {
         stats.announce(1, 101, 0);
         stats.startFile(1);
         stats.addChunk(50_000, 1, 1, 2000);
+        stats.endFile(true);
         stats.startFile(1);
         stats.addChunk(50_000, 1, complete ? 1 : 2, 4000);
-        stats.endFile(false);
+        stats.endFile(complete);
     }
 
     @Test
@@ -57,6 +58,7 @@ public class TransferDetailsTest extends TestBase {
 
         stats.startFile(1);
         stats.addChunk(50_000, 1, 1, 2000);
+        stats.endFile(true);
         final String progress = TransferDetails.getProgress(getContext(), stats);
         assertTrue(progress, progress.startsWith("File 1 of 2, "));
         assertTrue(progress, progress.endsWith(", 200 kbit/s, about 00:02 left"));

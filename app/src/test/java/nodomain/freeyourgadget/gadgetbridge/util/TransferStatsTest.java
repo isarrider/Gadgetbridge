@@ -30,6 +30,7 @@ public class TransferStatsTest {
     private void receive(final int kind, final int bytes, final long nowMillis) {
         stats.startFile(kind);
         stats.addChunk(bytes, 1, 1, nowMillis);
+        stats.endFile(true);
     }
 
     @Test
@@ -135,6 +136,21 @@ public class TransferStatsTest {
         stats.addChunk(500, 2, 2, 5300);
         assertEquals(2, stats.getEndedFiles());
         assertEquals(1, stats.getFailedFiles());
+    }
+
+    /** For example with a wrong checksum. */
+    @Test
+    public void damagedFilesCountAsFailed() {
+        stats.announce(DETAILS, 1, 0);
+        stats.announce(DETAILS, 1, 0);
+        receive(DETAILS, 1000, 100);
+        stats.startFile(DETAILS);
+        stats.addChunk(700, 1, 1, 200);
+        stats.endFile(false);
+
+        assertEquals(2, stats.getEndedFiles());
+        assertEquals(1, stats.getFailedFiles());
+        assertEquals(1700, stats.getBytes());
     }
 
     /** Numbers of a real Smart Band 9 Active: 43 files with about 2.9 kB in 12 seconds. */
