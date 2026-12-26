@@ -636,7 +636,9 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
 
     private boolean remindersEqual(final Reminder reminder1, final Reminder reminder2) {
         return Objects.equals(reminder1.getMessage(), reminder2.getMessage()) &&
-                Objects.equals(reminder1.getDate(), reminder2.getDate()) &&
+                // Not the milliseconds, since those in the database can be random: from the time when the reminder was
+                // created, or from older versions, which stored the current ones for each reminder from the watch
+                reminder1.getDate().getTime() / 1000L == reminder2.getDate().getTime() / 1000L &&
                 reminder1.getRepetition() == reminder2.getRepetition();
     }
 
