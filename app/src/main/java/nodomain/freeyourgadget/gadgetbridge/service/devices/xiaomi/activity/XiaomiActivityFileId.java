@@ -123,6 +123,17 @@ public class XiaomiActivityFileId implements Comparable<XiaomiActivityFileId> {
         return new XiaomiActivityFileId(new Date(ts * 1000L), tz, type, subtype, detailType, version);
     }
 
+    @Override
+    public boolean equals(final Object o) {
+        // All of the ID is in these bytes
+        return this == o || o instanceof XiaomiActivityFileId other && Arrays.equals(toBytes(), other.toBytes());
+    }
+
+    @Override
+    public int hashCode() {
+        return Arrays.hashCode(toBytes());
+    }
+
     @NonNull
     @Override
     public String toString() {
