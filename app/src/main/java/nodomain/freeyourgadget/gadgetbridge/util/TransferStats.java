@@ -81,6 +81,8 @@ public class TransferStats {
     }
 
     /**
+     * Does not end the file after the last chunk, since the caller has to check it first.
+     *
      * @param num   number of this chunk, starting at 1
      * @param total number of chunks of the file
      */
@@ -99,12 +101,9 @@ public class TransferStats {
         if (num > 0) {
             currentTotalBytes = currentBytes * Math.max(num, total) / num;
         }
-        if (num == total) {
-            endFile(true);
-        }
     }
 
-    /** Ends the current file, if any. Files that did not arrive completely count as failed. */
+    /** Ends the current file, if any. Files that did not arrive completely, or with errors, count as failed. */
     public synchronized void endFile(final boolean complete) {
         if (current == null) {
             return;

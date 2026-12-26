@@ -131,6 +131,7 @@ public class XiaomiActivityFileFetcher {
 
         if (data.length < 13) {
             LOG.warn("Activity data length of {} is too short", data.length);
+            stats.endFile(false);
             // FIXME this may mess up the order.. maybe we should just abort
             triggerNextFetch();
             return;
@@ -145,10 +146,13 @@ public class XiaomiActivityFileFetcher {
                     String.format("%08X", arrCrc32),
                     String.format("%08X", expectedCrc32)
             );
+            stats.endFile(false);
             // FIXME this may mess up the order.. maybe we should just abort
             triggerNextFetch();
             return;
         }
+
+        stats.endFile(true);
 
         if (data[7] != 0) {
             LOG.warn(
