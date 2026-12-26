@@ -91,6 +91,8 @@ public final class XiaomiPreferences {
                 date.getYear(), date.getMonth() - 1, date.getDay(),
                 time.getHour(), time.getMinute(), time.getSecond()
         );
+        // Otherwise, it keeps the milliseconds of the current time, and the result is a different one each time
+        calendar.set(Calendar.MILLISECOND, time.getMillisecond());
 
         return calendar.getTime();
     }
