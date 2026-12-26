@@ -132,6 +132,13 @@ public class TransferStats {
         currentTotalBytes = -1;
     }
 
+    /** Forgets the current file, if any. For files that will be transferred again, so they are not counted twice. */
+    public synchronized void cancelFile() {
+        current = null;
+        currentBytes = 0;
+        currentTotalBytes = -1;
+    }
+
     public synchronized int getFiles() {
         return files;
     }

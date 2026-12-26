@@ -92,6 +92,12 @@ public class MiBand9ActiveCoordinator extends XiaomiCoordinator {
     }
 
     @Override
+    public boolean supportsFetchingFilesTogether() {
+        // Seen in a log of Mi Fitness, which asked for up to 45 files
+        return true;
+    }
+
+    @Override
     public Size getScreenSize() {
         return new Size(172, 320);
     }

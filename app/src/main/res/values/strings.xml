@@ -1397,6 +1397,8 @@
     <string name="xiaomi_send_sleep_result_summary">After each transfer of activity data, send the sleep of today back to the device, so that it can show it</string>
     <string name="xiaomi_reuse_finished_files_title">Shorter transfers</string>
     <string name="xiaomi_reuse_finished_files_summary">Don\'t transfer data again that is already on the phone and doesn\'t change any more. For devices that keep their data after a transfer.</string>
+    <string name="xiaomi_fetch_files_together_title">Faster transfers</string>
+    <string name="xiaomi_fetch_files_together_summary">Ask the device for all activity data at once, instead of one file after the other</string>
     <string name="xiaomi_log_password_title">Write the password to the log</string>
     <string name="xiaomi_log_password_summary">To look up a forgotten password of the device. Don\'t share the log while this is on.</string>
     <string name="pref_title_keep_data_on_device">Keep activity data on device</string>

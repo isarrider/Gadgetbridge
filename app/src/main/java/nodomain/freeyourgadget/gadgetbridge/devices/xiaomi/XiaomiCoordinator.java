@@ -711,6 +711,13 @@ public abstract class XiaomiCoordinator extends AbstractBLEDeviceCoordinator {
                 R.xml.devicesettings_xiaomi_log_password
         );
 
+        if (supportsFetchingFilesTogether()) {
+            deviceSpecificSettings.addSubScreen(
+                    DeviceSpecificSettingsScreen.DEVELOPER,
+                    R.xml.devicesettings_xiaomi_fetch_files_together
+            );
+        }
+
         return deviceSpecificSettings;
     }
 
@@ -843,6 +850,11 @@ public abstract class XiaomiCoordinator extends AbstractBLEDeviceCoordinator {
 
     /** Whether the device keeps its activity data after it was acked, and sends all of it again each time. */
     public boolean keepsActivityDataAfterSync() {
+        return false;
+    }
+
+    /** Whether the device can be asked for several activity files at once. This is much faster. */
+    public boolean supportsFetchingFilesTogether() {
         return false;
     }
 }
