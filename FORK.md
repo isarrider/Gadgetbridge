@@ -21,7 +21,7 @@ Each change has its own branch, based on the official `master`.
 | [Heart rate and SpO₂ during sleep](#heart-rate-and-spo-during-sleep) | `xiaomi-sleep-vitals`, `xiaomi-sleep-value-times` | Planned |
 | [Active minutes](#active-minutes) | `xiaomi-activity-intensity`, `xiaomi-unknown-minute-value` | Planned |
 | [Small fixes](#small-fixes) | `xiaomi-small-fixes`, `xiaomi-manual-heart-rate`, `xiaomi-password-not-in-log` | Partly submitted: heart rates measured by hand as [#7735](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7735), password in the log as [#7739](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7739) |
-| [Reminders](#reminders) | `xiaomi-reminders-unchanged`, `xiaomi-weekly-reminders` | Planned |
+| [Reminders](#reminders) | `xiaomi-reminders-unchanged`, `xiaomi-weekly-reminders` | Partly submitted: unchanged reminders as [#7743](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7743). The weekday needs a test on a watch with reminders first. |
 | [Event log](#event-log) | `xiaomi-event-log`, `xiaomi-event-log-request` | Not decided |
 | [Sleep on the band](#sleep-on-the-band) | `xiaomi-sleep-result`, `xiaomi-sleep-result-timezone` | Not decided |
 | [Guided test](#guided-test) | `xiaomi-band-feature-test`, `xiaomi-band-test-choose-band` | Stays in this fork |
