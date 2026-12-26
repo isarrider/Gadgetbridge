@@ -43,6 +43,7 @@ import nodomain.freeyourgadget.gadgetbridge.entities.HeartPulseSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.User;
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericRespiratoryRateSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiManualSample;
+import nodomain.freeyourgadget.gadgetbridge.entities.GenericRespiratoryRateSampleDao;
 import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiSleepStageSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiSleepTimeSample;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
@@ -184,6 +185,9 @@ public class SleepDetailsParser extends XiaomiActivityParser {
         final List<XiaomiSleepStageSample> stages = new ArrayList<>();
         final List<HeartPulseSample> heartPulseSamples = new ArrayList<>();
         final List<GenericRespiratoryRateSample> respiratoryRateSamples = new ArrayList<>();
+        final HeartbeatIntervals heartbeats = new HeartbeatIntervals();
+        long wrongRespiratoryRatesFrom = -1;
+        long wrongRespiratoryRatesTo = -1;
         LOG.debug("Sleep stage packets from offset {}", Integer.toHexString(buf.position()));
 
         // Do not crash if we face a buffer underflow, as the next parsing is not 100% fool-proof,
@@ -227,6 +231,8 @@ public class SleepDetailsParser extends XiaomiActivityParser {
 
                 if (type == 1) {
                     // RR intervals: https://en.wikipedia.org/wiki/RR_interval
+                    heartbeats.add(ts, data);
+
                     // add first heartbeat before intervals, if necessary
                     if (Math.abs(lastHeartPulseTimestamp - ts) > 30000) {  // 30 seconds
                         // we drifted too far from RTC timestamp, or this is the very first sample:
@@ -298,42 +304,16 @@ public class SleepDetailsParser extends XiaomiActivityParser {
                         currentTime += offsetMinutes * 60000;
                     }
                 } else if (type == 0xa) {
-                    // Per-sample sleep readouts: 4 bytes per record.
-                    //   off 0  u8  motion intensity or PPG amplitude (range 0..254, mean ~116)
-                    //   off 1  u8  breathing rate in brpm (only slot used)
-                    //   off 2  u8  noisy PPG-derived value; looks like a raw instantaneous
-                    //              estimate used internally for the brpm calculation, not
-                    //              a usable HR readout - persisting would add noise without resolution
-                    //   off 3  u8  quality flag (observed: 0 dominant, 16 / 32 frequent, 1 / 17 rare)
-                    // Packets emit every 10 minutes and `ts` is in nanoseconds (not seconds).
-                    // The N records in a packet are distributed across the 10-min window
-                    // ending at the packet's `ts`; sub-minute timestamps are not embedded,
-                    // so records are spaced evenly across that window.
-                    final int recordCount = dataLen / 4;
-                    if (recordCount > 0) {
-                        final long packetEndMs = Math.round(ts / 1_000_000.0);
-                        final long windowMs = 10L * 60L * 1000L;
-                        final long windowStartMs = packetEndMs - windowMs;
-                        for (int i = 0; i < recordCount; i++) {
-                            dataBuf.get(); // slot 0 (motion/amplitude) - see comment above
-                            final int rate = dataBuf.get() & 0xff;
-                            dataBuf.get(); // slot 2 (noisy PPG-derived value) - see comment above
-                            dataBuf.get(); // slot 3 (quality flag) - see comment above
-
-                            // Skip implausible values: brpm must be in 1..40 to count as a real reading.
-                            if (rate < 1 || rate > 40) {
-                                continue;
-                            }
-
-                            final long recordTs = windowStartMs
-                                    + ((long) (i + 1) * windowMs) / (recordCount + 1);
-
-                            final GenericRespiratoryRateSample rrSample = new GenericRespiratoryRateSample();
-                            rrSample.setTimestamp(recordTs);
-                            rrSample.setRespiratoryRate(rate);
-                            respiratoryRateSamples.add(rrSample);
-                        }
+                    // The movements in 10 minutes, with 4 bytes for each:
+                    //   byte 0, and bits 4 to 7 of byte 3: second of the start
+                    //   byte 1: length in seconds
+                    //   byte 2: probably the strength
+                    // Older versions took the length for the breathing rate, at times in the 10 minutes before ts
+                    final long packetMillis = Math.round(ts / 1_000_000.0);
+                    if (wrongRespiratoryRatesFrom < 0) {
+                        wrongRespiratoryRatesFrom = packetMillis - 10 * 60 * 1000L;
                     }
+                    wrongRespiratoryRatesTo = packetMillis;
                 } else if (type == 0x65) {
                     // Sentinel/manifest packet. Appears exactly once per file. Body is
                     // consistently the 4-byte sequence `01 02 07 04` across all sampled v5 files.
@@ -343,6 +323,13 @@ public class SleepDetailsParser extends XiaomiActivityParser {
         } catch (final BufferUnderflowException e) {
             LOG.warn("Buffer underflow while parsing sleep stages...", e);
             stagesParseFailed = true;
+        }
+
+        for (final SleepBreathingRate.Sample rate : SleepBreathingRate.calculate(heartbeats)) {
+            final GenericRespiratoryRateSample rrSample = new GenericRespiratoryRateSample();
+            rrSample.setTimestamp(rate.millis);
+            rrSample.setRespiratoryRate(rate.rate);
+            respiratoryRateSamples.add(rrSample);
         }
 
         if (summaries.isEmpty()) {
@@ -422,11 +409,20 @@ public class SleepDetailsParser extends XiaomiActivityParser {
             persistSuccess = false;
         }
 
-        if (!respiratoryRateSamples.isEmpty()) {
+        if (!respiratoryRateSamples.isEmpty() || wrongRespiratoryRatesFrom >= 0) {
             try (DBHandler handler = GBApplication.acquireDB()) {
                 final DaoSession session = handler.getDaoSession();
-                new GenericRespiratoryRateSampleProvider(gbDevice, session)
-                        .persistSamples(respiratoryRateSamples, context);
+                final GenericRespiratoryRateSampleProvider sampleProvider = new GenericRespiratoryRateSampleProvider(gbDevice, session);
+                if (wrongRespiratoryRatesFrom >= 0) {
+                    sampleProvider.getSampleDao().queryBuilder()
+                            .where(
+                                    GenericRespiratoryRateSampleDao.Properties.DeviceId.eq(DBHelper.getDevice(gbDevice, session).getId()),
+                                    GenericRespiratoryRateSampleDao.Properties.Timestamp.between(wrongRespiratoryRatesFrom, wrongRespiratoryRatesTo)
+                            )
+                            .buildDelete()
+                            .executeDeleteWithoutDetachingEntities();
+                }
+                sampleProvider.persistSamples(respiratoryRateSamples, context);
             } catch (final Exception e) {
                 LOG.error("Error acquiring db for sleep respiratory rate samples", e);
                 persistSuccess = false;
