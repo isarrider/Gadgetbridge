@@ -103,6 +103,10 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
     private final Map<Integer, Alarm> watchAlarms = new HashMap<>();
     private final Map<String, Reminder> watchReminders = new HashMap<>();
 
+    // IDs of the weekly reminders which are not set to the weekday of their date on the watch. Older versions
+    // sent wrong ones, so these need to be sent again even if nothing else changed.
+    private final Set<String> remindersOnWrongWeekday = new HashSet<>();
+
     private int pendingAlarmAcks = 0;
     private int pendingReminderAcks = 0;
 
@@ -194,6 +198,7 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
         getSupport().evaluateGBDeviceEvent(eventUpdatePreferences);
 
         watchReminders.clear();
+        remindersOnWrongWeekday.clear();
         for (final var reminder : reminders.getReminderList()) {
             final var gbReminder = new nodomain.freeyourgadget.gadgetbridge.entities.Reminder();
             gbReminder.setReminderId(REMINDER_DB_PREFIX + reminder.getId());
@@ -206,7 +211,10 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
                     break;
                 case REPETITION_WEEKLY:
                     gbReminder.setRepetition(Reminder.EVERY_WEEK);
-                    // TODO support for weekly repeat flags reminder.getReminderDetails().getRepeatFlags()
+                    // TODO support for more than one day in the repeat flags
+                    if ((reminder.getReminderDetails().getRepeatFlags() & getWeekdayFlag(gbReminder.getDate())) == 0) {
+                        remindersOnWrongWeekday.add(gbReminder.getReminderId());
+                    }
                     break;
                 case REPETITION_MONTHLY:
                     gbReminder.setRepetition(Reminder.EVERY_MONTH);
@@ -305,7 +313,8 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
             if (reminder.getReminderId().startsWith(REMINDER_DB_PREFIX) && watchReminders.containsKey(reminder.getReminderId())) {
                 // Update reminder on the watch if needed
                 final Reminder watchReminder = watchReminders.get(reminder.getReminderId());
-                if (watchReminder != null && remindersEqual(reminder, watchReminder)) {
+                if (watchReminder != null && remindersEqual(reminder, watchReminder)
+                        && !remindersOnWrongWeekday.contains(reminder.getReminderId())) {
                     LOG.debug("Reminder {} is already up-to-date on watch", watchReminder.getReminderId());
                     continue;
                 }
@@ -338,7 +347,7 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
                     break;
                 case Reminder.EVERY_WEEK:
                     reminderDetails.setRepeatMode(REPETITION_WEEKLY);
-                    reminderDetails.setRepeatFlags((reminderTime.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1);
+                    reminderDetails.setRepeatFlags(getWeekdayFlag(reminder.getDate()));
                     break;
                 case Reminder.EVERY_MONTH:
                     reminderDetails.setRepeatMode(REPETITION_MONTHLY);
@@ -358,6 +367,7 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
                 // update existing alarm
                 LOG.debug("Update reminder {}", reminder.getReminderId());
                 watchReminders.put(reminder.getReminderId(), reminder);
+                remindersOnWrongWeekday.remove(reminder.getReminderId());
                 schedule.setEditReminder(
                         ReminderInfo.newBuilder()
                                 .setId(Integer.parseInt(reminder.getReminderId().replace(REMINDER_DB_PREFIX, "")))
@@ -612,6 +622,16 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
                 alarm1.getHour() == alarm2.getHour() &&
                 alarm1.getMinute() == alarm2.getMinute() &&
                 alarm1.getRepetition() == alarm2.getRepetition();
+    }
+
+    /**
+     * The flag for the weekday of a reminder. The same as for alarms: one bit for each day, from 1 for Monday to 64 for
+     * Sunday. In UTC, as the date and time that are sent to the watch.
+     */
+    private static int getWeekdayFlag(final Date date) {
+        final Calendar calendar = GregorianCalendar.getInstance(TimeZone.getTimeZone("UTC"));
+        calendar.setTime(date);
+        return 1 << ((calendar.get(Calendar.DAY_OF_WEEK) + 5) % 7);
     }
 
     private boolean remindersEqual(final Reminder reminder1, final Reminder reminder2) {
