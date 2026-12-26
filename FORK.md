@@ -20,6 +20,7 @@ Each change has its own branch, based on the official `master`.
 | [Time right after connecting](#time-right-after-connecting) | `xiaomi-first-commands` | Planned, as part of #7718 |
 | [Heart rate and SpO₂ during sleep](#heart-rate-and-spo-during-sleep) | `xiaomi-sleep-heart-rate-spo2` (for the official project), `xiaomi-sleep-vitals`, `xiaomi-sleep-value-times` | Prepared, but probably not worth it, see below |
 | [Breathing rate and heart rate variability during sleep](#breathing-rate-and-heart-rate-variability-during-sleep) | `xiaomi-sleep-breathing-rate`, `xiaomi-sleep-hrv`, together in `sleep-heartbeats` | Prepared, needs a test |
+| [Settings for SpO₂ and alerts](#settings-for-spo-and-alerts) | `xiaomi-settings-without-stress` | Prepared, needs a test |
 | [Active minutes](#active-minutes) | `xiaomi-active-minutes` (for the official project), `xiaomi-activity-intensity`, `xiaomi-unknown-minute-value` | Prepared, being tested |
 | [Small fixes](#small-fixes) | `xiaomi-small-fixes`, `xiaomi-manual-heart-rate`, `xiaomi-password-not-in-log` | Partly submitted: heart rates measured by hand as [#7735](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7735), password in the log as [#7739](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7739). Hidden charts prepared in `band-9-active-empty-charts`. |
 | [Reminders](#reminders) | `xiaomi-reminders-unchanged`, `xiaomi-weekly-reminders` | Partly submitted: unchanged reminders as [#7743](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7743). The weekday needs a test on a watch with reminders first. |
@@ -105,9 +106,18 @@ During sleep, the band sends the intervals between single heartbeats. They were 
 - **Heart rate variability (HRV):** new, in the existing chart of the app. It needs about a week of nights before the
   chart can say what is normal.
 
-Both probably need the breathing score. The app has no switch for it with this band yet, but the band has one: Sleep >
-Set > Breathing score. They are estimates and not meant for
+The single heartbeats are no longer stored, since nothing else uses them and they need a lot of space
+(`sleep-without-single-heartbeats`, stays in this fork).
+
+Both probably need the breathing score. It can be turned on in the [settings](#settings-for-spo-and-alerts), or on the band:
+Sleep > Set > Breathing score. They are estimates and not meant for
 medical use. How it works is in [BAND-9-ACTIVE.md](BAND-9-ACTIVE.md#packets-in-the-sleep-files).
+
+### Settings for SpO₂ and alerts
+
+The settings for the breathing score, SpO₂ all day and its alert, and the alerts for a high or low heart rate were missing
+with the Smart Band 9 Active. They were only shown if a device also reports settings for stress, which this band doesn't.
+Now only the stress settings are hidden.
 
 ### Active minutes
 
