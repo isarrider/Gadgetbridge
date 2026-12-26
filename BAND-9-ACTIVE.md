@@ -39,8 +39,8 @@ second while the view is open, so it goes on by itself.
 
 | # | Bug | Effect | Source | Fix |
 |---|---|---|---|---|
-| B11 | Weekly reminders send the number of the weekday (3 for Wednesday) where alarms use one bit for each day (4) | Wednesday would become Monday and Tuesday. Only Monday and Tuesday are right. | Code, not tested on a device | Open |
-| B12 | `XiaomiPreferences.toDate` keeps the milliseconds of the current time | Unchanged reminders are sent again each time | Code, reproduced | Open |
+| B11 | Weekly reminders send the number of the weekday (3 for Wednesday) where alarms use one bit for each day (4) | If the watch reads bits, Wednesday would become Monday and Tuesday. Only Monday and Tuesday are right. Doesn't affect this band, it has no reminders. | Code, not tested on a device | Fixed in `xiaomi-weekly-reminders` |
+| B12 | `XiaomiPreferences.toDate` keeps the milliseconds of the current time | When one reminder is changed, all others are sent again too. Doesn't affect this band, it has no reminders. | Code, reproduced in a test | Fixed in `xiaomi-reminders-unchanged` |
 | B13 | The calendar sync sends 51 events instead of 50 | Probably none | Code, reproduced | `xiaomi-small-fixes` |
 
 ## Commands
