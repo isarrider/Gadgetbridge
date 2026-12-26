@@ -49,6 +49,8 @@ public class LastTransfer {
     /// When it was finished
     private final long timestampMillis;
     private final long bytes;
+    /// With the files that did not have to be transferred, since the phone already has them
+    private final long storedBytes;
     private final long durationMillis;
     private final long bitsPerSecond;
     private final int files;
@@ -59,8 +61,16 @@ public class LastTransfer {
 
     LastTransfer(final long timestampMillis, final long bytes, final long durationMillis, final long bitsPerSecond,
                  final int files, final int failedFiles, final int days, final boolean isEverything) {
+        this(timestampMillis, bytes, bytes, durationMillis, bitsPerSecond, files, failedFiles, days, isEverything);
+    }
+
+    /** @param files including those that did not have to be transferred */
+    private LastTransfer(final long timestampMillis, final long bytes, final long storedBytes, final long durationMillis,
+                         final long bitsPerSecond, final int files, final int failedFiles, final int days,
+                         final boolean isEverything) {
         this.timestampMillis = timestampMillis;
         this.bytes = bytes;
+        this.storedBytes = storedBytes;
         this.durationMillis = durationMillis;
         this.bitsPerSecond = bitsPerSecond;
         this.files = files;
@@ -71,8 +81,8 @@ public class LastTransfer {
 
     static LastTransfer of(final TransferStats stats, final long timestampMillis, final boolean isEverything) {
         return new LastTransfer(
-                timestampMillis, stats.getBytes(), stats.getDurationMillis(), stats.getBitsPerSecond(),
-                stats.getFiles(), stats.getFailedFiles(), stats.getDays(), isEverything
+                timestampMillis, stats.getBytes(), stats.getStoredBytes(), stats.getDurationMillis(), stats.getBitsPerSecond(),
+                stats.getStoredFiles(), stats.getFailedFiles(), stats.getDays(), isEverything
         );
     }
 
@@ -87,7 +97,7 @@ public class LastTransfer {
         try {
             final JSONObject json = new JSONObject(stored);
             return new LastTransfer(
-                    json.getLong("timestamp"), json.getLong("bytes"), json.getLong("duration"), json.getLong("bitrate"),
+                    json.getLong("timestamp"), json.getLong("bytes"), json.optLong("stored", json.getLong("bytes")), json.getLong("duration"), json.getLong("bitrate"),
                     json.getInt("files"), json.getInt("failed"), json.getInt("days"), json.optBoolean("everything", true)
             );
         } catch (final JSONException e) {
@@ -101,6 +111,7 @@ public class LastTransfer {
             final String json = new JSONObject()
                     .put("timestamp", timestampMillis)
                     .put("bytes", bytes)
+                    .put("stored", storedBytes)
                     .put("duration", durationMillis)
                     .put("bitrate", bitsPerSecond)
                     .put("files", files)
@@ -142,7 +153,7 @@ public class LastTransfer {
                     context.getString(
                             // Files that did not arrive are still on the device, and their size is unknown
                             failedFiles > 0 ? R.string.transfer_stored_at_least : R.string.transfer_stored,
-                            size, files, days
+                            Formatter.formatShortFileSize(context, storedBytes), files, days
                     )
             ));
         }

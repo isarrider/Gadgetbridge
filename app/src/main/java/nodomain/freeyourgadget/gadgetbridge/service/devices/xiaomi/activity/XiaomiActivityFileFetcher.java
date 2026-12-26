@@ -23,6 +23,7 @@ import android.os.SystemClock;
 import android.text.format.DateUtils;
 
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,11 +33,14 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.PriorityQueue;
 import java.util.Queue;
+import java.util.Set;
 import java.util.TimeZone;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -78,15 +82,29 @@ public class XiaomiActivityFileFetcher {
 
     private final Handler timeoutHandler = new Handler(Looper.getMainLooper());
 
+    /// Loaded with the first transfer, since the device is not known before
+    @Nullable
+    private FinishedActivityFiles finishedFiles;
+    /// The files of the running transfer that were read from the phone instead
+    private final Set<XiaomiActivityFileId> reusedFiles = new HashSet<>();
+    /// Whether the device was asked for a file and did not send all of it yet
+    private boolean isWaitingForFile = false;
+
     public XiaomiActivityFileFetcher(final XiaomiHealthService healthService) {
         this.mHealthService = healthService;
     }
 
     public void dispose() {
         clearTimeout();
+        isWaitingForFile = false;
         awaitingPastResponse = false;
         queueHeld.set(false);
         finishNotification();
+    }
+
+    @VisibleForTesting
+    protected long getCurrentMillis() {
+        return System.currentTimeMillis();
     }
 
     private void clearTimeout() {
@@ -126,6 +144,7 @@ public class XiaomiActivityFileFetcher {
             return;
         }
 
+        isWaitingForFile = false;
         final byte[] data = mBuffer.toByteArray();
         mBuffer = new ByteArrayOutputStream();
 
@@ -165,7 +184,21 @@ public class XiaomiActivityFileFetcher {
         final XiaomiActivityFileId fileId = XiaomiActivityFileId.from(fileIdBytes);
 
         dumpBytesToExternalStorage(fileId, data);
+        getFinishedFiles().onReceived(fileId, data, getCurrentMillis());
 
+        handleFile(fileId, data);
+        triggerNextFetch();
+    }
+
+    private FinishedActivityFiles getFinishedFiles() {
+        if (finishedFiles == null) {
+            finishedFiles = new FinishedActivityFiles(mHealthService.getSupport().getDevice());
+        }
+        return finishedFiles;
+    }
+
+    /** Reads the data of a complete file with a valid checksum, no matter if it comes from the device or from the phone. */
+    private void handleFile(final XiaomiActivityFileId fileId, final byte[] data) {
         if (!XiaomiPreferences.keepActivityDataOnDevice(mHealthService.getSupport().getDevice())) {
             LOG.debug("Acking recorded data {}", fileId);
             // TODO is this too early?
@@ -175,7 +208,6 @@ public class XiaomiActivityFileFetcher {
         final XiaomiActivityParser activityParser = XiaomiActivityParser.create(fileId, mHealthService.getSupport().getContext());
         if (activityParser == null) {
             LOG.warn("Failed to find parser for {}", fileId);
-            triggerNextFetch();
             return;
         }
 
@@ -192,8 +224,50 @@ public class XiaomiActivityFileFetcher {
         } catch (final Exception ex) {
             LOG.error("Exception while parsing {}", fileId, ex);
         }
+    }
 
-        triggerNextFetch();
+    /**
+     * Handles the files that the phone already has and that don't change any more, see {@link FinishedActivityFiles}.
+     *
+     * @return the files that have to be transferred
+     */
+    private List<XiaomiActivityFileId> reuseFinishedFiles(final List<XiaomiActivityFileId> fileIds) {
+        final GBDevice device = mHealthService.getSupport().getDevice();
+        // The others delete a file once they know that it arrived, so they don't send it again anyway
+        if (!keepsFiles(device) || !XiaomiPreferences.reuseFinishedFiles(device)) {
+            return fileIds;
+        }
+
+        // This runs on the thread that also receives the data, so a file that arrives meanwhile has to wait
+        final boolean wasWaiting = isWaitingForFile;
+        if (wasWaiting) {
+            clearTimeout();
+        }
+        final List<XiaomiActivityFileId> remaining = new ArrayList<>();
+        for (final XiaomiActivityFileId fileId : fileIds) {
+            if (reusedFiles.contains(fileId)) {
+                continue;
+            }
+            final byte[] data = getFinishedFiles().read(fileId, getRawFile(device, fileId), getCurrentMillis());
+            if (data == null) {
+                remaining.add(fileId);
+                continue;
+            }
+            LOG.debug("Reading {} from the phone", fileId);
+            reusedFiles.add(fileId);
+            stats.addReusedFile(getLocalDay(fileId), data.length);
+            handleFile(fileId, data);
+        }
+        if (wasWaiting) {
+            setTimeout();
+        }
+        return remaining;
+    }
+
+    /** Whether the device keeps its files after a transfer, and sends all of them each time. */
+    private static boolean keepsFiles(final GBDevice device) {
+        return XiaomiPreferences.keepActivityDataOnDevice(device)
+                || ((XiaomiCoordinator) device.getDeviceCoordinator()).keepsActivityDataAfterSync();
     }
 
     public void setAwaitingPastResponse(final boolean awaiting) {
@@ -225,10 +299,11 @@ public class XiaomiActivityFileFetcher {
     public void fetch(final List<XiaomiActivityFileId> fileIds) {
         if (!isFetching) {
             stats = new TransferStats();
+            reusedFiles.clear();
         }
 
         // #4305 - ensure unique files
-        for (final XiaomiActivityFileId fileId : fileIds) {
+        for (final XiaomiActivityFileId fileId : reuseFinishedFiles(fileIds)) {
             if (!mFetchQueue.contains(fileId)) {
                 mFetchQueue.add(fileId);
                 stats.announce(getKind(fileId), getLocalDay(fileId), SystemClock.elapsedRealtime());
@@ -259,6 +334,7 @@ public class XiaomiActivityFileFetcher {
 
     private void triggerNextFetch() {
         clearTimeout();
+        isWaitingForFile = false;
         mBuffer = new ByteArrayOutputStream();
 
         final XiaomiActivityFileId fileId = mFetchQueue.poll();
@@ -276,6 +352,7 @@ public class XiaomiActivityFileFetcher {
         LOG.debug("Triggering next fetch for: {}", fileId);
 
         setTimeout();
+        isWaitingForFile = true;
 
         stats.startFile(getKind(fileId));
         mHealthService.requestRecordedData(fileId);
@@ -322,13 +399,11 @@ public class XiaomiActivityFileFetcher {
         final TransferStats stats = this.stats;
         final GBDevice device = mHealthService.getSupport().getDevice();
         LOG.info(
-                "Transfer finished: {} files ({} failed) from {} days, {} bytes in {} ms, {} bit/s",
-                stats.getFiles(), stats.getFailedFiles(), stats.getDays(),
+                "Transfer finished: {} files ({} failed) and {} from the phone, from {} days, {} bytes in {} ms, {} bit/s",
+                stats.getFiles(), stats.getFailedFiles(), stats.getReusedFiles(), stats.getDays(),
                 stats.getBytes(), stats.getDurationMillis(), stats.getBitsPerSecond()
         );
-        final boolean isEverything = XiaomiPreferences.keepActivityDataOnDevice(device)
-                || ((XiaomiCoordinator) device.getDeviceCoordinator()).keepsActivityDataAfterSync();
-        TransferDetails.show(mHealthService.getSupport().getContext(), device, stats, isEverything);
+        TransferDetails.show(mHealthService.getSupport().getContext(), device, stats, keepsFiles(device));
     }
 
     @Nullable
