@@ -24,7 +24,6 @@ import androidx.annotation.NonNull;
 
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
-import nodomain.freeyourgadget.gadgetbridge.model.GenericItem;
 
 /** The texts for a transfer, for the notification and for the details of the device. */
 public final class TransferDetails {
@@ -53,7 +52,7 @@ public final class TransferDetails {
     }
 
     /**
-     * Shows a finished transfer in the details of the device, until the next one.
+     * Shows a finished transfer in the details of the device, until the next one, also after a restart of the app.
      *
      * @param isEverything whether the device keeps its data after a transfer and sends all of it each time, so that the
      *                     transfer also tells how much is stored on it
@@ -66,31 +65,13 @@ public final class TransferDetails {
             return;
         }
 
-        final String size = Formatter.formatShortFileSize(context, stats.getBytes());
-        device.addDeviceInfo(new GenericItem(
-                context.getString(R.string.transfer_last_title),
-                context.getString(
-                        R.string.transfer_last,
-                        size,
-                        formatDuration(stats.getDurationMillis()),
-                        Math.round(Math.max(0, stats.getBitsPerSecond()) / 1000f)
-                )
-        ));
-
-        if (isEverything) {
-            device.addDeviceInfo(new GenericItem(
-                    context.getString(R.string.transfer_stored_title),
-                    context.getString(
-                            // Files that did not arrive are still on the device, and their size is unknown
-                            stats.getFailedFiles() > 0 ? R.string.transfer_stored_at_least : R.string.transfer_stored,
-                            size, stats.getFiles(), stats.getDays()
-                    )
-            ));
-        }
+        final LastTransfer lastTransfer = LastTransfer.of(stats, System.currentTimeMillis(), isEverything);
+        lastTransfer.save(device);
+        lastTransfer.show(context, device);
     }
 
     /** Rounded up, so that it doesn't show 0 seconds while there is still something to do. */
-    private static String formatDuration(final long millis) {
+    static String formatDuration(final long millis) {
         return DateUtils.formatElapsedTime((millis + 999) / 1000);
     }
 }

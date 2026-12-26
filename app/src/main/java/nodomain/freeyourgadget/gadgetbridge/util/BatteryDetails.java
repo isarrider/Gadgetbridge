@@ -17,6 +17,7 @@
 package nodomain.freeyourgadget.gadgetbridge.util;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.text.format.DateUtils;
 
 import androidx.annotation.NonNull;
@@ -24,6 +25,7 @@ import androidx.annotation.Nullable;
 
 import java.util.Calendar;
 
+import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.devices.BatteryLevelProvider;
 import nodomain.freeyourgadget.gadgetbridge.entities.BatteryLevel;
@@ -40,6 +42,10 @@ import nodomain.freeyourgadget.gadgetbridge.model.GenericItem;
 public final class BatteryDetails {
     /** Older levels are not used, even if the last charge is not known. */
     private static final long MAX_HISTORY_MILLIS = 30 * DateUtils.DAY_IN_MILLIS;
+
+    static final String PREF_LAST_CHARGE = "last_charge";
+    /** From the time when this was only for Xiaomi. */
+    private static final String PREF_LAST_CHARGE_OLD = "xiaomi_last_charge";
 
     private BatteryDetails() {
         // util class
@@ -74,10 +80,29 @@ public final class BatteryDetails {
         if (!isPlausible(lastCharge, System.currentTimeMillis())) {
             return;
         }
+        GBApplication.getDeviceSpecificSharedPrefs(device.getAddress()).edit()
+                .putLong(PREF_LAST_CHARGE, lastCharge.getTimeInMillis())
+                .apply();
+        showLastCharge(context, device, lastCharge.getTimeInMillis());
+    }
+
+    private static void showLastCharge(final Context context, final GBDevice device, final long lastChargeMillis) {
         device.addDeviceInfo(new GenericItem(
                 context.getString(R.string.battery_last_charged_title),
-                DateTimeUtils.formatIsoDateTime(lastCharge.getTimeInMillis())
+                DateTimeUtils.formatIsoDateTime(lastChargeMillis)
         ));
+    }
+
+    /**
+     * Shows the last known charge of a device that was not connected yet since the start of the app. The remaining time
+     * is not stored, because it is soon wrong without a new battery level.
+     */
+    public static void restore(@NonNull final Context context, @NonNull final GBDevice device) {
+        final SharedPreferences prefs = GBApplication.getDeviceSpecificSharedPrefs(device.getAddress());
+        final long lastChargeMillis = prefs.getLong(PREF_LAST_CHARGE, prefs.getLong(PREF_LAST_CHARGE_OLD, 0));
+        if (lastChargeMillis > 0) {
+            showLastCharge(context, device, lastChargeMillis);
+        }
     }
 
     /**

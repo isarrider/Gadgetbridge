@@ -67,7 +67,8 @@ public class TransferDetailsTest extends TestBase {
         transfer(true);
         TransferDetails.show(getContext(), device, stats, false);
         final String last = getInfo(R.string.transfer_last_title);
-        assertTrue(last, last.endsWith(" in 00:04 (200 kbit/s)"));
+        // The time of the transfer is at the end
+        assertTrue(last, last.matches(".* in 00:04 \\(200 kbit/s\\), \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d"));
         // The device deletes its data after the transfer
         assertNull(getInfo(R.string.transfer_stored_title));
     }
