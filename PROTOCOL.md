@@ -64,7 +64,7 @@ The messages are described in `xiaomi.proto`.
 | `7/…` | Both | Notifications and calls | ✅ | Code |
 | `8/0` | Both | User: height, weight, goals and so on | ✅ | Seen |
 | `8/1`, `8/2` | Both | List of the files of today, and of all days before | ✅ | Seen |
-| `8/3` | To band | Asks for files. Mi Fitness asks for all of them at once, up to 45, and Gadgetbridge for one after the other. | ✅ | Mi Fitness, Seen |
+| `8/3` | To band | Asks for files. Mi Fitness asks for all of them at once, up to 45, and Gadgetbridge did it for one after the other until `xiaomi-request-files-together`. | ✅ | Mi Fitness, Seen |
 | `8/4` | To band | Contains one file ID. Mi Fitness sent it in place of `8/3` in all 3 cases in which the list had only one file that had been confirmed before. The band sent it again. | ❓ Likely | Mi Fitness |
 | `8/5` | To band | [Confirms](#what-happens-after-a-confirmation) a file | ✅ | Seen |
 | `8/7` | From band | Asks for the user profile. Came in all 5 connects in which the first commands were ignored, and in none of the 16 others. | ✅ | Seen, Others |
@@ -279,13 +279,15 @@ Each line is `group,event,time,values`:
 
 ## What is still unknown
 
+The app checks some of these [by itself](FORK.md#automatic-checks) and writes the results to the log.
+
 | # | Question | How to find out | Useful? |
 |---|---|---|---|
-| U1 | Workout files: which versions, and does Gadgetbridge read them right? | Record a workout, then send the log | 🟢 |
-| U2 | Does the band go back to the slow connection after a transfer? If not, this costs battery. | Bluetooth log, with Bluetooth left on for 10 minutes after a transfer | 🟢 |
-| U3 | Does the band keep its sleep files after they are confirmed? | Two transfers on one morning, then the log | 🟢 |
-| U4 | Fields of an alarm, and if `17/7` means that the alarms changed | Change an alarm on the band while it is connected, then the log | 🟢 |
-| U5 | Can Gadgetbridge ask for all files at once as Mi Fitness does, and is this faster? Mi Fitness got 209 kB in 4.7 seconds (359 kbit/s), Gadgetbridge 84 to 182 kbit/s. These were different phones or moments. | Try it | 🟢 |
+| U1 | Workout files: which versions, and does Gadgetbridge read them right? | Record a workout, then send the log (checked by the app: `workouts`) | 🟢 |
+| U2 | Does the band go back to the slow connection after a transfer? If not, this costs battery. | Bluetooth log, with Bluetooth left on for 10 minutes after a transfer (checked by the app: `connection`) | 🟢 |
+| U3 | Does the band keep its sleep files after they are confirmed? | Two transfers on one morning, then the log (checked by the app: `files`) | 🟢 |
+| U4 | Fields of an alarm, and if `17/7` means that the alarms changed | Change an alarm on the band while it is connected, then the log (checked by the app: `alarms`) | 🟢 |
+| U5 | Can Gadgetbridge ask for all files at once as Mi Fitness does, and is this faster? Mi Fitness got 209 kB in 4.7 seconds (359 kbit/s), Gadgetbridge 84 to 182 kbit/s. These were different phones or moments. | In `xiaomi-request-files-together` (checked by the app: `speed`) | 🟢 |
 | U6 | Levels 4 and 5 of the intensity | Walk briskly for 5 minutes | 🟡 |
 | U7 | "How much movement" of a minute: difference between 1 and 2 | A day with rough notes | 🟡 |
 | U8 | Codes of the event log, except for the ones above | Do one thing at a time on the band and write down the time | 🟡 |
