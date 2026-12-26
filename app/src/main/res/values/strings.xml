@@ -930,6 +930,15 @@
     <string name="pref_write_logfiles_not_available">File logging initialization failed, so writing log files is currently unavailable. Restart the app to try initializing the log files again.</string>
     <string name="initializing">Initializing</string>
     <string name="busy_task_fetch_activity_data">Fetching activity data</string>
+    <!-- Example: File 12 of 46, 35 kB of about 124 kB, 84 kbit/s, about 00:09 left -->
+    <string name="transfer_progress">File %1$d of %2$d, %3$s of about %4$s, %5$d kbit/s, about %6$s left</string>
+    <string name="transfer_last_title">"Last transfer: "</string>
+    <!-- Example: 124 kB in 00:12 (84 kbit/s) -->
+    <string name="transfer_last">%1$s in %2$s (%3$d kbit/s)</string>
+    <string name="transfer_stored_title">"Stored on device: "</string>
+    <!-- Example: 124 kB, files: 46, days: 9 -->
+    <string name="transfer_stored">%1$s, files: %2$d, days: %3$d</string>
+    <string name="transfer_stored_at_least">at least %1$s, files: %2$d, days: %3$d</string>
     <string name="busy_task_fetch_glucose_data">Fetching glucose data</string>
     <string name="busy_task_fetch_blood_pressure_data">Fetching blood pressure data</string>
     <string name="busy_task_fetch_sports_summaries">Fetching sports summaries</string>
