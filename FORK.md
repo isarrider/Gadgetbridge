@@ -266,7 +266,8 @@ More findings, a list of known bugs and the open questions are in [BAND-9-ACTIVE
 
 ### Why the app still transfers all files each time
 
-Skipping the files that the app already has would save about 4 seconds. This was not done on purpose, because
+Skipping the files that the app already has would save about 4 seconds, or up to about 40 seconds after many nights with
+heartbeats ([how much data](BAND-9-ACTIVE.md#how-much-data-the-band-creates)). This was not done on purpose, because
 data could be lost:
 
 - A file has its full size before its 4 hours are over. The file that started at 09:00 already had all its

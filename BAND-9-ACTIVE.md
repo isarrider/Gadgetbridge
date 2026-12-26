@@ -73,6 +73,24 @@ Mi Fitness has a list of features for each model. The one for this band (`n69gl`
 | Not clear | `tile`, `wrist`, `assist_sleep`, `standing`, `vo2max`, `notification_action`, `quiet_mode`, `manual_heartrate` |
 | Not possible or not needed | `unlock_phone` (Xiaomi phones), `market`, `guide` |
 
+## How much data the band creates
+
+Measured in the files of the logs:
+
+| Data | Size | How often |
+|---|---|---|
+| Each minute: steps, heart rate, calories and so on | 2.9 kB for each 4 hours, 17.4 kB for a full day. Always the same, also if the band is not worn. | 6 files a day |
+| Sleep with the intervals between the heartbeats | About 5 kB for each hour of sleep, 42 and 49 kB in two nights | 1 file a night |
+| Sleep without them | About 2 kB in one night | 1 file a night |
+| Summary of the day | 61 bytes | About 1 a day |
+
+So it is **about 60 kB for a day and a night, or about 20 kB without the heartbeats**. The original files need about 22 MB
+per year and band on the phone, or 7 MB.
+
+The band had data from 8 to 9 days in all logs. These are days with data, and not the last ones: in December, there were
+still files from the beginning of October. Since it sends all of them each time, a transfer after 9 nights with heartbeats
+would be about 600 kB. At 110 to 190 kbit/s, this takes 25 to 45 seconds. This is calculated, not measured.
+
 ## Data for each minute
 
 One file covers 4 hours and always has its full size, even before the 4 hours are over. A minute has 12 bytes:
