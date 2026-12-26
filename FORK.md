@@ -21,6 +21,7 @@ Each change has its own branch, based on the official `master`.
 | [Heart rate and SpO₂ during sleep](#heart-rate-and-spo-during-sleep) | `xiaomi-sleep-vitals`, `xiaomi-sleep-value-times` | Planned |
 | [Active minutes](#active-minutes) | `xiaomi-activity-intensity`, `xiaomi-unknown-minute-value` | Planned |
 | [Small fixes](#small-fixes) | `xiaomi-small-fixes`, `xiaomi-manual-heart-rate`, `xiaomi-password-not-in-log` | Partly submitted: heart rates measured by hand as [#7735](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7735), password in the log as [#7739](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7739) |
+| [Reminders](#reminders) | `xiaomi-reminders-unchanged`, `xiaomi-weekly-reminders` | Planned |
 | [Event log](#event-log) | `xiaomi-event-log`, `xiaomi-event-log-request` | Not decided |
 | [Sleep on the band](#sleep-on-the-band) | `xiaomi-sleep-result`, `xiaomi-sleep-result-timezone` | Not decided |
 | [Guided test](#guided-test) | `xiaomi-band-feature-test`, `xiaomi-band-test-choose-band` | Stays in this fork |
@@ -108,6 +109,15 @@ official app, and was the same in all of them.
   Turning it on writes the PIN that the app has stored. **Don't share the log after that.**
 - Charts for body energy, vitality score and training load are hidden for the Smart Band 9 Active, which doesn't send
   this data.
+
+### Reminders
+
+These two fixes are for other Xiaomi watches. The Smart Band 9 Active has no reminders: it never answers when the app
+asks for them. So they are only checked by unit tests, not on a device.
+
+- When one reminder was changed, all others were sent to the watch again.
+- Weekly reminders were sent for the wrong day, except for Monday and Tuesday. This assumes that the watch reads the
+  weekdays of reminders like the ones of alarms, with one bit for each day.
 
 ### Event log
 
