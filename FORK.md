@@ -19,6 +19,7 @@ Each change has its own branch, based on the official `master`.
 | [Alarms](#alarms) | `xiaomi-alarm-slots` | Planned |
 | [Time right after connecting](#time-right-after-connecting) | `xiaomi-first-commands` | Planned, as part of #7718 |
 | [Heart rate and SpO₂ during sleep](#heart-rate-and-spo-during-sleep) | `xiaomi-sleep-heart-rate-spo2` (for the official project), `xiaomi-sleep-vitals`, `xiaomi-sleep-value-times` | Prepared, but probably not worth it, see below |
+| [Breathing rate and heart rate variability during sleep](#breathing-rate-and-heart-rate-variability-during-sleep) | `xiaomi-sleep-breathing-rate`, `xiaomi-sleep-hrv`, together in `sleep-heartbeats` | Prepared, needs a test |
 | [Active minutes](#active-minutes) | `xiaomi-active-minutes` (for the official project), `xiaomi-activity-intensity`, `xiaomi-unknown-minute-value` | Prepared, being tested |
 | [Small fixes](#small-fixes) | `xiaomi-small-fixes`, `xiaomi-manual-heart-rate`, `xiaomi-password-not-in-log` | Partly submitted: heart rates measured by hand as [#7735](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7735), password in the log as [#7739](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7739). Hidden charts prepared in `band-9-active-empty-charts`. |
 | [Reminders](#reminders) | `xiaomi-reminders-unchanged`, `xiaomi-weekly-reminders` | Partly submitted: unchanged reminders as [#7743](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7743). The weekday needs a test on a watch with reminders first. |
@@ -94,6 +95,19 @@ values is unknown.
 
 **There is little to see of this on the Smart Band 9 Active:** all three nights that were checked had gaps, and their SpO₂
 was also in the data of each minute. So a pull request to the official project would not bring much.
+
+### Breathing rate and heart rate variability during sleep
+
+During sleep, the band sends the intervals between single heartbeats. They were stored, but not used.
+
+- **Breathing rate:** the app showed the length of movements as the breathing rate. Now it is calculated from the
+  heartbeats. Minutes without a clear rate are left out. The wrong values disappear when a night is read again.
+- **Heart rate variability (HRV):** new, in the existing chart of the app. It needs about a week of nights before the
+  chart can say what is normal.
+
+Both probably need the breathing score. The app has no switch for it with this band yet, but the band has one: Sleep >
+Set > Breathing score. They are estimates and not meant for
+medical use. How it works is in [BAND-9-ACTIVE.md](BAND-9-ACTIVE.md#packets-in-the-sleep-files).
 
 ### Active minutes
 

@@ -31,6 +31,8 @@ band yet.
 | B14 | The heart rate during sleep was put on the wrong minutes. The sleep file has only the time of the first value, and the band leaves out minutes without a heart rate. In 3 nights, 38, 81 and 99 minutes were missing. | From `xiaomi-sleep-vitals`: values up to 1.5 hours too early at the end of the night. The averages were right. | Mi Fitness | `xiaomi-sleep-value-times` |
 | B15 | The sleep result was sent with the daylight saving time | From `xiaomi-sleep-result`: probably one hour off in summer | Mi Fitness | `xiaomi-sleep-result-timezone` |
 | B10 | A file with a wrong checksum counts as received in the transfer display | The number of missing files can be too low. From `xiaomi-transfer-progress`. | Code | Fixed in `transfer-details` and `transfer-damaged-files` |
+| B16 | `SleepDetailsParser` takes the length of each movement (second byte of the packets `0A`) for the breathing rate | The breathing rate during sleep is wrong, and far too low. Probably also on other Xiaomi devices, since the comments in the code describe the same format for version 5. | Mi Fitness | `xiaomi-sleep-breathing-rate` |
+| B17 | `XiaomiCoordinator` only shows the settings page with SpO₂ and alerts if the band answers the request for the stress settings (`FEAT_STRESS`). This band doesn't. | Missing in the app, although the band has them: breathing score, SpO₂ all day and its alert, alerts for a high or low heart rate | Seen, Code | Open. The breathing score can be turned on on the band. |
 
 B7 was a mistake: the live view was said to stop after a lost connection. The app asks for live data again every
 second while the view is open, so it goes on by itself.
@@ -50,15 +52,26 @@ second while the view is open, so it goes on by itself.
 | `8/7` | Band to phone | Asks for the user profile. Came in all 5 connects in which the first commands were ignored, and in none of the 16 others. | Seen, Others |
 | `18/0`, `10/3` | Band to phone | Ask for the music and the weather. Came in the same 5 connects. | Seen |
 | `2/80` | Phone to band | Asks for the event log, see below. In `xiaomi-event-log-request`. | Mi Fitness |
-| `8/51` | Phone to band | Writes the steps and calories of today to the band, for each half hour. Mi Fitness does this after each transfer. | Mi Fitness, Others |
+| `8/51` | Phone to band | Writes the totals of today to the band. For each kind (1 steps, 2 calories, 3 probably active minutes, 4 probably standing): the sum, the length of an interval in minutes (30, or 60 for standing) and the value of each interval. Mi Fitness does this after each transfer. | Mi Fitness, Others |
 | `8/52` | Phone to band | Writes the best results of workouts to the band | Mi Fitness, Others |
 | `2/67` | Phone to band | Asks for a faster connection, every 5 seconds while the list of watch faces is open or one is installed | Mi Fitness, Others |
-| `17/7` | Band to phone | Unknown. Follows one of these: set time, set user info, get SpO₂ settings. | Seen |
+| `17/7` | Band to phone | Always empty. Follows one of these: set time, set user info, get SpO₂ settings. Maybe it says that the alarms changed, E10 answers this. | Seen, Mi Fitness |
 | `8/14`, `2/78`, `17/14`, `17/10`, `2/39`, `2/51`, `2/53`, `8/35` | Phone to band | Never answered: stress settings, device status, reminders, world clocks, workout types, widgets, widget parts, vitality score | Seen |
 | `8/41` | Phone to band | Writes the sleep result to the band, so that it can show it. Mi Fitness does this after each sync, for all nights that were just received. The time zone is without the daylight saving time. In `xiaomi-sleep-result`, off by default. | Mi Fitness |
 
 Xiaomi's own list of features for this band has no vitality score, training load, body energy, all-day stress, world
 clocks or widgets. The Smart Band 9 Pro has some of them. So it is right that the band never answers to these.
+
+### Features according to Xiaomi
+
+Mi Fitness has a list of features for each model. The one for this band (`n69gl`), compared with Gadgetbridge:
+
+| State | Features |
+|---|---|
+| In Gadgetbridge | `watchface`, `notification`, `weather`, `media`, `pressure` (stress), `sao2`, `heart_rate`, `calendar`, `clock`, `launcher`, `take_photo`, `stand_reminder`, `bedtime_clock`, `sms_reply`, `wrist_lock`, `blood_oxygen_monitor` |
+| Missing in Gadgetbridge | `curse` (cycle tracking), `miui_clock_alert` (alarms of the phone), `sleep_goal`, `best_spport_data` (`8/52`), `vitality_data` (`8/51`) |
+| Not clear | `tile`, `wrist`, `assist_sleep`, `standing`, `vo2max`, `notification_action`, `quiet_mode`, `manual_heartrate` |
+| Not possible or not needed | `unlock_phone` (Xiaomi phones), `market`, `guide` |
 
 ## Data for each minute
 
@@ -67,7 +80,7 @@ One file covers 4 hours and always has its full size, even before the 4 hours ar
 | Bytes | Content | Used by Gadgetbridge | Source |
 |---|---|---|---|
 | 0 to 1 | Bit 14: extra byte follows. Bits 13 to 0: steps | Yes | Code |
-| 2 | Bits 7 to 6: kind of activity. Bits 5 to 0: active calories | Calories only | Others, Code |
+| 2 | Bits 7 to 6: **how much movement**, 0 still, 1 and 2 some, 3 walking. Bits 5 to 0: active calories | Calories only | Mi Fitness, Code |
 | 3 | Bits 7 to 5: **intensity**, 0 quiet, 1 light, 2 low, 3 medium, 4 high, 5 severe. Bits 4 to 0: kind of sport | In `xiaomi-activity-intensity`: intensity | Mi Fitness |
 | 4 to 5 | Distance in metres | Yes | Code |
 | 6 | Heart rate | Yes | Code |
@@ -82,6 +95,8 @@ Fitness from May 2026, with 10,320 minutes of this band:
 - **Active minutes:** Mi Fitness counts a minute as active if its intensity is 3 or more. All 20 files with active
   minutes have the same number of them in Mi Fitness. Only the levels 0 to 3 occurred.
 - **Calories:** the calories in Mi Fitness are the sum of byte 2.
+- **How much movement:** of the minutes with 3, 93% had steps, 78 on average. During sleep, about 98% were 0.
+- **Kind of sport:** always 0 so far, since there was no workout.
 - **"Total calories":** other projects call bits 15 to 10 of bytes 7 to 8 so. But they are only a counter that goes on by
   the active calories of each minute. This was true for 10,319 minutes. The other one was at the end of the data.
 
@@ -96,7 +111,43 @@ Three nights (version 4) were compared with Mi Fitness:
 - The heart rate has one value per minute, but minutes without one are left out, see B14.
 - The SpO₂ has one value every 10 minutes. The same values are in the files with the data of each minute, with their
   exact time. In the sleep file, their times are off by up to 11 minutes.
-- None of the three had values for snoring. Mi Fitness has a breathing quality for each night, which is not decoded yet.
+- None of the three had values for snoring. Mi Fitness has a breathing quality for each night. It is not a plain value in
+  the file, so Mi Fitness probably calculates it from the intervals between the heartbeats.
+
+### Packets in the sleep files
+
+After these values, a sleep file has packets that start with `FB FA FC FF`. In two of the three nights, they are more
+than 90% of the file. The third night had no packets of type `01`, and Mi Fitness had no breathing quality for it.
+
+| Type | Content | Used by Gadgetbridge | How sure |
+|---|---|---|---|
+| `00` | **Movement in each second.** 150 bytes for 10 minutes, 2 bits for each second, upper bits first: 2 still, 1 a bit, 0 a lot. | No | Sure: whenever there is no packet `0A`, all 600 values are 2 |
+| `01` | **Intervals between the heartbeats**, one byte for each beat, in units of 10 ms. A packet covers 10 minutes and has the time of its start. | In `xiaomi-sleep-breathing-rate` and `xiaomi-sleep-hrv` | Sure: the sum of the intervals of a packet is 592 to 601 seconds |
+| `0A` | **Movements** in 10 minutes, 4 bytes for each: start second (byte 0, and as upper bits the upper half of byte 3), length in seconds (byte 1), probably strength (byte 2) | Was taken for the breathing rate, see B16 | Sure for the start: it rises in all 368 cases and is never over 597 |
+| `0B` | More about the same movements, 8 bytes for each: start second (byte 0, upper 2 bits of byte 5), then probably the position of the arm | No | Sure for the start: all 327 are also in `0A`. The rest is a guess. |
+| `10`, `11` | Summary and sleep stages | Yes | Code |
+
+The packets `00`, `0A` and `0B` go on for up to 40 minutes after waking up.
+
+**Time of the packets `01`:** the band leaves out the times awake. Only if the time is the start of a packet, all times
+awake in both nights are inside of these gaps.
+
+**Resolution:** all intervals are multiples of 40 ms, so the sensor probably takes 25 values per second. Rounding the
+time of each heartbeat adds 40² / 2 = 800 ms² to the mean square of the differences, which is 28 ms in the RMSSD. In
+simulated heartbeats, the result is right within about 2 ms after subtracting this, from an RMSSD of 10 ms on. No window
+of the real nights was below 28 ms before, which fits.
+
+**Breathing rate:** the heart beats a bit faster while breathing in, so the intervals go up and down with each breath.
+A window of 64 seconds is only used if one frequency has at least 40% of these changes, and if a minute nearby has about
+the same rate. In simulations, the error is less than one breath per minute. In the real nights, this gives a rate for a
+third to a half of the minutes. With the same heartbeats in random order, there were only 0 and 2 values.
+
+**Setting:** the breathing score was on (field 9 of `8/10`). It is likely, but not checked, that the band sends the
+intervals only then. Xiaomi says that it
+[needs noticeably more battery](https://www.mi.com/uk/support/faq/details/KA-517407/).
+
+**Space:** `HeartPulseSample` stores every heartbeat, about 30,000 in a night, but nothing in the app reads them. This is
+estimated to need 160 to 375 MB per year and band.
 
 ## Transmission power
 
@@ -186,7 +237,7 @@ Each line is `group,event,time,values`:
 
 | # | Experiment | Answers |
 |---|---|---|
-| E1 | Log of a transfer after a day and a night with the band on, with rough times for sleep, walks and taking it off | Kind of activity |
+| E1 | Log of a transfer after a day and a night with the band on, with rough times for sleep, walks and taking it off | The difference between 1 and 2 in "how much movement" |
 | E2 | Walk slowly for 5 minutes, briskly for 5 minutes, then sit still for 5 minutes. Transfer after 4 hours. | Levels 4 and 5 of the intensity |
 | E3 | Not needed anymore | The "total calories" are a counter |
 | E4 | Done for Mi Fitness. Still open: compare the calories of a day with the number on the band | Which calories the band shows |
@@ -194,6 +245,7 @@ Each line is `group,event,time,values`:
 | E6 | Done: Mi Fitness asks for new events with `2/80` | How to get new events |
 | E7 | Set an alarm on the band, then read the list again | What the fields of an alarm mean |
 | E8 | Done, see [What the band supports](#what-the-band-supports) | LE Power Control is not supported |
+| E10 | Change an alarm on the band while it is connected, then look for `17/7` in the log | If the app could show changed alarms right away |
 | E9 | Snoop log of a connect, with Bluetooth left on for 10 minutes after the transfer | If the band goes back to the slow connection |
 
 ### Logs of Mi Fitness
