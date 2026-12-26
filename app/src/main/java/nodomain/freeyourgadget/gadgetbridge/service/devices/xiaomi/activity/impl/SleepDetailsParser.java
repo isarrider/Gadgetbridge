@@ -105,8 +105,6 @@ public class SleepDetailsParser extends XiaomiActivityParser {
             headerIdx++;
         }
 
-        // note on RR-intervals (msg type 1) on Xiaomi band 9, FW 2.3.93, HW M2345B1:
-        //
         LOG.debug("Sleep sample: bedTime: {}, wakeupTime: {}, isAwake: {}", bedTime, wakeupTime, isAwake);
 
         final List<XiaomiSleepTimeSample> summaries = new ArrayList<>();
