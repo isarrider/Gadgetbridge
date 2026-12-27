@@ -3128,6 +3128,11 @@
     <string name="pref_summary_contextual_arabic">Enable this to support contextual Arabic</string>
     <string name="preferences_rtl_settings">Right To Left Support</string>
     <string name="share_log">Share log</string>
+    <string name="device_report_title">Device report</string>
+    <string name="device_report_summary">What a Xiaomi device supports, for developers. Without personal data.</string>
+    <string name="device_report_explanation">This is the whole report. It has no health data, names, addresses or dates. It shows which commands and files your device uses, and that includes the kinds of workouts it recorded.</string>
+    <string name="device_report_empty">There is nothing to report yet. Connect the device and fetch its activity data first.</string>
+    <string name="device_report_no_device">This only works with Xiaomi devices, and there is none in this app.</string>
     <string name="share_log_warning">Please keep in mind that Gadgetbridge log files may contain personal information, including health data, unique identifiers (such as a device\'s MAC address), and music preferences. Consider editing the file to remove this information before attaching it to a public issue report.</string>
     <string name="warning">Warning!</string>
     <string name="note">Note</string>
