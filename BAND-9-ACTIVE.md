@@ -47,6 +47,7 @@ second while the view is open, so it goes on by itself.
 | B11 | Weekly reminders send the number of the weekday (3 for Wednesday) where alarms use one bit for each day (4) | If the watch reads bits, Wednesday would become Monday and Tuesday. Only Monday and Tuesday are right. Doesn't affect this band, it has no reminders. | Code, not tested on a device | Fixed in `xiaomi-weekly-reminders` |
 | B12 | `XiaomiPreferences.toDate` keeps the milliseconds of the current time | When one reminder is changed, all others are sent again too. Doesn't affect this band, it has no reminders. | Code, reproduced in a test | Fixed in `xiaomi-reminders-unchanged` |
 | B13 | The calendar sync sends 51 events instead of 50 | Probably none | Code, reproduced | `xiaomi-small-fixes` |
+| B19 | The empty minutes that are still to come are stored, since they are in the file of the current 4 hours | The charts show up to 4 hours of the future, without any movement. The next transfer replaces them. | Checks of the app, 27 December | Fixed in `xiaomi-future-minutes` |
 
 ## How much data the band creates
 
@@ -130,7 +131,8 @@ everything else (four transfers with two bands at the same time, 27 December):
 | 56.25 ms | 103 to 130 kbit/s | The first 3 to 4 seconds of three transfers, and all 11 seconds of one |
 | 18.75 ms | 182 to 320 kbit/s | The rest |
 
-So `xiaomi-fast-connection` [asks for the fast one](FORK.md#fast-connection-for-transfers) before a transfer.
+So `xiaomi-fast-connection` [asks for the fast one](FORK.md#fast-connection-for-transfers) before a transfer. This works, and
+the transfers need up to half the time.
 
 ## Not worth a closer look
 
