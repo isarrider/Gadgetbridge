@@ -23,7 +23,8 @@ Each change has its own branch, based on the official `master`.
 | [Movement during sleep](#movement-during-sleep) | `xiaomi-sleep-movement` | Needs a test |
 | [Settings for SpO₂ and alerts](#settings-for-spo-and-alerts) | `xiaomi-settings-without-stress` | Prepared, needs a test |
 | [Shorter transfers](#shorter-transfers) | `reuse-finished-files`, `xiaomi-duplicate-files` | Being tested. The second one is prepared. |
-| [Faster transfers](#faster-transfers) | `xiaomi-request-files-together` | Needs a test |
+| [Faster transfers](#faster-transfers) | `xiaomi-request-files-together` | Works with two bands |
+| [Fast connection for transfers](#fast-connection-for-transfers) | `xiaomi-fast-connection` | Needs a test |
 | [Active minutes](#active-minutes) | `xiaomi-active-minutes` (for the official project), `xiaomi-activity-intensity`, `xiaomi-unknown-minute-value` | Prepared, being tested |
 | [Small fixes](#small-fixes) | `xiaomi-small-fixes`, `xiaomi-manual-heart-rate`, `xiaomi-password-not-in-log` | Partly submitted: heart rates measured by hand as [#7735](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7735), password in the log as [#7739](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7739). Hidden charts prepared in `band-9-active-empty-charts`. |
 | [Reminders](#reminders) | `xiaomi-reminders-unchanged`, `xiaomi-weekly-reminders` | Partly submitted: unchanged reminders as [#7743](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7743). The weekday needs a test on a watch with reminders first. |
@@ -284,8 +285,8 @@ everything that is still unknown are in [PROTOCOL.md](PROTOCOL.md).
 
 ### Shorter transfers
 
-The Smart Band 9 Active keeps its files and sends them again each time. If it also keeps the sleep files, which is not known
-yet, this could take up to about 30 seconds after a week of nights with heartbeats ([how much data](BAND-9-ACTIVE.md#how-much-data-the-band-creates)).
+The Smart Band 9 Active keeps its files and sends them again each time. This is about 125 kB
+each time, and takes some seconds ([how much data](BAND-9-ACTIVE.md#how-much-data-the-band-creates)).
 
 Files that don't change any more are read from the phone instead. They are then handled exactly like received ones. So
 nothing is missing in the database, also after an older backup was restored. A file has to meet all of these conditions:
@@ -303,12 +304,23 @@ device: "Shorter transfers".
 ### Faster transfers
 
 The app asked for one file, waited for it, and then asked for the next one. In the logs, this took 125 to 262 ms for each file.
-Now it asks for all files at once, as Mi Fitness does. How much faster this is with Gadgetbridge is not measured yet.
+Now it asks for all files at once, as Mi Fitness does. In the first test with two bands, all 182 files
+arrived, with up to 41 at once, and none had to be repeated. The speed was 133 to 201 kbit/s, after 113 and 182 kbit/s before. That is
+less than hoped, because the connection itself was slow most of the time, see [below](#fast-connection-for-transfers).
 
 - It is only used for the Smart Band 9 Active, where Mi Fitness was seen doing it.
 - If a file is damaged or does not arrive, the app asks for it again on its own, in the old way.
 - Workouts are still fetched one by one, since their summary has to come first.
 - It can be turned off in the developer settings of the device: "Faster transfers".
+
+### Fast connection for transfers
+
+A Bluetooth connection can be fast or save power. The band mostly used the slow one during a transfer, which halves the
+speed ([measured](BAND-9-ACTIVE.md#how-often-phone-and-band-talk)). Now the app asks for the fast one before a transfer, and
+goes back to the normal one after it. If a transfer never ends, it goes back after 2 minutes.
+
+It belongs to the setting "Faster transfers". It is not known yet if the band goes along with it. The
+[automatic checks](#automatic-checks) write the intervals of each transfer to the log.
 
 ### Automatic checks
 
@@ -319,7 +331,7 @@ written to the log after each transfer, so a single log is enough. All of these 
 |---|---|---|
 | `files` | Which files the band offers again after they were confirmed, and if the oldest one goes for a new one | Two transfers |
 | `speed` | How long each transfer took, and if files had to be repeated | Nothing |
-| `connection` | How long the connection stays fast after a transfer. This uses a callback that Android doesn't document, so it may not work on each phone. | Bluetooth stays on for 10 minutes |
+| `connection` | How long the connection stays fast after a transfer. This uses a callback that Android doesn't document. It works with Android 17 on the phone that was used here. | Bluetooth stays on for 10 minutes |
 | `alarms` | If `17/7` means that the alarms changed, and what changed | Change an alarm on the band while it is connected |
 | `sleep` | For how many minutes of a night there are a breathing rate, HRV and movement | The breathing score is on |
 | `workouts` | Format of the files, and if the app could read them | Record a workout |

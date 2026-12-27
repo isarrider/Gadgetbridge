@@ -1,7 +1,7 @@
 # Notes about the Xiaomi Smart Band 9 Active
 
 What is known about the band (model M2435B1, internal name N69, firmware 2.4.152), which bugs in
-Gadgetbridge affect it, and how the open questions can be answered. As of 26 December 2026.
+Gadgetbridge affect it, and how the open questions can be answered. As of 27 December 2026.
 
 **How sure is it?**
 
@@ -63,9 +63,9 @@ So it is **about 60 kB for a day and a night, or about 20 kB without the heartbe
 per year and band on the phone, or 7 MB.
 
 The band keeps the data of each minute, also after it was confirmed: always the last 43 files, which are 125 kB or about
-7 days ([more](PROTOCOL.md#what-happens-after-a-confirmation)). It is not known if it keeps the sleep files too. If it does,
-a transfer after 7 nights with heartbeats would be about 450 kB. At 110 to 190 kbit/s, this takes 19 to 33 seconds.
-This is calculated, not measured.
+7 days ([more](PROTOCOL.md#what-happens-after-a-confirmation)). Finished sleep files are gone after they
+were confirmed, so old nights don't add up. A transfer in the morning is about 180 kB, and 125 kB later on the same day. In the
+logs of 27 December, this took 5.5 to 11 seconds with two bands at the same time.
 This fork [reads finished files from the phone](FORK.md#shorter-transfers) instead.
 
 ### Would it help to compress the files on the phone?
@@ -119,9 +119,18 @@ From its answer to "LE Read Remote Features". The chip is from Actions (Zhuhai) 
 | About 2 seconds later | 48.75 ms. Without data, the band can skip 5 of them, so it listens about every 0.3 seconds. | Phone |
 | Before the transfer | 18.75 ms, without skipping | Band, it asked for 7.5 to 18.75 ms |
 
-The band itself asks for the fast connection, so it needs no request from the app. It was still fast 5 seconds after the
-last data. Then the log ended, because Bluetooth was turned off. If the band never goes back to the slow connection, this
-would cost more battery than all transfers. This is question U2 in [PROTOCOL.md](PROTOCOL.md#what-is-still-unknown).
+**After the transfer,** the band goes back to a slow connection by itself: 56.25 ms, of which it can skip 4. In three cases,
+this was 6 to 8 seconds after the last data. In the fourth one, the connection was slow already.
+
+**During the transfer,** the band asks for the fast connection too, but late or not at all. This costs much more time than
+everything else (four transfers with two bands at the same time, 27 December):
+
+| Interval | Speed | How long |
+|---|---|---|
+| 56.25 ms | 103 to 130 kbit/s | The first 3 to 4 seconds of three transfers, and all 11 seconds of one |
+| 18.75 ms | 182 to 320 kbit/s | The rest |
+
+So `xiaomi-fast-connection` [asks for the fast one](FORK.md#fast-connection-for-transfers) before a transfer.
 
 ## Not worth a closer look
 

@@ -1,7 +1,7 @@
 # Protocol of the Xiaomi Smart Band 9 Active
 
 How phone and band talk to each other, and [what is still unknown](#what-is-still-unknown). Model M2435B1, internal
-name N69, firmware 2.4.152, protocol "BLE V2". As of 26 December 2026. Much of it is the same for other Xiaomi devices,
+name N69, firmware 2.4.152, protocol "BLE V2". As of 27 December 2026. Much of it is the same for other Xiaomi devices,
 but that is not checked here. Bugs and measurements are in [BAND-9-ACTIVE.md](BAND-9-ACTIVE.md).
 
 **How sure is it?**
@@ -79,7 +79,7 @@ The messages are described in `xiaomi.proto`.
 | `10/…` | Both | Weather. With `10/3`, the band asks for it. | ✅ | Seen, Code |
 | `12/1` | To band | Calendar | ✅ | Code |
 | `17/0` to `17/4` | Both | Alarms, numbered 0 to 9 | 🟡 In `xiaomi-alarm-slots`, not tested | Seen, Code |
-| `17/7` | From band | Always empty. Follows one of these: set time, set user info, get SpO₂ settings. Maybe it says that the alarms changed. | ❓ | Seen, Mi Fitness |
+| `17/7` | From band | Always empty. Comes right after the app set the time and the user info, or asked for the SpO₂ settings. **The alarms were the same before and after** in all 4 cases where the app compared them. So it probably only says that the band looked at its schedule again. | 🟡 Likely | Seen, Mi Fitness |
 | `17/8`, `17/9` | Both | Sleep mode | ✅ | Seen, Code |
 | `17/10`, `17/14` | To band | World clocks, reminders | ⛔ Never answered | Seen |
 | `18/0`, `18/1`, `18/2` | Both | Music: the band asks, the phone answers, a button was pressed | ✅ | Seen, Code |
@@ -119,9 +119,11 @@ can't know if a file changed without transferring it.
 | [Data of each minute](#data-of-each-minute) | 0 | 0 | 3 | 2.9 kB for 4 hours |
 | [Summary of the day](#summary-of-the-day) | 0 | 1 | 4 | 61 bytes |
 | [Sleep](#sleep-files) | 8 | 0 | 4 | 2 to 49 kB |
+| Values measured by hand, for example the heart rate | 6 | 0 | ❓ | Seen once. It was gone after it was confirmed. |
 | Workouts | All with bit 7 | 0 to 2 | ❓ | Never seen from this band |
 
-Each file starts with its ID and a zero. After this come 1 to 3 bytes that say which values are valid. The last 4 bytes are the
+Each file starts with its ID and one more byte. This is 0 in the data of each minute, `E0` in all sleep files, and different in each
+summary of the day (`10`, `D0`, `E0` and so on, always with a 0 at the end). Its meaning is unknown. After this come 1 to 3 bytes that say which values are valid. The last 4 bytes are the
 CRC32 of everything before. On channel 5, each packet starts with the number of packets and its own number (2 bytes each).
 
 ### What happens after a confirmation
@@ -130,7 +132,7 @@ CRC32 of everything before. On channel 5, each packet starts with the number of 
 |---|---|---|
 | Data of each minute | **The band keeps it** and lists it again. All 43 came again after 39 minutes with Gadgetbridge, and the only finished one from the past after 10 seconds with Mi Fitness. | Seen, Mi Fitness |
 | Summary of the day | It is gone. A new one of today is made for each transfer. | Seen, Mi Fitness |
-| Sleep | ❓ There is no log with a sleep file and a second transfer | |
+| Sleep | A finished night is gone. A night that the band marks as not finished comes again, with the same size. One case each. | Seen |
 
 **It is most likely a ring buffer:** in all lists of three different bands from December, there were exactly 43 files with data of
 each minute, which are 125 kB or 7 days and 4 hours. A band that Mi Fitness read in May had 43, too. So the oldest one
@@ -172,7 +174,7 @@ the minutes for each kind of activity and intensity.
 
 ### Summary of the day
 
-After the ID and the zero, 3 bytes say which of the values are valid, upper bit first. In 13 summaries of this band, only
+After the ID and one more byte, 3 bytes say which of the values are valid, upper bit first. In 13 summaries of this band, only
 these were ever marked as valid:
 
 | Position | Content | Used by Gadgetbridge |
@@ -284,10 +286,10 @@ The app checks some of these [by itself](FORK.md#automatic-checks) and writes th
 | # | Question | How to find out | Useful? |
 |---|---|---|---|
 | U1 | Workout files: which versions, and does Gadgetbridge read them right? | Record a workout, then send the log (checked by the app: `workouts`) | 🟢 |
-| U2 | Does the band go back to the slow connection after a transfer? If not, this costs battery. | Bluetooth log, with Bluetooth left on for 10 minutes after a transfer (checked by the app: `connection`) | 🟢 |
-| U3 | Does the band keep its sleep files after they are confirmed? | Two transfers on one morning, then the log (checked by the app: `files`) | 🟢 |
-| U4 | Fields of an alarm, and if `17/7` means that the alarms changed | Change an alarm on the band while it is connected, then the log (checked by the app: `alarms`) | 🟢 |
-| U5 | Can Gadgetbridge ask for all files at once as Mi Fitness does, and is this faster? Mi Fitness got 209 kB in 4.7 seconds (359 kbit/s), Gadgetbridge 84 to 182 kbit/s. These were different phones or moments. | In `xiaomi-request-files-together` (checked by the app: `speed`) | 🟢 |
+| U2 | ✅ **Answered:** the band goes back to the slow connection 6 to 8 seconds after a transfer ([more](BAND-9-ACTIVE.md#how-often-phone-and-band-talk)). | – | – |
+| U3 | ✅ **Mostly answered:** finished nights are gone after they are confirmed, others stay. Still open: is it always like this? | More mornings with two transfers (checked by the app: `files` and `sleep`) | 🟡 |
+| U4 | Fields of an alarm. Does the band report it when an alarm changes? `17/7` probably doesn't mean this. | Change an alarm on the band while it is connected, then the log (checked by the app: `alarms`) | 🟢 |
+| U5 | ✅ **Answered:** Gadgetbridge can ask for all files at once. The slow connection limits the speed. New question: does the band stay fast if the app asks for it? | In `xiaomi-fast-connection` (checked by the app: `speed`) | 🟢 |
 | U6 | Levels 4 and 5 of the intensity | Walk briskly for 5 minutes | 🟡 |
 | U7 | "How much movement" of a minute: difference between 1 and 2 | A day with rough notes | 🟡 |
 | U8 | Codes of the event log, except for the ones above | Do one thing at a time on the band and write down the time | 🟡 |
@@ -304,5 +306,6 @@ The app checks some of these [by itself](FORK.md#automatic-checks) and writes th
 | U19 | Which calories the band shows | Compare the calories of a day in the app with the number on the band | 🟡 |
 | U20 | Other types of `2/80` than 2 | Logs of Mi Fitness | 🔴 |
 | U21 | Bluetooth service `0000aa01-…` | – | 🔴 |
+| U22 | The byte after the ID of sleep files and summaries of the day | Compare many files | 🔴 |
 
 🟢 helps the app, 🟡 nice to know, 🔴 little use
