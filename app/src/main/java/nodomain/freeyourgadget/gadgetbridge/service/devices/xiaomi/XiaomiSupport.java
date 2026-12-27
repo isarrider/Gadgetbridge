@@ -492,6 +492,7 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
         CONNECTED.put(getDevice().getAddress(), new WeakReference<>(this));
 
         firstCommands.onLogin();
+        bandChecks.onLogin();
         getConnectionSpecificSupport().onAuthSuccess();
 
         if (GBApplication.getPrefs().syncTime()) {
@@ -506,6 +507,7 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
     /** Called when the device answered to the user info, which is one of the first commands. */
     public void onUserInfoAnswered() {
         firstCommands.onAnswered();
+        bandChecks.onFirstAnswer();
     }
 
     /** Called when the device asks for the user profile, see {@link XiaomiFirstCommands}. */
@@ -528,6 +530,7 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
      */
     private void repeatFirstCommands() {
         LOG.debug("Repeating the first commands");
+        bandChecks.onFirstCommandsIgnored();
 
         if (GBApplication.getPrefs().syncTime()) {
             systemService.setCurrentTime();

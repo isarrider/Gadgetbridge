@@ -115,7 +115,10 @@ public class XiaomiBleSupport extends XiaomiConnectionSupport {
             if (newState == BluetoothProfile.STATE_DISCONNECTED && bleProtocol != null) {
                 bleProtocol.onDisconnected();
             }
-            if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+            if (newState == BluetoothProfile.STATE_CONNECTED) {
+                mXiaomiSupport.getBandChecks().onConnected();
+            } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                mXiaomiSupport.getBandChecks().onConnectionLost(status);
                 mXiaomiSupport.getBandChecks().onDisconnect();
             }
         }
