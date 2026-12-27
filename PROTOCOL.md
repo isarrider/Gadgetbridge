@@ -313,6 +313,6 @@ The app checks some of these [by itself](FORK.md#automatic-checks) and writes th
 | U20 | Other types of `2/80` than 2 | Logs of Mi Fitness | 🔴 |
 | U21 | Bluetooth service `0000aa01-…` | – | 🔴 |
 | U22 | The byte after the ID of sleep files and summaries of the day | Compare many files | 🔴 |
-| U23 | Why does the band ignore the first commands on some connects? On 23 December it was 4 of 23, and on 26 and 27 December 8 of 8, with two different bands. Repeating them works, but the time is only set about 2 seconds after the login then. | Send them later (checked by the app: `first commands`) | 🟡 |
+| U23 | Why does the band ignore the first commands on some connects? On 23 December it was 4 of 23, and on 26 and 27 December 8 of 8, with two different bands. | Not needed anymore: `xiaomi-first-commands-first` sends them before all others, so that repeating them takes about 0.4 seconds and not 2 (checked by the app: `first commands`) | 🔴 |
 
 🟢 helps the app, 🟡 nice to know, 🔴 little use

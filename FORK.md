@@ -32,7 +32,8 @@ Each change has its own branch, based on the official `master`.
 | [Sleep on the band](#sleep-on-the-band) | `xiaomi-sleep-result`, `xiaomi-sleep-result-timezone` | Not decided |
 | [Guided test](#guided-test) | `xiaomi-band-feature-test`, `xiaomi-band-test-choose-band` | Stays in this fork |
 | [Automatic checks](#automatic-checks) | `xiaomi-band-checks`, `xiaomi-more-checks` | Stays in this fork |
-| [Device report](#device-report) | `xiaomi-device-report` | Works. Could be interesting for the official project. |
+| [Device report](#device-report) | `xiaomi-device-report`, `device-report-upstream` | Sent to the official project: [#7757](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7757) |
+| First commands before all others | `xiaomi-first-commands-first` | Needs a test |
 | [Device details as a table](#device-details-as-a-table) | `device-details-table` | Submitted as [#7740](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7740) |
 | [Remember open device details](#remember-open-device-details) | `device-details-remember` | Planned |
 | [Device details open by default](#device-details-open-by-default) | `device-details-default` | Stays in this fork |
