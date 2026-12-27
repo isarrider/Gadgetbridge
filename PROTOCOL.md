@@ -314,5 +314,6 @@ The app checks some of these [by itself](FORK.md#automatic-checks) and writes th
 | U21 | Bluetooth service `0000aa01-…` | – | 🔴 |
 | U22 | The byte after the ID of sleep files and summaries of the day | Compare many files | 🔴 |
 | U23 | Why does the band ignore the first commands on some connects? On 23 December it was 4 of 23, and on 26 and 27 December 12 of 12, with two different bands. | Not needed anymore: `xiaomi-first-commands-first` sends them before all others, so that repeating them takes about 0.4 seconds and not 2 (checked by the app: `first commands`) | 🔴 |
+| U24 | What do the bits of the ability value (field 2 of the answer `1/27` at the login) mean? This band sends `0x4613C` and no second or third value. The Mi Band 10 Pro has all of these bits and 18 more, and sends three values, according to [#7752](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7752). | Compare the values of many models. The device report could contain them. | 🟡 |
 
 🟢 helps the app, 🟡 nice to know, 🔴 little use

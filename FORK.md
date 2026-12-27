@@ -24,7 +24,7 @@ Each change has its own branch, based on the official `master`.
 | [Settings for SpO₂ and alerts](#settings-for-spo-and-alerts) | `xiaomi-settings-without-stress` | Prepared, needs a test |
 | [Shorter transfers](#shorter-transfers) | `reuse-finished-files`, `xiaomi-duplicate-files` | Being tested. The second one is prepared. |
 | [Faster transfers](#faster-transfers) | `xiaomi-request-files-together` | Works with two bands |
-| [Fast connection for transfers](#fast-connection-for-transfers) | `xiaomi-fast-connection` | Works with two bands |
+| [Fast connection for transfers](#fast-connection-for-transfers) | `xiaomi-fast-connection`, `xiaomi-fast-connection-again` | Works with two bands. Asking again needs a test. |
 | [Active minutes](#active-minutes) | `xiaomi-active-minutes` (for the official project), `xiaomi-activity-intensity`, `xiaomi-unknown-minute-value` | Prepared, being tested |
 | [Small fixes](#small-fixes) | `xiaomi-small-fixes`, `xiaomi-manual-heart-rate`, `xiaomi-password-not-in-log` | Partly submitted: heart rates measured by hand as [#7735](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7735), password in the log as [#7739](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7739). Hidden charts prepared in `band-9-active-empty-charts`. |
 | [Reminders](#reminders) | `xiaomi-reminders-unchanged`, `xiaomi-weekly-reminders` | Partly submitted: unchanged reminders as [#7743](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7743). The weekday needs a test on a watch with reminders first. |
@@ -35,6 +35,7 @@ Each change has its own branch, based on the official `master`.
 | [Device report](#device-report) | `xiaomi-device-report`, `device-report-upstream` | Sent to the official project: [#7757](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7757) |
 | First commands before all others | `xiaomi-first-commands-first` | Works on two bands: the time is set after 0.6 seconds instead of 2 to 3 |
 | No empty minutes of the future | `xiaomi-future-minutes`, `xiaomi-future-minutes-upstream` | Works on two bands. The version for the official project is ready, but not sent. |
+| Log line for the remaining battery time | `battery-estimate-log` | Stays in this fork |
 | Save the log to a file | `debug-save-log`, `save-log-to-file` | Works. The version for the official project is ready, but not sent. |
 | [Device details as a table](#device-details-as-a-table) | `device-details-table` | Submitted as [#7740](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7740) |
 | [Remember open device details](#remember-open-device-details) | `device-details-remember` | Planned |
