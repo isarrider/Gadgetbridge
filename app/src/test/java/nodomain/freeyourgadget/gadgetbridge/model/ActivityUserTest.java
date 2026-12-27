@@ -17,6 +17,7 @@
 package nodomain.freeyourgadget.gadgetbridge.model;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.content.SharedPreferences;
@@ -57,7 +58,7 @@ public class ActivityUserTest extends TestBase {
 
     private void storeProfile(final boolean enabled) {
         edit().putBoolean(DeviceSettingsPreferenceConst.PREF_USER_DEVICE_PROFILE, enabled)
-                .putString(ActivityUser.PREF_USER_DATE_OF_BIRTH, LocalDate.now().minusYears(8).toString())
+                .putString(ActivityUser.PREF_USER_YEAR_OF_BIRTH, String.valueOf(LocalDate.now().getYear() - 8))
                 .putString(ActivityUser.PREF_USER_GENDER, "0")
                 .putString(ActivityUser.PREF_USER_HEIGHT_CM, "130")
                 .putString(ActivityUser.PREF_USER_WEIGHT_KG, "27")
@@ -84,7 +85,7 @@ public class ActivityUserTest extends TestBase {
     public void usesTheProfileOfTheDevice() {
         storeProfile(true);
         final ActivityUser user = new ActivityUser(device);
-        assertEquals(8, user.getAge());
+        assertEquals(LocalDate.of(LocalDate.now().getYear() - 8, 7, 1), user.getDateOfBirth());
         assertEquals(ActivityUser.GENDER_FEMALE, user.getGender());
         assertEquals(130, user.getHeightCm());
         assertEquals(27, user.getWeightKg());
@@ -113,10 +114,33 @@ public class ActivityUserTest extends TestBase {
     }
 
     @Test
+    public void yearOfBirth() {
+        final int thisYear = LocalDate.now().getYear();
+        assertEquals(LocalDate.of(2001, 7, 1), getDateOfBirth("2001"));
+        // Exactly this date is known in the app
+        assertEquals(LocalDate.of(1980, 5, 17), getDateOfBirth("1980"));
+        // Not a possible year
+        assertEquals(LocalDate.of(1980, 5, 17), getDateOfBirth(""));
+        assertEquals(LocalDate.of(1980, 5, 17), getDateOfBirth("18"));
+        assertEquals(LocalDate.of(1980, 5, 17), getDateOfBirth(String.valueOf(thisYear + 1)));
+        // Never in the future
+        final LocalDate baby = getDateOfBirth(String.valueOf(thisYear));
+        assertEquals(thisYear, baby.getYear());
+        assertFalse(baby.isAfter(LocalDate.now()));
+    }
+
+    private LocalDate getDateOfBirth(final String year) {
+        edit().putBoolean(DeviceSettingsPreferenceConst.PREF_USER_DEVICE_PROFILE, true)
+                .putString(ActivityUser.PREF_USER_YEAR_OF_BIRTH, year)
+                .commit();
+        return new ActivityUser(device).getDateOfBirth();
+    }
+
+    @Test
     public void calculatesForTheRightPerson() {
         storeProfile(true);
-        // 10 * 27 + 6.25 * 130 - 5 * 8 - 161
-        assertEquals(882, new DefaultRestingMetabolicRateSample(device, 0).getRestingMetabolicRate());
+        // 10 * 27 + 6.25 * 130 - 5 * age - 161
+        assertEquals(Math.round(921.5 - 5 * new ActivityUser(device).getAge()), new DefaultRestingMetabolicRateSample(device, 0).getRestingMetabolicRate());
         assertTrue(new DefaultRestingMetabolicRateSample(other, 0).getRestingMetabolicRate() > 1500);
 
         // The zones are a part of the maximum heart rate, which is higher for children
