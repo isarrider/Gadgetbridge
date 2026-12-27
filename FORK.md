@@ -37,6 +37,7 @@ Each change has its own branch, based on the official `master`.
 | No empty minutes of the future | `xiaomi-future-minutes`, `xiaomi-future-minutes-upstream` | Works on two bands. The version for the official project is ready, but not sent. |
 | Log line for the remaining battery time | `battery-estimate-log` | Stays in this fork |
 | A separate profile for each band | `user-profile-for-each-band`, `user-profile-year`, for the official project `user-profile-year-official` | Needs a test. The version for the official project is ready, but not sent. |
+| Year of birth instead of a date in "About you" | `about-you-year` | Stays in this fork, other devices may use the exact birthday. Needs a test. |
 | Save the log to a file | `debug-save-log`, `save-log-to-file` | Works. The version for the official project is ready, but not sent. |
 | [Device details as a table](#device-details-as-a-table) | `device-details-table` | Submitted as [#7740](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7740) |
 | [Remember open device details](#remember-open-device-details) | `device-details-remember` | Planned |
