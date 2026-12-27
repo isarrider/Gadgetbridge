@@ -33,9 +33,9 @@ Each change has its own branch, based on the official `master`.
 | [Guided test](#guided-test) | `xiaomi-band-feature-test`, `xiaomi-band-test-choose-band` | Stays in this fork |
 | [Automatic checks](#automatic-checks) | `xiaomi-band-checks`, `xiaomi-more-checks` | Stays in this fork |
 | [Device report](#device-report) | `xiaomi-device-report`, `device-report-upstream` | Sent to the official project: [#7757](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7757) |
-| First commands before all others | `xiaomi-first-commands-first` | Needs a test |
-| No empty minutes of the future | `xiaomi-future-minutes`, `xiaomi-future-minutes-upstream` | Needs a test. The version for the official project is ready, but not sent. |
-| Save the log to a file | `debug-save-log`, `save-log-to-file` | Needs a test. The version for the official project is ready, but not sent. |
+| First commands before all others | `xiaomi-first-commands-first` | Works on two bands: the time is set after 0.6 seconds instead of 2 to 3 |
+| No empty minutes of the future | `xiaomi-future-minutes`, `xiaomi-future-minutes-upstream` | Works on two bands. The version for the official project is ready, but not sent. |
+| Save the log to a file | `debug-save-log`, `save-log-to-file` | Works. The version for the official project is ready, but not sent. |
 | [Device details as a table](#device-details-as-a-table) | `device-details-table` | Submitted as [#7740](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7740) |
 | [Remember open device details](#remember-open-device-details) | `device-details-remember` | Planned |
 | [Device details open by default](#device-details-open-by-default) | `device-details-default` | Stays in this fork |

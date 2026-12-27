@@ -47,7 +47,7 @@ second while the view is open, so it goes on by itself.
 | B11 | Weekly reminders send the number of the weekday (3 for Wednesday) where alarms use one bit for each day (4) | If the watch reads bits, Wednesday would become Monday and Tuesday. Only Monday and Tuesday are right. Doesn't affect this band, it has no reminders. | Code, not tested on a device | Fixed in `xiaomi-weekly-reminders` |
 | B12 | `XiaomiPreferences.toDate` keeps the milliseconds of the current time | When one reminder is changed, all others are sent again too. Doesn't affect this band, it has no reminders. | Code, reproduced in a test | Fixed in `xiaomi-reminders-unchanged` |
 | B13 | The calendar sync sends 51 events instead of 50 | Probably none | Code, reproduced | `xiaomi-small-fixes` |
-| B19 | The empty minutes that are still to come are stored, since they are in the file of the current 4 hours | The charts show up to 4 hours of the future, without any movement. The next transfer replaces them. | Checks of the app, 27 December | Fixed in `xiaomi-future-minutes` |
+| B19 | The empty minutes that are still to come are stored, since they are in the file of the current 4 hours | The charts show up to 4 hours of the future, without any movement. The next transfer replaces them. | Checks of the app, 27 December | Fixed in `xiaomi-future-minutes`, works on two bands |
 
 ## How much data the band creates
 
@@ -133,6 +133,10 @@ everything else (four transfers with two bands at the same time, 27 December):
 
 So `xiaomi-fast-connection` [asks for the fast one](FORK.md#fast-connection-for-transfers) before a transfer. This works, and
 the transfers need up to half the time.
+
+**Sometimes the band still slows down** right after that. In 2 of 8 transfers with the fast connection, it went to 60 ms after
+0.4 to 0.5 seconds, and back to 15 ms only 4.6 to 4.7 seconds later. Such a transfer of 125 kB took 6.0 to 6.4 seconds, the
+others 3.2 to 4.9. Asking for the fast connection once more could avoid this.
 
 ## Not worth a closer look
 
