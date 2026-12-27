@@ -141,6 +141,7 @@ public class XiaomiBleSupport extends XiaomiConnectionSupport {
             if (status == BluetoothGatt.GATT_SUCCESS) {
                 mXiaomiSupport.getBandChecks().onConnectionUpdated(interval, latency);
                 XiaomiDeviceReport.of(getDevice()).onConnectionInterval(interval);
+                keepFastConnection(interval);
             }
         }
 
@@ -158,6 +159,12 @@ public class XiaomiBleSupport extends XiaomiConnectionSupport {
     private final Handler fastConnectionHandler = new Handler(Looper.getMainLooper());
     private boolean fastConnection;
 
+    /// In units of 1.25 ms, so this is 30 ms. With a fast connection, it is 11.25 to 18.75 ms.
+    static final int MAX_FAST_INTERVAL = 24;
+    /// The device can have a good reason for a slow connection, so don't ask forever
+    static final int MAX_FAST_REPEATS = 2;
+    private int fastRepeats;
+
     @Override
     public synchronized void setFastConnection(final boolean fast) {
         final GBDevice device = commsSupport.getDevice();
@@ -167,6 +174,7 @@ public class XiaomiBleSupport extends XiaomiConnectionSupport {
         }
         fastConnectionHandler.removeCallbacksAndMessages(null);
         fastConnection = fast;
+        fastRepeats = 0;
         final int priority;
         if (fast) {
             priority = BluetoothGatt.CONNECTION_PRIORITY_HIGH;
@@ -179,6 +187,23 @@ public class XiaomiBleSupport extends XiaomiConnectionSupport {
         final TransactionBuilder builder = commsSupport.createTransactionBuilder(fast ? "fast connection" : "normal connection");
         builder.requestConnectionPriority(priority);
         builder.queue();
+    }
+
+    /// Sometimes, the Smart Band 9 Active asks for a slow connection right after a transfer started, and only for a fast
+    /// one again almost 5 seconds later. That doubles the time of the transfer.
+    private synchronized void keepFastConnection(final int interval) {
+        if (!shouldRepeatFast(fastConnection, interval, fastRepeats) || !commsSupport.isConnected()) {
+            return;
+        }
+        fastRepeats++;
+        LOG.debug("The connection became slow during a transfer, asking for a fast one again ({})", fastRepeats);
+        final TransactionBuilder builder = commsSupport.createTransactionBuilder("fast connection again");
+        builder.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);
+        builder.queue();
+    }
+
+    static boolean shouldRepeatFast(final boolean fast, final int interval, final int repeats) {
+        return fast && interval > MAX_FAST_INTERVAL && repeats < MAX_FAST_REPEATS;
     }
 
     XiaomiSupport getXiaomiSupport() {
