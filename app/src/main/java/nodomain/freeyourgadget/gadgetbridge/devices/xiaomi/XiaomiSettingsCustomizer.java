@@ -27,6 +27,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.VisibleForTesting;
+import androidx.preference.EditTextPreference;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 
@@ -38,18 +39,21 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsCustomizer;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsHandler;
 import nodomain.freeyourgadget.gadgetbridge.activities.xiaomi.XiaomiVibrationPatternsActivity;
 import nodomain.freeyourgadget.gadgetbridge.devices.huami.HuamiConst;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
+import nodomain.freeyourgadget.gadgetbridge.model.ActivityUser;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiPreferences;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiActivityFileFetcher;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiActivityFileId;
@@ -58,12 +62,42 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.Xiao
 import nodomain.freeyourgadget.gadgetbridge.util.FileUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
+import nodomain.freeyourgadget.gadgetbridge.util.XDatePreference;
 
 public class XiaomiSettingsCustomizer implements DeviceSpecificSettingsCustomizer {
     private static final Logger LOG = LoggerFactory.getLogger(XiaomiSettingsCustomizer.class);
 
     @Override
     public void onPreferenceChange(final Preference preference, final DeviceSpecificSettingsHandler handler) {
+        if (DeviceSettingsPreferenceConst.PREF_USER_DEVICE_PROFILE.equals(preference.getKey())) {
+            fillUserProfile(handler);
+        }
+    }
+
+    /** Starts with the profile of the app, so that it is visible what the device gets. */
+    private static void fillUserProfile(final DeviceSpecificSettingsHandler handler) {
+        final Prefs prefs = GBApplication.getDevicePrefs(handler.getDevice());
+        if (!prefs.getBoolean(DeviceSettingsPreferenceConst.PREF_USER_DEVICE_PROFILE, false)) {
+            return;
+        }
+        final ActivityUser user = new ActivityUser(handler.getDevice());
+        final XDatePreference dateOfBirth = handler.findPreference(ActivityUser.PREF_USER_DATE_OF_BIRTH);
+        if (dateOfBirth != null && !prefs.contains(ActivityUser.PREF_USER_DATE_OF_BIRTH)) {
+            final LocalDate date = user.getDateOfBirth();
+            dateOfBirth.setValue(date.getYear(), date.getMonthValue(), date.getDayOfMonth());
+        }
+        final ListPreference gender = handler.findPreference(ActivityUser.PREF_USER_GENDER);
+        if (gender != null && !prefs.contains(ActivityUser.PREF_USER_GENDER)) {
+            gender.setValue(String.valueOf(user.getGender()));
+        }
+        final EditTextPreference height = handler.findPreference(ActivityUser.PREF_USER_HEIGHT_CM);
+        if (height != null && !prefs.contains(ActivityUser.PREF_USER_HEIGHT_CM)) {
+            height.setText(String.valueOf(user.getHeightCm()));
+        }
+        final EditTextPreference weight = handler.findPreference(ActivityUser.PREF_USER_WEIGHT_KG);
+        if (weight != null && !prefs.contains(ActivityUser.PREF_USER_WEIGHT_KG)) {
+            weight.setText(String.valueOf(user.getWeightKg()));
+        }
     }
 
     @Override

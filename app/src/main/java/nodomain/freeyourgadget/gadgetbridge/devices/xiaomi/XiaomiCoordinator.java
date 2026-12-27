@@ -615,6 +615,8 @@ public abstract class XiaomiCoordinator extends AbstractBLEDeviceCoordinator {
             deviceSpecificSettings.addRootScreen(R.xml.devicesettings_vitality_score);
         }
 
+        deviceSpecificSettings.addRootScreen(R.xml.devicesettings_user_profile);
+
         //
         // Workout
         //

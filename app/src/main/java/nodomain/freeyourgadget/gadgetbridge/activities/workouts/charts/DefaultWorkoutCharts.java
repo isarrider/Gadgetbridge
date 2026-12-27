@@ -489,7 +489,7 @@ public class DefaultWorkoutCharts {
                                                      final GBDevice device) {
         final Function1<Double, String> integerFormatter = value -> String.valueOf(value.intValue());
 
-        final HeartRateZones zones = HeartRateZonesResolver.resolve(summary, device, new ActivityUser());
+        final HeartRateZones zones = HeartRateZonesResolver.resolve(summary, device, new ActivityUser(device));
         // Workout entries use x in milliseconds (tsTranslation.shorten on point.getTime().getTime()),
         // so gap and unit conversions are millisecond-based.
         final HeartRateZoneChartUtils.ZoneAnalysis analysis = HeartRateZoneChartUtils.analyze(
