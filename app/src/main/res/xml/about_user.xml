@@ -12,11 +12,15 @@
             android:icon="@drawable/ic_badge"
             app:useSimpleSummaryProvider="true" />
 
-        <nodomain.freeyourgadget.gadgetbridge.util.XDatePreference
+        <!-- Shows only the year, but stores a date -->
+        <nodomain.freeyourgadget.gadgetbridge.util.preferences.YearOfBirthPreference
             android:icon="@drawable/ic_calendar_month"
             android:defaultValue="2000-01-01"
+            android:inputType="number"
             android:key="activity_user_date_of_birth"
-            android:title="@string/activity_prefs_date_birth" />
+            android:maxLength="4"
+            android:title="@string/activity_prefs_year_birth"
+            app:useSimpleSummaryProvider="true" />
 
         <ListPreference
             android:icon="@drawable/ic_wc"
