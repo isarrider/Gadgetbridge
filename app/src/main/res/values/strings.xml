@@ -1650,6 +1650,10 @@
     <string name="activity_prefs_height_cm">Height in cm</string>
     <string name="activity_prefs_height_inches">Height in inches</string>
     <string name="activity_prefs_weight_kg">Weight in kg</string>
+    <string name="pref_device_profile_screen_title">Person wearing this device</string>
+    <string name="pref_device_profile_screen_summary">Date of birth, gender, height, weight</string>
+    <string name="pref_device_profile_title">Own profile for this device</string>
+    <string name="pref_device_profile_summary">Turn this on if somebody else wears this device. The profile is used to calculate calories and heart rate zones, for example. The goals stay the same for all devices.</string>
     <string name="activity_prefs_target_weight_kg">Target weight in kg</string>
     <string name="activity_prefs_step_length_cm">Step length in cm</string>
     <!-- Settings - Charts Preferences -->

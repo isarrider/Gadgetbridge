@@ -325,6 +325,7 @@ public class XiaomiHealthService extends AbstractXiaomiService {
     @Override
     public boolean onSendConfiguration(final String config, final Prefs prefs) {
         switch (config) {
+            case DeviceSettingsPreferenceConst.PREF_USER_DEVICE_PROFILE:
             case ActivityUser.PREF_USER_HEIGHT_CM:
             case ActivityUser.PREF_USER_WEIGHT_KG:
             case ActivityUser.PREF_USER_DATE_OF_BIRTH:
@@ -384,7 +385,7 @@ public class XiaomiHealthService extends AbstractXiaomiService {
     public void setUserInfo() {
         LOG.debug("Setting user info");
 
-        final ActivityUser activityUser = new ActivityUser();
+        final ActivityUser activityUser = new ActivityUser(getSupport().getDevice());
         final LocalDate dateOfBirth = activityUser.getDateOfBirth();
         final int birthYear = dateOfBirth.getYear();
         final byte birthMonth = (byte) dateOfBirth.getMonthValue();
