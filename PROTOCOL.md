@@ -67,7 +67,7 @@ The messages are described in `xiaomi.proto`.
 | `8/3` | To band | Asks for files. Mi Fitness asks for all of them at once, up to 45, and Gadgetbridge did it for one after the other until `xiaomi-request-files-together`. | ✅ | Mi Fitness, Seen |
 | `8/4` | To band | Contains one file ID. Mi Fitness sent it in place of `8/3` in all 3 cases in which the list had only one file that had been confirmed before. The band sent it again. | ❓ Likely | Mi Fitness |
 | `8/5` | To band | [Confirms](#what-happens-after-a-confirmation) a file | ✅ | Seen |
-| `8/7` | From band | Asks for the user profile. Came in all 5 connects in which the first commands were ignored, and in none of the 16 others. | ✅ | Seen, Others |
+| `8/7` | From band | Asks for the user profile. Came in all 5 connects in which the first commands were ignored, and in none of the 16 others. On 26 and 27 December, it came in all 8 connects. | ✅ | Seen, Others |
 | `8/8` to `8/13` | Both | Settings for SpO₂, heart rate and the reminder to stand up | ✅ | Seen, Code |
 | `8/14`, `8/35` | To band | Settings for stress and vitality score | ⛔ Never answered | Seen |
 | `8/21`, `8/22`, `8/42`, `8/43` | Both | Goals and their notifications | ✅ | Seen, Code |
@@ -132,7 +132,7 @@ CRC32 of everything before. On channel 5, each packet starts with the number of 
 |---|---|---|
 | Data of each minute | **The band keeps it** and lists it again. All 43 came again after 39 minutes with Gadgetbridge, and the only finished one from the past after 10 seconds with Mi Fitness. | Seen, Mi Fitness |
 | Summary of the day | It is gone. A new one of today is made for each transfer. | Seen, Mi Fitness |
-| Sleep | A finished night is gone. A night that the band marks as not finished comes again, with the same size. One case each. | Seen |
+| Sleep | A finished night is gone (one case). A night that the band marks as not finished comes again, and is finished in a later transfer. | Seen |
 
 **It is most likely a ring buffer:** in all lists of three different bands from December, there were exactly 43 files with data of
 each minute, which are 125 kB or 7 days and 4 hours. A band that Mi Fitness read in May had 43, too. So the oldest one
@@ -172,6 +172,9 @@ Fitness from May 2026, with 10,320 minutes of this band:
 With `xiaomi-activity-intensity`, the log has a line for each file that starts with `Daily details from`. It counts
 the minutes for each kind of activity and intensity.
 
+**The file of the current 4 hours has all of its 240 minutes from the start.** The ones to come are empty (`0040` and zeros). They must
+not be stored, see B19 in [BAND-9-ACTIVE.md](BAND-9-ACTIVE.md#bugs).
+
 ### Summary of the day
 
 After the ID and one more byte, 3 bytes say which of the values are valid, upper bit first. In 13 summaries of this band, only
@@ -184,6 +187,9 @@ these were ever marked as valid:
 | 3 | Resting heart rate, in 4 of 13 | Yes |
 | 4 to 8 | Highest and lowest heart rate with their times, average | Stored. The charts show values that the app calculates from the data of each minute. |
 | 12 | One bit for each hour with standing, always 0 so far | Stored |
+
+The steps are exactly the sum of the minutes. This was checked with 6 summaries of two bands. The summary from
+midnight is probably the empty start of the new day, and not the total of the day before.
 
 Stress, SpO₂, training load and recovery time are part of the format, but this band never fills them in.
 
@@ -289,7 +295,7 @@ The app checks some of these [by itself](FORK.md#automatic-checks) and writes th
 | U2 | ✅ **Answered:** the band goes back to the slow connection 6 to 8 seconds after a transfer ([more](BAND-9-ACTIVE.md#how-often-phone-and-band-talk)). | – | – |
 | U3 | ✅ **Mostly answered:** finished nights are gone after they are confirmed, others stay. Still open: is it always like this? | More mornings with two transfers (checked by the app: `files` and `sleep`) | 🟡 |
 | U4 | Fields of an alarm. Does the band report it when an alarm changes? `17/7` probably doesn't mean this. | Change an alarm on the band while it is connected, then the log (checked by the app: `alarms`) | 🟢 |
-| U5 | ✅ **Answered:** Gadgetbridge can ask for all files at once. The slow connection limits the speed. New question: does the band stay fast if the app asks for it? | In `xiaomi-fast-connection` (checked by the app: `speed`) | 🟢 |
+| U5 | ✅ **Answered:** Gadgetbridge can ask for all files at once. The band also stays on the fast connection if the app asks for it ([measured](FORK.md#fast-connection-for-transfers)). | – | – |
 | U6 | Levels 4 and 5 of the intensity | Walk briskly for 5 minutes (checked by the app: `intensity`) | 🟡 |
 | U7 | "How much movement" of a minute: difference between 1 and 2 | A day with rough notes | 🟡 |
 | U8 | Codes of the event log, except for the ones above | Do one thing at a time on the band and write down the time | 🟡 |
@@ -307,5 +313,6 @@ The app checks some of these [by itself](FORK.md#automatic-checks) and writes th
 | U20 | Other types of `2/80` than 2 | Logs of Mi Fitness | 🔴 |
 | U21 | Bluetooth service `0000aa01-…` | – | 🔴 |
 | U22 | The byte after the ID of sleep files and summaries of the day | Compare many files | 🔴 |
+| U23 | Why does the band ignore the first commands on some connects? On 23 December it was 4 of 23, and on 26 and 27 December 8 of 8, with two different bands. Repeating them works, but the time is only set about 2 seconds after the login then. | Send them later (checked by the app: `first commands`) | 🟡 |
 
 🟢 helps the app, 🟡 nice to know, 🔴 little use

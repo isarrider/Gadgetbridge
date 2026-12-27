@@ -24,7 +24,7 @@ Each change has its own branch, based on the official `master`.
 | [Settings for SpO₂ and alerts](#settings-for-spo-and-alerts) | `xiaomi-settings-without-stress` | Prepared, needs a test |
 | [Shorter transfers](#shorter-transfers) | `reuse-finished-files`, `xiaomi-duplicate-files` | Being tested. The second one is prepared. |
 | [Faster transfers](#faster-transfers) | `xiaomi-request-files-together` | Works with two bands |
-| [Fast connection for transfers](#fast-connection-for-transfers) | `xiaomi-fast-connection` | Needs a test |
+| [Fast connection for transfers](#fast-connection-for-transfers) | `xiaomi-fast-connection` | Works with two bands |
 | [Active minutes](#active-minutes) | `xiaomi-active-minutes` (for the official project), `xiaomi-activity-intensity`, `xiaomi-unknown-minute-value` | Prepared, being tested |
 | [Small fixes](#small-fixes) | `xiaomi-small-fixes`, `xiaomi-manual-heart-rate`, `xiaomi-password-not-in-log` | Partly submitted: heart rates measured by hand as [#7735](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7735), password in the log as [#7739](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7739). Hidden charts prepared in `band-9-active-empty-charts`. |
 | [Reminders](#reminders) | `xiaomi-reminders-unchanged`, `xiaomi-weekly-reminders` | Partly submitted: unchanged reminders as [#7743](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7743). The weekday needs a test on a watch with reminders first. |
@@ -32,7 +32,7 @@ Each change has its own branch, based on the official `master`.
 | [Sleep on the band](#sleep-on-the-band) | `xiaomi-sleep-result`, `xiaomi-sleep-result-timezone` | Not decided |
 | [Guided test](#guided-test) | `xiaomi-band-feature-test`, `xiaomi-band-test-choose-band` | Stays in this fork |
 | [Automatic checks](#automatic-checks) | `xiaomi-band-checks`, `xiaomi-more-checks` | Stays in this fork |
-| [Device report](#device-report) | `xiaomi-device-report` | Needs a test. Could be interesting for the official project. |
+| [Device report](#device-report) | `xiaomi-device-report` | Works. Could be interesting for the official project. |
 | [Device details as a table](#device-details-as-a-table) | `device-details-table` | Submitted as [#7740](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7740) |
 | [Remember open device details](#remember-open-device-details) | `device-details-remember` | Planned |
 | [Device details open by default](#device-details-open-by-default) | `device-details-default` | Stays in this fork |
@@ -320,8 +320,15 @@ A Bluetooth connection can be fast or save power. The band mostly used the slow 
 speed ([measured](BAND-9-ACTIVE.md#how-often-phone-and-band-talk)). Now the app asks for the fast one before a transfer, and
 goes back to the normal one after it. If a transfer never ends, it goes back after 2 minutes.
 
-It belongs to the setting "Faster transfers". It is not known yet if the band goes along with it. The
-[automatic checks](#automatic-checks) write the intervals of each transfer to the log.
+It belongs to the setting "Faster transfers". The band goes along with it: in three transfers of
+two bands on 27 December, the interval stayed at 15 ms until the end.
+
+| Same data | Before | With the fast connection |
+|---|---|---|
+| 183 kB, with a night | 11.0 seconds (133 kbit/s) | 5.8 seconds (252 kbit/s) |
+| 125 kB | 5.5 seconds (181 kbit/s) | 3.8 and 4.6 seconds (262 and 218 kbit/s) |
+
+About 10 seconds after the transfer, the band was back at a slow connection (60 ms, can skip 4).
 
 ### Automatic checks
 
