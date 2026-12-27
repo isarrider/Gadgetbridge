@@ -73,6 +73,7 @@ import org.apache.commons.lang3.ArrayUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -1146,7 +1147,7 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
         addPreferenceHandlerFor(PREF_DEVICE_LOGS_TOGGLE);
 
         addPreferenceHandlerFor(PREF_USER_DEVICE_PROFILE);
-        addPreferenceHandlerFor(ActivityUser.PREF_USER_DATE_OF_BIRTH);
+        addPreferenceHandlerFor(ActivityUser.PREF_USER_YEAR_OF_BIRTH);
         addPreferenceHandlerFor(ActivityUser.PREF_USER_GENDER);
         addPreferenceHandlerFor(ActivityUser.PREF_USER_HEIGHT_CM);
         addPreferenceHandlerFor(ActivityUser.PREF_USER_WEIGHT_KG);
@@ -1604,6 +1605,7 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
         setInputTypeFor(HuamiConst.PREF_BUTTON_ACTION_PRESS_COUNT, InputType.TYPE_CLASS_NUMBER);
         setInputTypeFor(MiBandConst.PREF_MIBAND_DEVICE_TIME_OFFSET_HOURS, InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED);
         setInputTypeFor(DeviceSettingsPreferenceConst.PREF_FIND_PHONE_DURATION, InputType.TYPE_CLASS_NUMBER);
+        setNumericInputTypeWithRangeFor(ActivityUser.PREF_USER_YEAR_OF_BIRTH, ActivityUser.MIN_YEAR_OF_BIRTH, LocalDate.now().getYear(), true);
         setInputTypeFor(ActivityUser.PREF_USER_HEIGHT_CM, InputType.TYPE_CLASS_NUMBER);
         setInputTypeFor(ActivityUser.PREF_USER_WEIGHT_KG, InputType.TYPE_CLASS_NUMBER);
         setInputTypeFor(DeviceSettingsPreferenceConst.PREF_RESERVER_ALARMS_CALENDAR, InputType.TYPE_CLASS_NUMBER);

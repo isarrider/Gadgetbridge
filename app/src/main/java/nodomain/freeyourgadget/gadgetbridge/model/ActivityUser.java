@@ -73,6 +73,9 @@ public class ActivityUser {
 
     public static final String PREF_USER_NAME = "mi_user_alias";
     public static final String PREF_USER_DATE_OF_BIRTH = "activity_user_date_of_birth";
+    /** Only in the profile of a device. The app itself has the whole date. */
+    public static final String PREF_USER_YEAR_OF_BIRTH = "activity_user_year_of_birth";
+    public static final int MIN_YEAR_OF_BIRTH = 1900;
     public static final String PREF_USER_GENDER = "activity_user_gender";
     public static final String PREF_USER_HEIGHT_CM = "activity_user_height_cm";
     public static final String PREF_USER_WEIGHT_KG = "activity_user_weight_kg";
@@ -106,7 +109,7 @@ public class ActivityUser {
         }
 
         activityUserGender = prefs.getInt(PREF_USER_GENDER, activityUserGender);
-        activityUserDateOfBirth = prefs.getLocalDate(PREF_USER_DATE_OF_BIRTH, activityUserDateOfBirth.toString());
+        activityUserDateOfBirth = getDateOfBirth(prefs.getInt(PREF_USER_YEAR_OF_BIRTH, 0), activityUserDateOfBirth);
         final int heightCm = prefs.getInt(PREF_USER_HEIGHT_CM, 0);
         if (heightCm > 0) {
             activityUserHeightCm = heightCm;
@@ -117,6 +120,22 @@ public class ActivityUser {
         if (weightKg > 0) {
             activityUserWeightKg = weightKg;
         }
+    }
+
+    /**
+     * The year is enough for the age, and much faster to enter than a date. The middle of the year is never wrong by more
+     * than half a year.
+     *
+     * @param year        or 0 if it is not set
+     * @param dateOfTheApp is kept if it is in the same year, since it is more exact
+     */
+    private static LocalDate getDateOfBirth(final int year, final LocalDate dateOfTheApp) {
+        final LocalDate today = LocalDate.now();
+        if (year < MIN_YEAR_OF_BIRTH || year > today.getYear() || year == dateOfTheApp.getYear()) {
+            return dateOfTheApp;
+        }
+        final LocalDate middleOfTheYear = LocalDate.of(year, 7, 1);
+        return middleOfTheYear.isAfter(today) ? today : middleOfTheYear;
     }
 
     public String getName() {

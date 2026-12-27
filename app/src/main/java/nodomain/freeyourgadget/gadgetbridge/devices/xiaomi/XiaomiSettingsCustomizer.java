@@ -39,7 +39,6 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
-import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -62,7 +61,6 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.Xiao
 import nodomain.freeyourgadget.gadgetbridge.util.FileUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
-import nodomain.freeyourgadget.gadgetbridge.util.XDatePreference;
 
 public class XiaomiSettingsCustomizer implements DeviceSpecificSettingsCustomizer {
     private static final Logger LOG = LoggerFactory.getLogger(XiaomiSettingsCustomizer.class);
@@ -81,10 +79,9 @@ public class XiaomiSettingsCustomizer implements DeviceSpecificSettingsCustomize
             return;
         }
         final ActivityUser user = new ActivityUser(handler.getDevice());
-        final XDatePreference dateOfBirth = handler.findPreference(ActivityUser.PREF_USER_DATE_OF_BIRTH);
-        if (dateOfBirth != null && !prefs.contains(ActivityUser.PREF_USER_DATE_OF_BIRTH)) {
-            final LocalDate date = user.getDateOfBirth();
-            dateOfBirth.setValue(date.getYear(), date.getMonthValue(), date.getDayOfMonth());
+        final EditTextPreference yearOfBirth = handler.findPreference(ActivityUser.PREF_USER_YEAR_OF_BIRTH);
+        if (yearOfBirth != null && !prefs.contains(ActivityUser.PREF_USER_YEAR_OF_BIRTH)) {
+            yearOfBirth.setText(String.valueOf(user.getDateOfBirth().getYear()));
         }
         final ListPreference gender = handler.findPreference(ActivityUser.PREF_USER_GENDER);
         if (gender != null && !prefs.contains(ActivityUser.PREF_USER_GENDER)) {
