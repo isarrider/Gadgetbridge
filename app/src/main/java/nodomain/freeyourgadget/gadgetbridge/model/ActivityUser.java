@@ -109,7 +109,15 @@ public class ActivityUser {
         }
 
         activityUserGender = prefs.getInt(PREF_USER_GENDER, activityUserGender);
-        activityUserDateOfBirth = getDateOfBirth(prefs.getInt(PREF_USER_YEAR_OF_BIRTH, 0), activityUserDateOfBirth);
+        int yearOfBirth = prefs.getInt(PREF_USER_YEAR_OF_BIRTH, 0);
+        if (!prefs.contains(PREF_USER_YEAR_OF_BIRTH)) {
+            // Only in this fork: one version asked for the whole date. It stored 1970-01-01 if nobody had entered one yet.
+            final String date = prefs.getString(PREF_USER_DATE_OF_BIRTH, "");
+            if (date.length() == 10 && !"1970-01-01".equals(date)) {
+                yearOfBirth = prefs.getLocalDate(PREF_USER_DATE_OF_BIRTH, defaultUserDateOfBirth).getYear();
+            }
+        }
+        activityUserDateOfBirth = getDateOfBirth(yearOfBirth, activityUserDateOfBirth);
         final int heightCm = prefs.getInt(PREF_USER_HEIGHT_CM, 0);
         if (heightCm > 0) {
             activityUserHeightCm = heightCm;

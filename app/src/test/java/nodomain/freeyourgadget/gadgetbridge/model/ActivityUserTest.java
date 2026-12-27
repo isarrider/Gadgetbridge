@@ -129,6 +129,17 @@ public class ActivityUserTest extends TestBase {
         assertFalse(baby.isAfter(LocalDate.now()));
     }
 
+    @Test
+    public void takesTheYearOfADateThatWasEnteredBefore() {
+        edit().putBoolean(DeviceSettingsPreferenceConst.PREF_USER_DEVICE_PROFILE, true)
+                .putString(ActivityUser.PREF_USER_DATE_OF_BIRTH, "2001-02-03")
+                .commit();
+        assertEquals(LocalDate.of(2001, 7, 1), new ActivityUser(device).getDateOfBirth());
+        // The page stored this without asking
+        edit().putString(ActivityUser.PREF_USER_DATE_OF_BIRTH, "1970-01-01").commit();
+        assertEquals(LocalDate.of(1980, 5, 17), new ActivityUser(device).getDateOfBirth());
+    }
+
     private LocalDate getDateOfBirth(final String year) {
         edit().putBoolean(DeviceSettingsPreferenceConst.PREF_USER_DEVICE_PROFILE, true)
                 .putString(ActivityUser.PREF_USER_YEAR_OF_BIRTH, year)
