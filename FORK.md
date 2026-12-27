@@ -31,7 +31,7 @@ Each change has its own branch, based on the official `master`.
 | [Event log](#event-log) | `xiaomi-event-log`, `xiaomi-event-log-request` | Not decided |
 | [Sleep on the band](#sleep-on-the-band) | `xiaomi-sleep-result`, `xiaomi-sleep-result-timezone` | Not decided |
 | [Guided test](#guided-test) | `xiaomi-band-feature-test`, `xiaomi-band-test-choose-band` | Stays in this fork |
-| [Automatic checks](#automatic-checks) | `xiaomi-band-checks` | Stays in this fork |
+| [Automatic checks](#automatic-checks) | `xiaomi-band-checks`, `xiaomi-more-checks` | Stays in this fork |
 | [Device report](#device-report) | `xiaomi-device-report` | Needs a test. Could be interesting for the official project. |
 | [Device details as a table](#device-details-as-a-table) | `device-details-table` | Submitted as [#7740](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7740) |
 | [Remember open device details](#remember-open-device-details) | `device-details-remember` | Planned |
@@ -336,6 +336,11 @@ written to the log after each transfer, so a single log is enough. All of these 
 | `alarms` | If `17/7` means that the alarms changed, and what changed | Change an alarm on the band while it is connected |
 | `sleep` | For how many minutes of a night there are a breathing rate, HRV and movement | The breathing score is on |
 | `workouts` | Format of the files, and if the app could read them | Record a workout |
+| `battery` | How many percent an hour the band needs, for each combination of breathing score, SpO₂ all day and heart rate interval. It starts again after each charge. | Nothing, but a day or more is better |
+| `lost connections` | How long the band was connected, how often this ended, and why | Nothing |
+| `data` | If minutes are missing, and if the steps fit the total of the band | Nothing |
+| `intensity` | Steps and pulse for each level of the intensity, to find out what 4 and 5 mean. The pulse is only the difference to level 0. | Some sport |
+| `first commands` | How often the band ignores the first commands, and when it answers | Nothing |
 
 The lines contain numbers, times and alarms, but no health values, names or addresses. The rest of the log does, so
 **never publish it**.
