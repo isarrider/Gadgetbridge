@@ -22,6 +22,7 @@ import android.content.Context;
 import android.location.Location;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.Looper;
 
 import androidx.annotation.NonNull;
@@ -254,6 +255,8 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
             service.onDisconnect();
         }
         bandChecks.onDisconnect();
+        firstCommands.onDisconnect();
+        firstCommandsHandler.removeCallbacksAndMessages(null);
     }
 
     /**
@@ -502,6 +505,32 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
             systemService.setCurrentTime();
         }
 
+        if (!getCoordinator().canIgnoreFirstCommands()) {
+            initializeServices();
+            return;
+        }
+
+        // If the device ignores these, it says so after about 0.4 seconds. The other commands would fill the queue until
+        // then, and the repeated ones would have to wait behind them for about 2 seconds.
+        firstCommands.holdOthers();
+        healthService.sendFirstCommands();
+        firstCommandsHandler.removeCallbacksAndMessages(null);
+        firstCommandsHandler.postDelayed(this::startOtherCommands, MAX_WAIT_FOR_FIRST_COMMANDS_MILLIS);
+    }
+
+    /** In case the device neither answers to the first commands nor says that it ignored them. */
+    static final long MAX_WAIT_FOR_FIRST_COMMANDS_MILLIS = 1000L;
+    private final Handler firstCommandsHandler = new Handler(Looper.getMainLooper());
+
+    /** Goes on with the login, if the other commands are still waiting for the first ones. */
+    private void startOtherCommands() {
+        if (firstCommands.startOthers()) {
+            firstCommandsHandler.removeCallbacksAndMessages(null);
+            initializeServices();
+        }
+    }
+
+    private void initializeServices() {
         for (final AbstractXiaomiService service : mServiceMap.values()) {
             service.initialize();
         }
@@ -511,6 +540,7 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
     public void onUserInfoAnswered() {
         firstCommands.onAnswered();
         bandChecks.onFirstAnswer();
+        startOtherCommands();
     }
 
     /** Called when the device asks for the user profile, see {@link XiaomiFirstCommands}. */
@@ -518,6 +548,7 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
         if (firstCommands.onUserProfileRequested()) {
             repeatFirstCommands();
         }
+        startOtherCommands();
     }
 
     /** Called when the device had enough time to answer to the first commands. */
