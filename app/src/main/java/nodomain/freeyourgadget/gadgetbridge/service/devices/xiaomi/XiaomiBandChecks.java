@@ -25,14 +25,18 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
+import org.json.JSONException;
+import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -51,8 +55,8 @@ import nodomain.freeyourgadget.gadgetbridge.util.TransferStats;
  * Answers open questions about a band without any help of the user, see PROTOCOL.md in the fork.
  * <p>
  * The results are remembered, and all of them are written to the log after each transfer. So any log has everything that
- * was found out so far. Search for "Band check". They contain numbers and times of alarms, but no health data, no names and
- * no addresses.
+ * was found out so far. Search for "Band check". They contain numbers, times and alarms, but no names and no addresses. There
+ * is no health data either, only differences such as how much faster the pulse is while walking.
  */
 public class XiaomiBandChecks {
     private static final Logger LOG = LoggerFactory.getLogger(XiaomiBandChecks.class);
@@ -70,7 +74,22 @@ public class XiaomiBandChecks {
     /** How much could be calculated for each night. */
     static final String SLEEP = "sleep";
     static final String WORKOUTS = "workouts";
-    private static final String[] CHECKS = {FILES, SPEED, CONNECTION, ALARMS, SLEEP, WORKOUTS};
+    /** How fast the battery gets empty with which settings. */
+    static final String BATTERY = "battery";
+    /** How often the connection is lost, and why. */
+    static final String LOST = "lost connections";
+    /** Whether data is missing, see {@link XiaomiDataChecks}. */
+    static final String DATA = "data";
+    static final String INTENSITY = "intensity";
+    /** How often the band ignores the first commands after the login. */
+    static final String FIRST_COMMANDS = "first commands";
+    private static final String[] CHECKS = {
+            FILES, SPEED, CONNECTION, ALARMS, SLEEP, WORKOUTS, BATTERY, LOST, DATA, INTENSITY, FIRST_COMMANDS
+    };
+
+    private static final String PREF_BATTERY = PREF_PREFIX + "battery_state";
+    private static final String PREF_LOST = PREF_PREFIX + "lost_state";
+    private static final String PREF_FIRST_COMMANDS = PREF_PREFIX + "first_commands_state";
 
     private static final int MAX_LINES = 6;
     /** Fast is 18.75 ms and slow is 48.75 ms with the Smart Band 9 Active. */
@@ -102,6 +121,12 @@ public class XiaomiBandChecks {
     private boolean alarmCheckPending;
     private long lastAlarmCheckMillis = -MIN_ALARM_CHECK_INTERVAL_MILLIS;
     private int alarmChecks;
+
+    /** Or -1 if there is no connection */
+    private long connectedMillis = -1;
+    /** Or -1 if the result of this login was written already */
+    private long loginMillis = -1;
+    private long ignoredAfterMillis = -1;
 
     XiaomiBandChecks(final Supplier<GBDevice> deviceSupplier) {
         this.deviceSupplier = deviceSupplier;
@@ -165,6 +190,7 @@ public class XiaomiBandChecks {
                 notParsed.isEmpty() ? "" : ", but not " + notParsed, String.join(", ", intervals)
         ));
 
+        XiaomiDataChecks.run(deviceSupplier.get(), (check, start, rest) -> addLine(deviceSupplier.get(), check, start, rest));
         watchConnection();
         writeToLog();
     }
@@ -240,7 +266,12 @@ public class XiaomiBandChecks {
         }
     }
 
+    /** Also called if the app ends the connection. */
     public synchronized void onDisconnect() {
+        endConnection("by the app");
+        if (loginMillis >= 0) {
+            addFirstCommands("never answered");
+        }
         if (transferEndMillis >= 0) {
             stopWatching("connection ended, it was still fast");
         }
@@ -337,6 +368,154 @@ public class XiaomiBandChecks {
                 Locale.ROOT, ", %d minutes: %d heartbeats, breathing rate for %d minutes, HRV for %d, movement for %d%s%s",
                 (wakeupTime - bedTime) / 60, heartbeats, breathingRates, hrvValues, movementMinutes, awake ? ", finished" : ", not finished",
                 complete ? "" : ", damaged"
+        ));
+    }
+
+    // Battery
+
+    /** @param lastChargeMillis when the last charge ended, or 0 if the band did not say it */
+    public synchronized void onBattery(final int level, final long lastChargeMillis) {
+        if (level <= 0) {
+            return;
+        }
+        final long now = System.currentTimeMillis();
+        final String settings = getBatterySettings();
+        try {
+            JSONObject state = new JSONObject(getPrefs().getString(PREF_BATTERY, "{}"));
+            if (state.length() == 0 || level > state.getInt("last") || lastChargeMillis > state.getLong("start")
+                    || !settings.equals(state.getString("settings"))) {
+                // Charged, or something else is turned on now, so this can't be compared with before
+                state = new JSONObject().put("start", now).put("level", level).put("settings", settings);
+            }
+            state.put("last", level);
+            getPrefs().edit().putString(PREF_BATTERY, state.toString()).apply();
+
+            final double hours = (now - state.getLong("start")) / 3_600_000d;
+            final int used = state.getInt("level") - level;
+            addLine(deviceSupplier.get(), BATTERY, format(new Date(state.getLong("start"))), String.format(
+                    Locale.ROOT, ": %d%% to %d%% in %.1f hours%s. %s", state.getInt("level"), level, hours,
+                    hours < 1 ? "" : String.format(Locale.ROOT, ", %.2f%% an hour", used / hours), settings
+            ));
+        } catch (final JSONException e) {
+            LOG.error("Failed to check the battery", e);
+        }
+    }
+
+    private String getBatterySettings() {
+        final SharedPreferences prefs = getPrefs();
+        return "Breathing score " + onOff(prefs, DeviceSettingsPreferenceConst.PREF_HEARTRATE_SLEEP_BREATHING_QUALITY_MONITORING)
+                + ", SpO2 all day " + onOff(prefs, DeviceSettingsPreferenceConst.PREF_SPO2_ALL_DAY_MONITORING)
+                // In seconds. 0 is off and -1 is smart.
+                + ", heart rate interval " + prefs.getString(DeviceSettingsPreferenceConst.PREF_HEARTRATE_MEASUREMENT_INTERVAL, "unknown");
+    }
+
+    private static String onOff(final SharedPreferences prefs, final String key) {
+        return prefs.getBoolean(key, false) ? "on" : "off";
+    }
+
+    // Lost connections
+
+    public synchronized void onConnected() {
+        connectedMillis = SystemClock.elapsedRealtime();
+        try {
+            final JSONObject state = getLostState();
+            final long lost = state.optLong("lost");
+            if (lost > 0) {
+                state.put("longest", Math.max(state.optLong("longest"), (System.currentTimeMillis() - lost) / 1000));
+                state.remove("lost");
+                storeLostState(state);
+            }
+        } catch (final JSONException e) {
+            LOG.error("Failed to check the lost connections", e);
+        }
+    }
+
+    /** @param status the reason, from Android */
+    public synchronized void onConnectionLost(final int status) {
+        endConnection(switch (status) {
+            case 0 -> "0 normal";
+            case 8 -> "8 timeout";
+            case 19 -> "19 by the band";
+            case 22 -> "22 by the phone";
+            default -> String.valueOf(status);
+        });
+    }
+
+    private void endConnection(final String reason) {
+        if (connectedMillis < 0) {
+            return;
+        }
+        final long seconds = (SystemClock.elapsedRealtime() - connectedMillis) / 1000;
+        connectedMillis = -1;
+        try {
+            final JSONObject state = getLostState();
+            state.put("seconds", state.optLong("seconds") + seconds);
+            final JSONObject reasons = state.has("reasons") ? state.getJSONObject("reasons") : new JSONObject();
+            reasons.put(reason, reasons.optInt(reason) + 1);
+            state.put("reasons", reasons);
+            if (!reason.equals("by the app")) {
+                state.put("lost", System.currentTimeMillis());
+            }
+            storeLostState(state);
+        } catch (final JSONException e) {
+            LOG.error("Failed to check the lost connections", e);
+        }
+    }
+
+    private JSONObject getLostState() throws JSONException {
+        final JSONObject state = new JSONObject(getPrefs().getString(PREF_LOST, "{}"));
+        if (!state.has("since")) {
+            state.put("since", now());
+        }
+        return state;
+    }
+
+    private void storeLostState(final JSONObject state) throws JSONException {
+        getPrefs().edit().putString(PREF_LOST, state.toString()).apply();
+        final List<String> reasons = new ArrayList<>();
+        if (state.has("reasons")) {
+            final JSONObject counts = state.getJSONObject("reasons");
+            for (final Iterator<String> keys = counts.keys(); keys.hasNext(); ) {
+                final String reason = keys.next();
+                reasons.add(counts.getInt(reason) + "x " + reason);
+            }
+        }
+        Collections.sort(reasons);
+        addLine(deviceSupplier.get(), LOST, "since " + state.getString("since"), String.format(
+                Locale.ROOT, ": connected for %.1f hours, ended %s. Longest time until the next connection after it was lost: %d s",
+                state.optLong("seconds") / 3600d, reasons.isEmpty() ? "never" : String.join(", ", reasons), state.optLong("longest")
+        ));
+    }
+
+    // First commands
+
+    public synchronized void onLogin() {
+        loginMillis = SystemClock.elapsedRealtime();
+        ignoredAfterMillis = -1;
+    }
+
+    /** The app repeats the first commands now. */
+    public synchronized void onFirstCommandsIgnored() {
+        if (loginMillis >= 0) {
+            ignoredAfterMillis = SystemClock.elapsedRealtime() - loginMillis;
+        }
+    }
+
+    public synchronized void onFirstAnswer() {
+        if (loginMillis >= 0) {
+            addFirstCommands("answered " + (SystemClock.elapsedRealtime() - loginMillis) + " ms after the login");
+        }
+    }
+
+    private void addFirstCommands(final String result) {
+        loginMillis = -1;
+        final String[] counts = getPrefs().getString(PREF_FIRST_COMMANDS, "0,0").split(",");
+        final int ignored = Integer.parseInt(counts[0]) + (ignoredAfterMillis >= 0 ? 1 : 0);
+        final int all = Integer.parseInt(counts[1]) + 1;
+        getPrefs().edit().putString(PREF_FIRST_COMMANDS, ignored + "," + all).apply();
+        addLine(FIRST_COMMANDS, String.format(
+                Locale.ROOT, "%s: %s, %s. Ignored in %d of %d connections", now(), result,
+                ignoredAfterMillis >= 0 ? "repeated after " + ignoredAfterMillis + " ms" : "not repeated", ignored, all
         ));
     }
 
