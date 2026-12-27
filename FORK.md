@@ -32,6 +32,7 @@ Each change has its own branch, based on the official `master`.
 | [Sleep on the band](#sleep-on-the-band) | `xiaomi-sleep-result`, `xiaomi-sleep-result-timezone` | Not decided |
 | [Guided test](#guided-test) | `xiaomi-band-feature-test`, `xiaomi-band-test-choose-band` | Stays in this fork |
 | [Automatic checks](#automatic-checks) | `xiaomi-band-checks` | Stays in this fork |
+| [Device report](#device-report) | `xiaomi-device-report` | Needs a test. Could be interesting for the official project. |
 | [Device details as a table](#device-details-as-a-table) | `device-details-table` | Submitted as [#7740](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7740) |
 | [Remember open device details](#remember-open-device-details) | `device-details-remember` | Planned |
 | [Device details open by default](#device-details-open-by-default) | `device-details-default` | Stays in this fork |
@@ -338,6 +339,25 @@ written to the log after each transfer, so a single log is enough. All of these 
 
 The lines contain numbers, times and alarms, but no health values, names or addresses. The rest of the log does, so
 **never publish it**.
+
+### Device report
+
+Debug menu, "Device report". It shows what a Xiaomi device supports and what the app does not understand yet, and can be shared or
+copied. It works for all Xiaomi devices in the app, not only for the Smart Band 9 Active, but was only made with this one.
+
+A log has health data, addresses and names, so nobody should publish it. The report is built the other way round: nothing
+is removed from it, because nothing personal gets in. A test checks this.
+
+| In the report | Not in the report |
+|---|---|
+| App, Android version, type, model and firmware of the device | Names, Bluetooth address, serial number, keys |
+| Which commands were sent and answered, and the numbers of the fields in the answers | The content of the fields, and how often a command was used |
+| Kinds of files, their rounded size, and if the app could read them. This includes the kinds of workouts. | Dates, and the exact size, which would show how long a night was |
+| The last 5 transfers, with rounded size and time | When they were |
+| Where in the code an error happened | The message of the error, since it can contain data |
+
+It starts again when the device gets another firmware. The [Band test](#guided-test) is something else, but the report gets
+more complete with it, since the test uses more functions.
 
 ## Branches
 
