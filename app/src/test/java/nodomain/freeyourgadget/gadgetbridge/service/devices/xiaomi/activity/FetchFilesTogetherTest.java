@@ -23,6 +23,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -58,6 +60,7 @@ public class FetchFilesTogetherTest extends TestBase {
     private final List<List<XiaomiActivityFileId>> requests = new ArrayList<>();
     private GBDevice device;
     private XiaomiHealthService healthService;
+    private XiaomiSupport support;
     private XiaomiActivityFileFetcher fetcher;
 
     @Before
@@ -65,7 +68,7 @@ public class FetchFilesTogetherTest extends TestBase {
     public void setUp() throws Exception {
         super.setUp();
         setDevice(DeviceType.MIBAND9ACTIVE);
-        final XiaomiSupport support = mock(XiaomiSupport.class);
+        support = mock(XiaomiSupport.class);
         when(support.getDevice()).thenAnswer(invocation -> device);
         when(support.getContext()).thenReturn(getContext());
         when(support.getBandChecks()).thenReturn(mock(XiaomiBandChecks.class));
@@ -273,8 +276,26 @@ public class FetchFilesTogetherTest extends TestBase {
     }
 
     @Test
+    public void connectionIsNormalAfterwards() {
+        assertTrue(fetcher.usesFasterTransfers());
+        fetcher.fetch(files(2));
+        receive(file(0));
+        verify(support, never()).setFastConnection(false);
+        receive(file(1));
+        verify(support).setFastConnection(false);
+    }
+
+    /** The app asked for the fast connection already, but there was nothing to transfer. */
+    @Test
+    public void connectionIsNormalWithoutFiles() {
+        fetcher.fetch(List.of());
+        verify(support).setFastConnection(false);
+    }
+
+    @Test
     public void canBeTurnedOff() {
         setPreference(XiaomiPreferences.PREF_FETCH_FILES_TOGETHER, false);
+        assertFalse(fetcher.usesFasterTransfers());
         fetcher.fetch(files(2));
         receive(file(0));
         receive(file(1));

@@ -112,6 +112,17 @@ public class XiaomiBandChecksTest extends TestBase {
     }
 
     @Test
+    public void intervalsDuringTheTransfer() {
+        checks.onConnectionUpdated(SLOW, 5);
+        checks.onFilesOffered(false, List.of());
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1500));
+        checks.onConnectionUpdated(FAST, 0);
+        checks.onTransferFinished(new TransferStats(), 1, 0, 0);
+        final String line = getLastLine(XiaomiBandChecks.SPEED);
+        assertTrue(line, line.endsWith("Intervals: 48.75 ms after 0.0 s, 18.75 ms after 1.5 s"));
+    }
+
+    @Test
     public void connectionIsNotReported() {
         transfer(file(0, 0));
         assertTrue(getLastLine(XiaomiBandChecks.CONNECTION).contains("does not report"));
@@ -147,17 +158,17 @@ public class XiaomiBandChecksTest extends TestBase {
 
     @Test
     public void sameNightIsReplaced() {
-        XiaomiBandChecks.onSleepFile(device, 1_798_200_000, 1_798_203_600, true, 1, 2, 3, 4);
-        XiaomiBandChecks.onSleepFile(device, 1_798_200_000, 1_798_207_200, true, 5, 6, 7, 8);
+        XiaomiBandChecks.onSleepFile(device, 1_798_200_000, 1_798_203_600, true, true, 1, 2, 3, 4);
+        XiaomiBandChecks.onSleepFile(device, 1_798_200_000, 1_798_207_200, true, true, 5, 6, 7, 8);
         assertEquals(1, getLines(XiaomiBandChecks.SLEEP).size());
         final String line = getLastLine(XiaomiBandChecks.SLEEP);
-        assertTrue(line, line.endsWith("120 minutes: 5 heartbeats, breathing rate for 6 minutes, HRV for 7, movement for 8"));
+        assertTrue(line, line.endsWith("120 minutes: 5 heartbeats, breathing rate for 6 minutes, HRV for 7, movement for 8, finished"));
     }
 
     @Test
     public void onlyTheLastOnesAreKept() {
         for (int i = 0; i < 10; i++) {
-            XiaomiBandChecks.onSleepFile(device, 1_798_200_000 + i * 86_400, 1_798_203_600 + i * 86_400, true, i, 0, 0, 0);
+            XiaomiBandChecks.onSleepFile(device, 1_798_200_000 + i * 86_400, 1_798_203_600 + i * 86_400, true, true, i, 0, 0, 0);
         }
         assertEquals(6, getLines(XiaomiBandChecks.SLEEP).size());
         assertTrue(getLastLine(XiaomiBandChecks.SLEEP).contains(": 9 heartbeats"));

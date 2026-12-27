@@ -417,7 +417,7 @@ public class SleepDetailsParser extends XiaomiActivityParser {
             heartbeatCount += run.size();
         }
         XiaomiBandChecks.onSleepFile(
-                gbDevice, bedTime, wakeupTime, !stagesParseFailed, heartbeatCount, respiratoryRateSamples.size(), hrvSamples.size(),
+                gbDevice, bedTime, wakeupTime, !stagesParseFailed, isAwake == 1, heartbeatCount, respiratoryRateSamples.size(), hrvSamples.size(),
                 movement.getSecondsByMinute().size()
         );
 

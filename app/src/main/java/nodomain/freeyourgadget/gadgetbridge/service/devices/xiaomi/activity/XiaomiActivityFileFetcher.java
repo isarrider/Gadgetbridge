@@ -268,12 +268,17 @@ public class XiaomiActivityFileFetcher {
 
     /** Whether the device can be asked for this file together with others. */
     private boolean canFetchTogether(final XiaomiActivityFileId fileId) {
-        final GBDevice device = mHealthService.getSupport().getDevice();
         // The summary of a workout has to be there before the other files of it. The device chooses the order, so
         // these are always fetched one by one.
         return !onlyOneByOne
                 && fileId.getType() == XiaomiActivityFileId.Type.ACTIVITY
-                && device.getDeviceCoordinator() instanceof XiaomiCoordinator coordinator
+                && usesFasterTransfers();
+    }
+
+    /** Whether to ask for several files at once, and for a faster connection during the transfer. */
+    public boolean usesFasterTransfers() {
+        final GBDevice device = mHealthService.getSupport().getDevice();
+        return device.getDeviceCoordinator() instanceof XiaomiCoordinator coordinator
                 && coordinator.supportsFetchingFilesTogether()
                 && XiaomiPreferences.fetchFilesTogether(device);
     }
@@ -374,6 +379,7 @@ public class XiaomiActivityFileFetcher {
     }
 
     public void signalComplete() {
+        mHealthService.getSupport().setFastConnection(false);
         LOG.debug("Nothing more to fetch");
         final boolean wasFetching = isFetching;
         isFetching = false;

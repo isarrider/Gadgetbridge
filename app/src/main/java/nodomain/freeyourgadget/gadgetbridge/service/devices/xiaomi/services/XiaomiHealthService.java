@@ -1026,6 +1026,10 @@ public class XiaomiHealthService extends AbstractXiaomiService {
     public void onFetchRecordedData(final int dataTypes) {
         LOG.debug("Fetch recorded data: {}", String.format("0x%08X", dataTypes));
 
+        if (activityFetcher.usesFasterTransfers()) {
+            // First, so that the lists of the files are fast too
+            getSupport().setFastConnection(true);
+        }
         fetchRecordedDataToday();
     }
 
