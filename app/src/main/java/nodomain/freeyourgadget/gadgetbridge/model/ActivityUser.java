@@ -17,6 +17,8 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.model;
 
+import androidx.annotation.Nullable;
+
 import java.time.LocalDate;
 import java.time.Period;
 import java.util.Calendar;
@@ -24,6 +26,8 @@ import java.util.Date;
 import java.util.GregorianCalendar;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
+import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst;
+import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
 
@@ -85,6 +89,34 @@ public class ActivityUser {
 
     public ActivityUser() {
         fetchPreferences();
+    }
+
+    /**
+     * The person who wears this device. It can have its own profile, if several people use a device with the same phone.
+     * What is not set there is taken from the profile of the app, and so are the name and all goals.
+     */
+    public ActivityUser(@Nullable final GBDevice device) {
+        fetchPreferences();
+        if (device == null) {
+            return;
+        }
+        final Prefs prefs = GBApplication.getDevicePrefs(device);
+        if (!prefs.getBoolean(DeviceSettingsPreferenceConst.PREF_USER_DEVICE_PROFILE, false)) {
+            return;
+        }
+
+        activityUserGender = prefs.getInt(PREF_USER_GENDER, activityUserGender);
+        activityUserDateOfBirth = prefs.getLocalDate(PREF_USER_DATE_OF_BIRTH, activityUserDateOfBirth.toString());
+        final int heightCm = prefs.getInt(PREF_USER_HEIGHT_CM, 0);
+        if (heightCm > 0) {
+            activityUserHeightCm = heightCm;
+            // That of the app belongs to somebody else, so calculate it from the height
+            activityUserStepLengthCm = defaultUserStepLengthCm;
+        }
+        final int weightKg = prefs.getInt(PREF_USER_WEIGHT_KG, 0);
+        if (weightKg > 0) {
+            activityUserWeightKg = weightKg;
+        }
     }
 
     public String getName() {

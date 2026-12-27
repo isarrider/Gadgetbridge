@@ -32,7 +32,8 @@ import nodomain.freeyourgadget.gadgetbridge.model.ActivityUser;
 public class HeartRateZonesResolver {
 
     private static final int DEFAULT_AGE = 30;
-    private static final int MIN_AGE = 10;
+    // Children can have a device too, see ActivityUser(GBDevice)
+    private static final int MIN_AGE = 3;
     private static final int MAX_AGE = 100;
 
     private HeartRateZonesResolver() {

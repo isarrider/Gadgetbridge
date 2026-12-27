@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <PreferenceScreen
+        android:icon="@drawable/ic_person"
+        android:key="pref_screen_user_profile"
+        android:persistent="false"
+        android:summary="@string/pref_device_profile_screen_summary"
+        android:title="@string/pref_device_profile_screen_title">
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:icon="@drawable/ic_person"
+            android:key="activity_user_device_profile"
+            android:layout="@layout/preference_checkbox"
+            android:summary="@string/pref_device_profile_summary"
+            android:title="@string/pref_device_profile_title" />
+
+        <!-- No default values: what is not set is taken from the profile of the app -->
+        <nodomain.freeyourgadget.gadgetbridge.util.XDatePreference
+            android:dependency="activity_user_device_profile"
+            android:icon="@drawable/ic_calendar_month"
+            android:key="activity_user_date_of_birth"
+            android:title="@string/activity_prefs_date_birth" />
+
+        <ListPreference
+            android:dependency="activity_user_device_profile"
+            android:entries="@array/gender"
+            android:entryValues="@array/gender_values"
+            android:icon="@drawable/ic_wc"
+            android:key="activity_user_gender"
+            android:title="@string/activity_prefs_gender"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:dependency="activity_user_device_profile"
+            android:icon="@drawable/ic_height"
+            android:inputType="number"
+            android:key="activity_user_height_cm"
+            android:maxLength="3"
+            android:title="@string/activity_prefs_height_cm"
+            app:useSimpleSummaryProvider="true" />
+
+        <EditTextPreference
+            android:dependency="activity_user_device_profile"
+            android:icon="@drawable/ic_weight"
+            android:inputType="number"
+            android:key="activity_user_weight_kg"
+            android:maxLength="3"
+            android:title="@string/activity_prefs_weight_kg"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceScreen>
+</androidx.preference.PreferenceScreen>

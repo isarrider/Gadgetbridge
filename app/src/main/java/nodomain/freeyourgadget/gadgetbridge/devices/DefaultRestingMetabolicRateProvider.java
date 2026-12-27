@@ -75,7 +75,7 @@ public class DefaultRestingMetabolicRateProvider extends AbstractTimeSampleProvi
 
     @Override
     public RestingMetabolicRateSample createSample() {
-        return new DefaultRestingMetabolicRateSample(System.currentTimeMillis());
+        return new DefaultRestingMetabolicRateSample(mDevice, System.currentTimeMillis());
     }
 
     @NonNull
@@ -99,19 +99,19 @@ public class DefaultRestingMetabolicRateProvider extends AbstractTimeSampleProvi
     @Nullable
     @Override
     public RestingMetabolicRateSample getLatestSample() {
-        return new DefaultRestingMetabolicRateSample(System.currentTimeMillis());
+        return new DefaultRestingMetabolicRateSample(mDevice, System.currentTimeMillis());
     }
 
     @Override
     @Nullable
     public RestingMetabolicRateSample getLastSampleBefore(final long timestampTo) {
-        return new DefaultRestingMetabolicRateSample(timestampTo);
+        return new DefaultRestingMetabolicRateSample(mDevice, timestampTo);
     }
 
     @Override
     @Nullable
     public RestingMetabolicRateSample getNextSampleAfter(final long timestampFrom) {
-        return new DefaultRestingMetabolicRateSample(timestampFrom);
+        return new DefaultRestingMetabolicRateSample(mDevice, timestampFrom);
     }
 
     @Nullable
@@ -124,9 +124,9 @@ public class DefaultRestingMetabolicRateProvider extends AbstractTimeSampleProvi
         private long timestamp;
         private final int rate;
 
-        public DefaultRestingMetabolicRateSample(final long timestamp) {
+        public DefaultRestingMetabolicRateSample(final GBDevice device, final long timestamp) {
             this.timestamp = timestamp;
-            ActivityUser activityUser = new ActivityUser();
+            ActivityUser activityUser = new ActivityUser(device);
             final int weightKg = activityUser.getWeightKg();
             final int heightCm = activityUser.getHeightCm();
             final int age = activityUser.getAge();

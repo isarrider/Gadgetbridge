@@ -259,7 +259,7 @@ public class VO2MaxPeriodFragment extends AbstractChartFragment<VO2MaxPeriodFrag
     private void updateGaugeTiles(final VO2MaxData vo2MaxData) {
         final int[] colors = Vo2MaxWidget.colors(requireContext());
         final float[] segments = Vo2MaxWidget.SEGMENTS;
-        final ActivityUser activityUser = new ActivityUser();
+        final ActivityUser activityUser = new ActivityUser(device);
         final int age = activityUser.getAgeAt(LocalDate.ofInstant(getEndDate().toInstant(), ZoneId.systemDefault()));
         if (supportsVO2MultiSport(device)) {
             // Running
