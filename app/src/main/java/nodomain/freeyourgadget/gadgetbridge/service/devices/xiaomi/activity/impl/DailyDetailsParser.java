@@ -19,6 +19,8 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.imp
 import android.content.Context;
 import android.widget.Toast;
 
+import androidx.annotation.Nullable;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -177,6 +179,8 @@ public class DailyDetailsParser extends XiaomiActivityParser {
             timestamp.add(Calendar.MINUTE, 1);
         }
 
+        removeFutureMinutes(samples, (int) (System.currentTimeMillis() / 1000L));
+
         // save all the samples that we got
         try (DBHandler handler = GBApplication.acquireDB()) {
             final DaoSession session = handler.getDaoSession();
@@ -199,5 +203,37 @@ public class DailyDetailsParser extends XiaomiActivityParser {
             LOG.error("Error saving activity samples", e);
             return false;
         }
+    }
+
+    /**
+     * The file of the current 4 hours has all of its 240 minutes from the start, and the ones to come are empty. They would
+     * look as if somebody did not move then.
+     * <p>
+     * A minute with a value is kept, whatever its time is. The clock of the device could be wrong, and many devices delete
+     * their data after the transfer.
+     */
+    static void removeFutureMinutes(final List<XiaomiActivitySample> samples, final int nowSeconds) {
+        while (!samples.isEmpty()) {
+            final XiaomiActivitySample last = samples.get(samples.size() - 1);
+            if (last.getTimestamp() <= nowSeconds || !isEmpty(last)) {
+                return;
+            }
+            samples.remove(samples.size() - 1);
+        }
+    }
+
+    private static boolean isEmpty(final XiaomiActivitySample sample) {
+        return sample.getSteps() <= 0
+                && sample.getActiveCalories() <= 0
+                && sample.getDistanceCm() <= 0
+                && sample.getEnergy() <= 0
+                && isEmpty(sample.getHeartRate())
+                && isEmpty(sample.getSpo2())
+                && isEmpty(sample.getStress());
+    }
+
+    /** Both 0 and 255 mean that there is no value. */
+    private static boolean isEmpty(@Nullable final Integer value) {
+        return value == null || value <= 0 || value == 255;
     }
 }
