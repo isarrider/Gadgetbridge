@@ -425,6 +425,7 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
         }
 
         getSupport().evaluateGBDeviceEvent(batteryInfo);
+        getSupport().getBandChecks().onBattery(battery.getLevel(), lastCharge * 1000L);
 
         // reset battery level request timer
         rearmBatteryStateRequestTimer();

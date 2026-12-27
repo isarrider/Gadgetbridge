@@ -30,6 +30,8 @@ import java.time.Duration;
 import java.util.Date;
 import java.util.List;
 
+import nodomain.freeyourgadget.gadgetbridge.GBApplication;
+import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.AlarmInfo;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.Alarms;
@@ -172,5 +174,75 @@ public class XiaomiBandChecksTest extends TestBase {
         }
         assertEquals(6, getLines(XiaomiBandChecks.SLEEP).size());
         assertTrue(getLastLine(XiaomiBandChecks.SLEEP).contains(": 9 heartbeats"));
+    }
+
+    @Test
+    public void battery() {
+        checks.onBattery(80, 0);
+        checks.onBattery(79, 0);
+        assertEquals(1, getLines(XiaomiBandChecks.BATTERY).size());
+        assertTrue(getLastLine(XiaomiBandChecks.BATTERY).contains(": 80% to 79% in 0.0 hours. Breathing score off"));
+
+        // Charged. The lines can have the same second, so only the content counts.
+        checks.onBattery(100, 0);
+        assertTrue(getLastLine(XiaomiBandChecks.BATTERY).contains(": 100% to 100% in"));
+
+        // Another setting can't be compared
+        GBApplication.getDeviceSpecificSharedPrefs(device.getAddress()).edit()
+                .putBoolean(DeviceSettingsPreferenceConst.PREF_HEARTRATE_SLEEP_BREATHING_QUALITY_MONITORING, true).commit();
+        checks.onBattery(99, 0);
+        assertTrue(getLastLine(XiaomiBandChecks.BATTERY).contains(": 99% to 99% in 0.0 hours. Breathing score on"));
+
+        // Charged for a short time, so the level is not higher
+        checks.onBattery(98, System.currentTimeMillis() + 1000);
+        assertTrue(getLastLine(XiaomiBandChecks.BATTERY).contains(": 98% to 98% in"));
+        checks.onBattery(0, 0);
+        assertTrue(getLastLine(XiaomiBandChecks.BATTERY).contains(": 98% to 98% in"));
+    }
+
+    @Test
+    public void lostConnections() {
+        // Failed before it was there
+        checks.onConnectionLost(133);
+        assertTrue(getLines(XiaomiBandChecks.LOST).isEmpty());
+
+        for (int i = 0; i < 2; i++) {
+            checks.onConnected();
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(30));
+            checks.onConnectionLost(8);
+            // Android calls both
+            checks.onDisconnect();
+        }
+        checks.onConnected();
+        checks.onDisconnect();
+        assertEquals(1, getLines(XiaomiBandChecks.LOST).size());
+        final String line = getLastLine(XiaomiBandChecks.LOST);
+        assertTrue(line, line.contains("connected for 1.0 hours, ended 1x by the app, 2x 8 timeout."));
+    }
+
+    @Test
+    public void firstCommands() {
+        checks.onLogin();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
+        checks.onFirstAnswer();
+        // It answers more often
+        checks.onFirstAnswer();
+        assertEquals(1, getLines(XiaomiBandChecks.FIRST_COMMANDS).size());
+        assertTrue(getLastLine(XiaomiBandChecks.FIRST_COMMANDS).endsWith(
+                "answered 100 ms after the login, not repeated. Ignored in 0 of 1 connections"));
+
+        checks.onLogin();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500));
+        checks.onFirstCommandsIgnored();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200));
+        checks.onFirstAnswer();
+        assertTrue(getLastLine(XiaomiBandChecks.FIRST_COMMANDS).endsWith(
+                "answered 700 ms after the login, repeated after 500 ms. Ignored in 1 of 2 connections"));
+
+        checks.onLogin();
+        checks.onDisconnect();
+        assertTrue(getLastLine(XiaomiBandChecks.FIRST_COMMANDS).endsWith("never answered, not repeated. Ignored in 1 of 3 connections"));
+        checks.onDisconnect();
+        assertEquals(3, getLines(XiaomiBandChecks.FIRST_COMMANDS).size());
     }
 }
