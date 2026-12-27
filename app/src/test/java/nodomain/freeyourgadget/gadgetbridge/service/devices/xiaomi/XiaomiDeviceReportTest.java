@@ -139,7 +139,7 @@ public class XiaomiDeviceReportTest extends TestBase {
         assertTrue(text, text.contains("model unknown"));
         assertTrue(text, text.contains("\nFeatures: spo2\n"));
         // The text in the message must not be read as if it had fields itself
-        assertTrue(text, text.contains("\n2/2: 4.1\n"));
+        assertTrue(text, text.contains("\n2/2: 4.1, not asked for\n"));
     }
 
     @Test
