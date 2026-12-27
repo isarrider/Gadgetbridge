@@ -56,6 +56,7 @@ import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiActivityFile;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.BLETypeConversions;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandChecks;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiDeviceReport;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiPreferences;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.XiaomiHealthService;
@@ -227,6 +228,7 @@ public class XiaomiActivityFileFetcher {
     }
 
     private void onDamagedFile() {
+        XiaomiDeviceReport.of(mHealthService.getSupport().getDevice()).onDamagedFile();
         if (filesTogether.isEmpty()) {
             stats.endFile(false);
             // FIXME this may mess up the order.. maybe we should just abort
@@ -303,10 +305,12 @@ public class XiaomiActivityFileFetcher {
         if (activityParser == null) {
             LOG.warn("Failed to find parser for {}", fileId);
             checks().onFileParsed(fileId, data, false);
+            addToReport(fileId, data, XiaomiDeviceReport.FileResult.NO_PARSER, null);
             return;
         }
 
         boolean success = false;
+        Exception exception = null;
         try {
             success = activityParser.parse(mHealthService.getSupport().getContext(), mHealthService.getSupport().getDevice(), fileId, data);
             if (success) {
@@ -320,8 +324,15 @@ public class XiaomiActivityFileFetcher {
             }
         } catch (final Exception ex) {
             LOG.error("Exception while parsing {}", fileId, ex);
+            exception = ex;
         }
         checks().onFileParsed(fileId, data, success);
+        addToReport(fileId, data, success ? XiaomiDeviceReport.FileResult.READ : XiaomiDeviceReport.FileResult.NOT_READ, exception);
+    }
+
+    private void addToReport(final XiaomiActivityFileId fileId, final byte[] data, final XiaomiDeviceReport.FileResult result,
+                             @Nullable final Exception exception) {
+        XiaomiDeviceReport.of(mHealthService.getSupport().getDevice()).onFile(fileId, data.length, result, exception);
     }
 
     private XiaomiBandChecks checks() {
@@ -529,6 +540,7 @@ public class XiaomiActivityFileFetcher {
         );
         TransferDetails.show(mHealthService.getSupport().getContext(), device, stats, keepsFiles(device));
         checks().onTransferFinished(stats, largestRequest, repeatedFiles, phoneMillis);
+        XiaomiDeviceReport.of(device).onTransfer(stats, largestRequest, repeatedFiles);
     }
 
     @Nullable

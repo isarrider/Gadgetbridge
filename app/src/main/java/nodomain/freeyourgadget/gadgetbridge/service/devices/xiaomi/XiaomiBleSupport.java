@@ -80,6 +80,7 @@ public class XiaomiBleSupport extends XiaomiConnectionSupport {
             final XiaomiBleProtocolV1 protocolV1 = new XiaomiBleProtocolV1(XiaomiBleSupport.this);
             if (protocolV1.initializeDevice(builder)) {
                 bleProtocol = protocolV1;
+                XiaomiDeviceReport.of(getDevice()).onProtocol("BLE V1");
             } else {
                 final XiaomiBleProtocolV2 protocolV2 = new XiaomiBleProtocolV2(XiaomiBleSupport.this);
                 if (!protocolV2.initializeDevice(builder)) {
@@ -90,6 +91,7 @@ public class XiaomiBleSupport extends XiaomiConnectionSupport {
                 }
 
                 bleProtocol = protocolV2;
+                XiaomiDeviceReport.of(getDevice()).onProtocol("BLE V2");
             }
 
             return builder;
@@ -135,6 +137,7 @@ public class XiaomiBleSupport extends XiaomiConnectionSupport {
         public void onConnectionUpdated(final BluetoothGatt gatt, final int interval, final int latency, final int timeout, final int status) {
             if (status == BluetoothGatt.GATT_SUCCESS) {
                 mXiaomiSupport.getBandChecks().onConnectionUpdated(interval, latency);
+                XiaomiDeviceReport.of(getDevice()).onConnectionInterval(interval);
             }
         }
 

@@ -39,6 +39,13 @@
             android:title="@string/share_log" />
 
         <Preference
+            android:icon="@drawable/ic_share"
+            android:key="pref_debug_device_report"
+            android:persistent="false"
+            android:summary="@string/device_report_summary"
+            android:title="@string/device_report_title" />
+
+        <Preference
             android:icon="@drawable/ic_checklist"
             android:key="pref_debug_band_feature_test"
             android:persistent="false"
