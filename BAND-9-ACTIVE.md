@@ -48,7 +48,7 @@ second while the view is open, so it goes on by itself.
 | B12 | `XiaomiPreferences.toDate` keeps the milliseconds of the current time | When one reminder is changed, all others are sent again too. Doesn't affect this band, it has no reminders. | Code, reproduced in a test | Fixed in `xiaomi-reminders-unchanged` |
 | B13 | The calendar sync sends 51 events instead of 50 | Probably none | Code, reproduced | `xiaomi-small-fixes` |
 | B19 | The empty minutes that are still to come are stored, since they are in the file of the current 4 hours | The charts show up to 4 hours of the future, without any movement. The next transfer replaces them. | Checks of the app, 27 December | Fixed in `xiaomi-future-minutes`, works on two bands |
-| B20 | Gadgetbridge has one user profile and sends it to all devices: height, weight, date of birth, gender and the maximum heart rate estimated from the age | If several people use bands with the same phone, everything the band calculates from the profile is based on the wrong person, probably calories and heart rate zones | Log of 27 December: the same data for two bands | Fixed in `user-profile-for-each-band`, needs a test |
+| B20 | Gadgetbridge has one user profile and sends it to all devices: height, weight, date of birth, gender and the maximum heart rate estimated from the age | If several people use bands with the same phone, everything the band calculates from the profile is based on the wrong person, probably calories and heart rate zones | Log of 27 December: the same data for two bands | Fixed in `user-profile-for-each-band` and `user-profile-year`, needs a test |
 
 ## How much data the band creates
 
