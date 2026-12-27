@@ -51,6 +51,7 @@ class MainDebugFragment : AbstractDebugFragment() {
         }
 
         onClick(PREF_DEBUG_SHARE_LOGS) { showLogSharingWarning() }
+        onClick(PREF_DEBUG_DEVICE_REPORT) { XiaomiDeviceReportDialog.start(requireActivity()) }
         onClick(PREF_DEBUG_BAND_FEATURE_TEST) {
             XiaomiBandFeatureTestDialog.start(requireActivity()) {
                 if (isAdded) {
@@ -203,6 +204,7 @@ class MainDebugFragment : AbstractDebugFragment() {
         private const val LOG_TO_FILE = "log_to_file"
         private const val LOG_RESTART = "log_restart"
         private const val PREF_DEBUG_SHARE_LOGS = "pref_debug_share_logs"
+        private const val PREF_DEBUG_DEVICE_REPORT = "pref_debug_device_report"
         private const val PREF_DEBUG_BAND_FEATURE_TEST = "pref_debug_band_feature_test"
         private const val PREF_HEADER_DEBUG = "pref_header_debug"
         private const val PREF_DEBUG_NOTIFICATIONS = "pref_debug_notifications"

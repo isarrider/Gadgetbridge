@@ -280,6 +280,9 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
 
         LOG.debug("Got command: {}", XiaomiSystemService.forLog(cmd, plainValue));
         XiaomiBandFeatureTest.onCommandReceived(getDevice().getAddress(), cmd.getType(), cmd.getSubtype());
+        XiaomiDeviceReport.of(getDevice()).onCommandReceived(
+                cmd.getType(), cmd.getSubtype(), cmd.hasStatus() ? cmd.getStatus() : null, plainValue
+        );
 
         final AbstractXiaomiService service = mServiceMap.get(cmd.getType());
         if (service != null) {
@@ -550,6 +553,7 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
 
     public void sendCommand(final String taskName, final XiaomiProto.Command command) {
         XiaomiBandFeatureTest.onCommandSent(getDevice().getAddress(), command.getType(), command.getSubtype());
+        XiaomiDeviceReport.of(getDevice()).onCommandSent(command.getType(), command.getSubtype());
         getConnectionSpecificSupport().sendCommand(taskName, command);
     }
 
