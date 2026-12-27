@@ -17,6 +17,8 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services;
 
+import android.content.SharedPreferences;
+import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
@@ -431,6 +433,9 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
         rearmBatteryStateRequestTimer();
     }
 
+    private static final String PREF_EVENT_LOG_LATEST = "xiaomi_event_log_latest";
+    private static final String PREF_EVENT_LOG_COUNT = "xiaomi_event_log_count";
+
     /** The device sends a list of events, as the only data on this channel. */
     public void handleEventLogPart(final byte[] part) {
         final XiaomiEventLog eventLog = eventLogReceiver.addPart(part);
@@ -455,12 +460,35 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
             return;
         }
 
-        final String latest = eventLog.getLatestEventTimestamp() == 0 ? "-" : DateTimeUtils.formatIsoDateTime(eventLog.getLatestEventTimestamp() * 1000L);
-        device.addDeviceInfo(new GenericItem(
-                getSupport().getContext().getString(R.string.xiaomi_event_log_title),
-                getSupport().getContext().getString(R.string.xiaomi_event_log_value, eventLog.countEvents(), latest)
-        ));
+        showEventLog(eventLog.countEvents(), eventLog.getLatestEventTimestamp());
         device.sendDeviceUpdateIntent(getSupport().getContext());
+    }
+
+    /**
+     * Shows the newest list of events that the device ever sent. With each transfer, the Smart Band 9 Active also sends the
+     * same old list again, and a new one only if there are new events. So the last list is not always the newest one.
+     */
+    private void showEventLog(final int count, final long latestSeconds) {
+        final GBDevice device = getSupport().getDevice();
+        final SharedPreferences prefs = GBApplication.getDeviceSpecificSharedPrefs(device.getAddress());
+        int shownCount = count;
+        long shownSeconds = latestSeconds;
+        final long storedSeconds = prefs.getLong(PREF_EVENT_LOG_LATEST, 0);
+        // The clock of the device could have been wrong. A time in the future would stay forever.
+        final long maxSeconds = System.currentTimeMillis() / 1000L + 24 * 60 * 60;
+        if (storedSeconds > latestSeconds && storedSeconds <= maxSeconds) {
+            shownCount = prefs.getInt(PREF_EVENT_LOG_COUNT, 0);
+            shownSeconds = storedSeconds;
+        } else {
+            prefs.edit().putLong(PREF_EVENT_LOG_LATEST, latestSeconds).putInt(PREF_EVENT_LOG_COUNT, count).apply();
+        }
+
+        final Context context = getSupport().getContext();
+        final String latest = shownSeconds == 0 ? "-" : DateTimeUtils.formatIsoDateTime(shownSeconds * 1000L);
+        device.addDeviceInfo(new GenericItem(
+                context.getString(R.string.xiaomi_event_log_title),
+                context.getString(R.string.xiaomi_event_log_value, shownCount, latest)
+        ));
     }
 
     /**

@@ -36,7 +36,7 @@ public class XiaomiEventLogTest {
     private final XiaomiEventLog.Receiver receiver = new XiaomiEventLog.Receiver();
 
     /** The same format as a real file, but with made up events. */
-    private static byte[] file(final String name, final String events) {
+    public static byte[] file(final String name, final String events) {
         final byte[] nameBytes = name.getBytes(StandardCharsets.UTF_8);
         final byte[] eventBytes = events.getBytes(StandardCharsets.UTF_8);
         final ByteBuffer buf = ByteBuffer.allocate(1 + nameBytes.length + 5 + eventBytes.length + 20 + 4).order(ByteOrder.LITTLE_ENDIAN);
@@ -47,7 +47,7 @@ public class XiaomiEventLogTest {
         return buf.array();
     }
 
-    private static byte[] part(final int current, final int total, final byte[] data) {
+    public static byte[] part(final int current, final int total, final byte[] data) {
         return ByteBuffer.allocate(6 + data.length).order(ByteOrder.LITTLE_ENDIAN)
                 .put((byte) 0).put((byte) 0x82)
                 .putShort((short) total).putShort((short) current)
