@@ -67,6 +67,7 @@ public class XiaomiBleSupport extends XiaomiConnectionSupport {
             final XiaomiBleProtocolV1 protocolV1 = new XiaomiBleProtocolV1(XiaomiBleSupport.this);
             if (protocolV1.initializeDevice(builder)) {
                 bleProtocol = protocolV1;
+                XiaomiDeviceReport.of(getDevice()).onProtocol("BLE V1");
             } else {
                 final XiaomiBleProtocolV2 protocolV2 = new XiaomiBleProtocolV2(XiaomiBleSupport.this);
                 if (!protocolV2.initializeDevice(builder)) {
@@ -77,6 +78,7 @@ public class XiaomiBleSupport extends XiaomiConnectionSupport {
                 }
 
                 bleProtocol = protocolV2;
+                XiaomiDeviceReport.of(getDevice()).onProtocol("BLE V2");
             }
 
             return builder;

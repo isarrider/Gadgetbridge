@@ -38,6 +38,13 @@
             android:persistent="false"
             android:title="@string/share_log" />
 
+        <Preference
+            android:icon="@drawable/ic_share"
+            android:key="pref_debug_device_report"
+            android:persistent="false"
+            android:summary="@string/device_report_summary"
+            android:title="@string/device_report_title" />
+
     </PreferenceCategory>
 
     <PreferenceCategory

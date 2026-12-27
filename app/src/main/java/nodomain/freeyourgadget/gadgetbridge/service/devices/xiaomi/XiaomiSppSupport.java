@@ -279,6 +279,8 @@ public class XiaomiSppSupport extends XiaomiConnectionSupport {
             }
         }
 
+        XiaomiDeviceReport.of(mXiaomiSupport.getDevice()).onProtocol(mProtocol instanceof XiaomiSppProtocolV2 ? "SPP V2" : "SPP V1");
+
         if (mProtocol.initializeSession()) {
             mXiaomiSupport.getAuthService().startEncryptedHandshake();
         }

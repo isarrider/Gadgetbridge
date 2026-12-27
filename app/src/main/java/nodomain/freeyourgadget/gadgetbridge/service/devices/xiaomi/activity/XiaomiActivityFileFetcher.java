@@ -46,6 +46,8 @@ import nodomain.freeyourgadget.gadgetbridge.entities.Device;
 import nodomain.freeyourgadget.gadgetbridge.entities.XiaomiActivityFile;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.BLETypeConversions;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiDeviceReport;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiDeviceReport.FileResult;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiPreferences;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.XiaomiHealthService;
@@ -113,6 +115,7 @@ public class XiaomiActivityFileFetcher {
 
         if (data.length < 13) {
             LOG.warn("Activity data length of {} is too short", data.length);
+            report().onDamagedFile();
             // FIXME this may mess up the order.. maybe we should just abort
             triggerNextFetch();
             return;
@@ -127,6 +130,7 @@ public class XiaomiActivityFileFetcher {
                     String.format("%08X", arrCrc32),
                     String.format("%08X", expectedCrc32)
             );
+            report().onDamagedFile();
             // FIXME this may mess up the order.. maybe we should just abort
             triggerNextFetch();
             return;
@@ -153,6 +157,7 @@ public class XiaomiActivityFileFetcher {
         final XiaomiActivityParser activityParser = XiaomiActivityParser.create(fileId, mHealthService.getSupport().getContext());
         if (activityParser == null) {
             LOG.warn("Failed to find parser for {}", fileId);
+            report().onFile(fileId, data.length, FileResult.NO_PARSER, null);
             triggerNextFetch();
             return;
         }
@@ -160,15 +165,19 @@ public class XiaomiActivityFileFetcher {
         try {
             if (activityParser.parse(mHealthService.getSupport().getContext(), mHealthService.getSupport().getDevice(), fileId, data)) {
                 LOG.info("Successfully parsed {}", fileId);
+                report().onFile(fileId, data.length, FileResult.READ, null);
             } else if (data != null && data.length <= 16) {
                 // Indoor / no-fix placeholder (13-byte GPS_TRACK shell) — parser already logged
                 // the no-samples reason. Avoid the WARN-level "Failed to parse".
                 LOG.info("Skipped empty placeholder {}", fileId);
+                report().onFile(fileId, data.length, FileResult.EMPTY, null);
             } else {
                 LOG.warn("Failed to parse {}", fileId);
+                report().onFile(fileId, data.length, FileResult.NOT_READ, null);
             }
         } catch (final Exception ex) {
             LOG.error("Exception while parsing {}", fileId, ex);
+            report().onFile(fileId, data.length, FileResult.NOT_READ, ex);
         }
 
         triggerNextFetch();
@@ -184,6 +193,7 @@ public class XiaomiActivityFileFetcher {
         isFetching = false;
         queueHeld.set(false);
         if (wasFetching) {
+            report().save();
             mHealthService.getSupport().getDevice().unsetBusyTask();
             GB.signalActivityDataFinish(mHealthService.getSupport().getDevice());
             GB.updateTransferNotification(null, "", false, 100, mHealthService.getSupport().getContext());
@@ -217,6 +227,10 @@ public class XiaomiActivityFileFetcher {
             support.getDevice().sendDeviceUpdateIntent(support.getContext());
             triggerNextFetch();
         }
+    }
+
+    private XiaomiDeviceReport report() {
+        return XiaomiDeviceReport.of(mHealthService.getSupport().getDevice());
     }
 
     private void triggerNextFetch() {
