@@ -277,7 +277,7 @@ public class XiaomiSppSupport extends XiaomiConnectionSupport {
                 LOG.info("handleVersionPacket(): detected protocol version higher than 2, switching protocol");
                 mProtocol.dispose();
                 mProtocol = new XiaomiSppProtocolV2(this);
-                XiaomiDeviceReport.of(getDevice()).onProtocol("SPP V2");
+                XiaomiDeviceReport.of(mXiaomiSupport.getDevice()).onProtocol("SPP V2");
             }
         }
 
