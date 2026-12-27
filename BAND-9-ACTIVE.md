@@ -24,7 +24,7 @@ band yet.
 |---|---|---|---|---|
 | B1 | The band doesn't send how many alarms it supports. `XiaomiScheduleService.handleAlarms` then stores 0. | The app shows no alarms, so they can't be set from the phone | Seen, Code | `xiaomi-alarm-slots` |
 | B2 | The band numbers its alarms 0 to 9. The code expects 1 to 10. | With only B1 fixed, every change would go to the wrong alarm | Seen, Code | `xiaomi-alarm-slots` |
-| B3 | The band sends `8/7` when it ignored the first commands after the login. Gadgetbridge ignores this message. | The time is only set after 5 seconds, by the repeat in `xiaomi-ble-v2-tx-window` | Seen | `xiaomi-first-commands` |
+| B3 | The band sends `8/7` when it ignored the first commands after the login. Gadgetbridge ignores this message. | The time is only set after 5 seconds, by the repeat in `xiaomi-ble-v2-tx-window` | Seen | `xiaomi-first-commands`, `xiaomi-first-commands-first` |
 | B4 | `SleepDetailsParser` reads heart rate, SpO₂ and snoring during sleep, and throws them away | These values are missing in the app. Seen in 3 sleep files (version 4) of the band. | Code | `xiaomi-sleep-vitals`, except for snoring |
 | B5 | Heart rates measured by hand are stored, but no screen reads them | They are never shown | Code | `xiaomi-small-fixes` |
 | B6 | An event without a title makes `XiaomiCalendarService.syncCalendar` fail (`setTitle(null)`) | No calendar event reaches the band, if calendar sync is on | Code | `xiaomi-small-fixes` |
