@@ -16,15 +16,23 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.util;
 
+import androidx.annotation.NonNull;
+
+import java.util.ArrayDeque;
+import java.util.Date;
+import java.util.Locale;
+
 /**
  * Estimates how long a battery lasts, from the levels that were seen since the last charge.
  * <p>
  * It does not assume that the battery was full after the last charge, since most devices don't report
  * that. So there is no estimate until the level has dropped enough.
  * <p>
- * Has no Android dependencies, the caller passes the times in.
+ * Has no dependencies on Android itself, the caller passes the times in.
  */
 public class BatteryEstimate {
+    /** Only for the log */
+    private static final int MAX_CHANGES = 40;
     /** The level is a whole number, so the estimate from a smaller drop could be far off. */
     static final int MIN_DROP_PERCENT = 5;
     /** Some devices only know a few levels. After a single drop, nobody knows how long the first level lasted. */
@@ -35,9 +43,17 @@ public class BatteryEstimate {
     private long lastMillis;
     private int lastLevel;
     private int drops;
+    /** The first level and each change, only for the log */
+    private final ArrayDeque<String> changes = new ArrayDeque<>();
 
     /** Adds a level. They have to be added in the order of their time. */
     public void add(final long millis, final int level) {
+        if (firstMillis < 0 || level != lastLevel) {
+            if (changes.size() == MAX_CHANGES) {
+                changes.removeFirst();
+            }
+            changes.add(String.format(Locale.ROOT, "%d%% at %tF %<tR", level, new Date(millis)));
+        }
         // A level can go up by one without charging, for example when the battery gets warmer
         if (firstMillis < 0 || level > lastLevel + 1) {
             firstMillis = millis;
@@ -58,5 +74,18 @@ public class BatteryEstimate {
             return -1;
         }
         return duration * lastLevel / drop;
+    }
+
+    /** What the estimate is based on, for the log. */
+    @NonNull
+    @Override
+    public String toString() {
+        if (firstMillis < 0) {
+            return "no levels";
+        }
+        return String.format(
+                Locale.ROOT, "%d%% to %d%% in %.1f hours, all levels: %s",
+                firstLevel, lastLevel, (lastMillis - firstMillis) / 3_600_000d, String.join(", ", changes)
+        );
     }
 }
