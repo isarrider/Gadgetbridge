@@ -17,6 +17,7 @@
 package nodomain.freeyourgadget.gadgetbridge.util;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -87,5 +88,18 @@ public class BatteryEstimateTest {
         estimate.add(5 * HOUR, 5);
         estimate.add(10 * HOUR, 0);
         assertEquals(0, estimate.getRemainingMillis());
+    }
+
+    @Test
+    public void textForTheLog() {
+        assertEquals("no levels", estimate.toString());
+        estimate.add(0, 20);
+        estimate.add(2 * HOUR, 80);
+        estimate.add(4 * HOUR, 80);
+        estimate.add(12 * HOUR, 74);
+        final String text = estimate.toString();
+        assertTrue(text, text.startsWith("80% to 74% in 10.0 hours, all levels: 20% at 1970-01-01 "));
+        // The level that stayed the same is not in it
+        assertEquals(text, 3, text.split(" at ").length - 1);
     }
 }
