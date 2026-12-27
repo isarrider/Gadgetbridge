@@ -23,7 +23,11 @@ import android.text.format.DateUtils;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.Calendar;
+import java.util.Locale;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
@@ -40,6 +44,8 @@ import nodomain.freeyourgadget.gadgetbridge.model.GenericItem;
  * Only for devices with a single battery, as the details don't say which battery they belong to.
  */
 public final class BatteryDetails {
+    private static final Logger LOG = LoggerFactory.getLogger(BatteryDetails.class);
+
     /** Older levels are not used, even if the last charge is not known. */
     private static final long MAX_HISTORY_MILLIS = 30 * DateUtils.DAY_IN_MILLIS;
 
@@ -126,7 +132,11 @@ public final class BatteryDetails {
                 estimate.add(sample.getTimestamp() * 1000L, sample.getLevel());
             }
         }
-        return estimate.getRemainingMillis();
+        final long remainingMillis = estimate.getRemainingMillis();
+        final String address = device.getAddress();
+        LOG.debug("Battery estimate of {}: {}. {}", address.substring(Math.max(0, address.length() - 2)), estimate,
+                remainingMillis < 0 ? "Not enough to know the remaining time" : String.format(Locale.ROOT, "%.1f days left", remainingMillis / (double) DateUtils.DAY_IN_MILLIS));
+        return remainingMillis;
     }
 
     /** @param remainingMillis the time until the battery is empty, or -1 to show none */
