@@ -290,7 +290,7 @@ The app checks some of these [by itself](FORK.md#automatic-checks) and writes th
 | U3 | ✅ **Mostly answered:** finished nights are gone after they are confirmed, others stay. Still open: is it always like this? | More mornings with two transfers (checked by the app: `files` and `sleep`) | 🟡 |
 | U4 | Fields of an alarm. Does the band report it when an alarm changes? `17/7` probably doesn't mean this. | Change an alarm on the band while it is connected, then the log (checked by the app: `alarms`) | 🟢 |
 | U5 | ✅ **Answered:** Gadgetbridge can ask for all files at once. The slow connection limits the speed. New question: does the band stay fast if the app asks for it? | In `xiaomi-fast-connection` (checked by the app: `speed`) | 🟢 |
-| U6 | Levels 4 and 5 of the intensity | Walk briskly for 5 minutes | 🟡 |
+| U6 | Levels 4 and 5 of the intensity | Walk briskly for 5 minutes (checked by the app: `intensity`) | 🟡 |
 | U7 | "How much movement" of a minute: difference between 1 and 2 | A day with rough notes | 🟡 |
 | U8 | Codes of the event log, except for the ones above | Do one thing at a time on the band and write down the time | 🟡 |
 | U9 | Is `8/4` really a request for a single file, and what is different from `8/3`? | More logs of Mi Fitness | 🟡 |
