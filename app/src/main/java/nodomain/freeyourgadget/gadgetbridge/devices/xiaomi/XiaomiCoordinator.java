@@ -853,6 +853,11 @@ public abstract class XiaomiCoordinator extends AbstractBLEDeviceCoordinator {
         return false;
     }
 
+    /** Whether the device can ignore the first commands after the login. It then asks for the user profile. */
+    public boolean canIgnoreFirstCommands() {
+        return false;
+    }
+
     /** Whether the device can be asked for several activity files at once. This is much faster. */
     public boolean supportsFetchingFilesTogether() {
         return false;

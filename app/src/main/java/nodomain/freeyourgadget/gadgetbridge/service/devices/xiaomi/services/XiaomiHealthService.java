@@ -280,6 +280,17 @@ public class XiaomiHealthService extends AbstractXiaomiService {
         LOG.warn("Unknown health command {}", cmd.getSubtype());
     }
 
+    /** Whether {@link #sendFirstCommands()} was called for this login already, before {@link #initialize()}. */
+    private boolean firstCommandsSent;
+
+    /** Some devices ignore these, so they can be sent before all others, see {@link XiaomiSupport#onUserProfileRequested()}. */
+    public void sendFirstCommands() {
+        lastSpo2Config = null;
+        firstCommandsSent = true;
+        setUserInfo();
+        requestSpo2Config();
+    }
+
     @Override
     public void initialize() {
         synchronized (realtimeConsumers) {
@@ -287,10 +298,12 @@ public class XiaomiHealthService extends AbstractXiaomiService {
         }
         sleepAsAndroidManager.recover();
         resumeLocationAfterReconnect();
-        lastSpo2Config = null;
 
-        setUserInfo();
-        requestSpo2Config();
+        if (!firstCommandsSent) {
+            sendFirstCommands();
+        }
+        firstCommandsSent = false;
+
         getSupport().sendCommand("get heart rate config", COMMAND_TYPE, CMD_CONFIG_HEART_RATE_GET);
         getSupport().sendCommand("get standing reminders config", COMMAND_TYPE, CMD_CONFIG_STANDING_REMINDER_GET);
         getSupport().sendCommand("get stress config", COMMAND_TYPE, CMD_CONFIG_STRESS_GET);

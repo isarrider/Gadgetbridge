@@ -92,6 +92,11 @@ public class MiBand9ActiveCoordinator extends XiaomiCoordinator {
     }
 
     @Override
+    public boolean canIgnoreFirstCommands() {
+        return true;
+    }
+
+    @Override
     public boolean supportsFetchingFilesTogether() {
         // Seen in a log of Mi Fitness, which asked for up to 45 files
         return true;

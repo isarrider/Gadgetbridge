@@ -29,10 +29,28 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi;
 class XiaomiFirstCommands {
     private boolean answered = false;
     private boolean repeatedOnRequest = false;
+    private boolean othersWaiting = false;
 
     synchronized void onLogin() {
         answered = false;
         repeatedOnRequest = false;
+    }
+
+    /** The other commands of the login have to wait until {@link #startOthers()}. */
+    synchronized void holdOthers() {
+        othersWaiting = true;
+    }
+
+    /** @return whether to send the other commands of the login now, which is true only once */
+    synchronized boolean startOthers() {
+        final boolean start = othersWaiting;
+        othersWaiting = false;
+        return start;
+    }
+
+    /** The connection ended, so there is nothing to send anymore. */
+    synchronized void onDisconnect() {
+        othersWaiting = false;
     }
 
     /** The device answered to one of the first commands, so it did not ignore them. */
