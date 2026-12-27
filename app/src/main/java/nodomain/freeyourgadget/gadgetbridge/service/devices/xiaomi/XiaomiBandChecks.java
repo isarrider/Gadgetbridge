@@ -90,6 +90,9 @@ public class XiaomiBandChecks {
 
     /** Or 0 if the phone did not report it */
     private double connectionIntervalMillis;
+    /** Each interval since the start of the transfer, and when it came */
+    private final List<String> intervals = new ArrayList<>();
+    private long transferStartMillis;
     private int connectionLatency;
     /** Or -1 if the connection is not being watched */
     private long transferEndMillis = -1;
@@ -112,6 +115,9 @@ public class XiaomiBandChecks {
             confirmed.clear();
             notParsed.clear();
             parsed = 0;
+            intervals.clear();
+            transferStartMillis = SystemClock.elapsedRealtime();
+            addInterval();
         }
         offeredPast = past;
         offered.addAll(fileIds);
@@ -153,10 +159,10 @@ public class XiaomiBandChecks {
 
         addLine(SPEED, String.format(
                 Locale.ROOT,
-                "%s: %d files (up to %d at once, %d repeated, %d failed), %d bytes in %d ms, %d kbit/s. %d files from the phone in %d ms. %d could be read%s",
+                "%s: %d files (up to %d at once, %d repeated, %d failed), %d bytes in %d ms, %d kbit/s. %d files from the phone in %d ms. %d could be read%s. Intervals: %s",
                 now(), stats.getFiles(), largestRequest, repeated, stats.getFailedFiles(), stats.getBytes(), stats.getDurationMillis(),
                 stats.getBitsPerSecond() / 1000, stats.getReusedFiles(), phoneMillis, parsed,
-                notParsed.isEmpty() ? "" : ", but not " + notParsed
+                notParsed.isEmpty() ? "" : ", but not " + notParsed, String.join(", ", intervals)
         ));
 
         watchConnection();
@@ -218,9 +224,19 @@ public class XiaomiBandChecks {
     public synchronized void onConnectionUpdated(final int interval, final int latency) {
         connectionIntervalMillis = interval * 1.25;
         connectionLatency = latency;
+        addInterval();
         LOG.debug("Connection interval: {} ms, latency {}", connectionIntervalMillis, latency);
         if (transferEndMillis >= 0 && isSlow()) {
             stopWatching("slow again");
+        }
+    }
+
+    private void addInterval() {
+        if (connectionIntervalMillis > 0 && intervals.size() < MAX_LINES) {
+            intervals.add(String.format(
+                    Locale.ROOT, "%.2f ms after %.1f s", connectionIntervalMillis,
+                    (SystemClock.elapsedRealtime() - transferStartMillis) / 1000d
+            ));
         }
     }
 
@@ -314,12 +330,13 @@ public class XiaomiBandChecks {
 
     // Sleep
 
-    public static void onSleepFile(final GBDevice device, final int bedTime, final int wakeupTime, final boolean complete,
+    public static void onSleepFile(final GBDevice device, final int bedTime, final int wakeupTime, final boolean complete, final boolean awake,
                                    final int heartbeats, final int breathingRates, final int hrvValues, final int movementMinutes) {
         // The same night can come several times, so its line is replaced
         addLine(device, SLEEP, format(new Date(bedTime * 1000L)), String.format(
-                Locale.ROOT, ", %d minutes: %d heartbeats, breathing rate for %d minutes, HRV for %d, movement for %d%s",
-                (wakeupTime - bedTime) / 60, heartbeats, breathingRates, hrvValues, movementMinutes, complete ? "" : ", damaged"
+                Locale.ROOT, ", %d minutes: %d heartbeats, breathing rate for %d minutes, HRV for %d, movement for %d%s%s",
+                (wakeupTime - bedTime) / 60, heartbeats, breathingRates, hrvValues, movementMinutes, awake ? ", finished" : ", not finished",
+                complete ? "" : ", damaged"
         ));
     }
 
