@@ -36,6 +36,7 @@ Each change has its own branch, based on the official `master`.
 | First commands before all others | `xiaomi-first-commands-first` | Works on two bands: the time is set after 0.6 seconds instead of 2 to 3 |
 | No empty minutes of the future | `xiaomi-future-minutes`, `xiaomi-future-minutes-upstream` | Works on two bands. The version for the official project is ready, but not sent. |
 | Log line for the remaining battery time | `battery-estimate-log` | Stays in this fork |
+| A separate profile for each band | `user-profile-for-each-band`, `xiaomi-user-profile` | Needs a test. The version for the official project is ready, but not sent. |
 | Save the log to a file | `debug-save-log`, `save-log-to-file` | Works. The version for the official project is ready, but not sent. |
 | [Device details as a table](#device-details-as-a-table) | `device-details-table` | Submitted as [#7740](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7740) |
 | [Remember open device details](#remember-open-device-details) | `device-details-remember` | Planned |
