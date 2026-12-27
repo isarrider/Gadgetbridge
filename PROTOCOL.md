@@ -67,7 +67,7 @@ The messages are described in `xiaomi.proto`.
 | `8/3` | To band | Asks for files. Mi Fitness asks for all of them at once, up to 45, and Gadgetbridge did it for one after the other until `xiaomi-request-files-together`. | ✅ | Mi Fitness, Seen |
 | `8/4` | To band | Contains one file ID. Mi Fitness sent it in place of `8/3` in all 3 cases in which the list had only one file that had been confirmed before. The band sent it again. | ❓ Likely | Mi Fitness |
 | `8/5` | To band | [Confirms](#what-happens-after-a-confirmation) a file | ✅ | Seen |
-| `8/7` | From band | Asks for the user profile. Came in all 5 connects in which the first commands were ignored, and in none of the 16 others. On 26 and 27 December, it came in all 8 connects. | ✅ | Seen, Others |
+| `8/7` | From band | Asks for the user profile. Came in all 5 connects in which the first commands were ignored, and in none of the 16 others. On 26 and 27 December, it came in all 12 connects. | ✅ | Seen, Others |
 | `8/8` to `8/13` | Both | Settings for SpO₂, heart rate and the reminder to stand up | ✅ | Seen, Code |
 | `8/14`, `8/35` | To band | Settings for stress and vitality score | ⛔ Never answered | Seen |
 | `8/21`, `8/22`, `8/42`, `8/43` | Both | Goals and their notifications | ✅ | Seen, Code |
@@ -313,6 +313,6 @@ The app checks some of these [by itself](FORK.md#automatic-checks) and writes th
 | U20 | Other types of `2/80` than 2 | Logs of Mi Fitness | 🔴 |
 | U21 | Bluetooth service `0000aa01-…` | – | 🔴 |
 | U22 | The byte after the ID of sleep files and summaries of the day | Compare many files | 🔴 |
-| U23 | Why does the band ignore the first commands on some connects? On 23 December it was 4 of 23, and on 26 and 27 December 8 of 8, with two different bands. | Not needed anymore: `xiaomi-first-commands-first` sends them before all others, so that repeating them takes about 0.4 seconds and not 2 (checked by the app: `first commands`) | 🔴 |
+| U23 | Why does the band ignore the first commands on some connects? On 23 December it was 4 of 23, and on 26 and 27 December 12 of 12, with two different bands. | Not needed anymore: `xiaomi-first-commands-first` sends them before all others, so that repeating them takes about 0.4 seconds and not 2 (checked by the app: `first commands`) | 🔴 |
 
 🟢 helps the app, 🟡 nice to know, 🔴 little use
