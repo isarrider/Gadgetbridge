@@ -256,6 +256,15 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
         bandChecks.onDisconnect();
     }
 
+    /**
+     * Asks for a faster connection for a transfer. It has to be given back afterwards, since it needs more power.
+     */
+    public void setFastConnection(final boolean fast) {
+        if (connectionSupport != null) {
+            connectionSupport.setFastConnection(fast);
+        }
+    }
+
     public XiaomiBandChecks getBandChecks() {
         return bandChecks;
     }

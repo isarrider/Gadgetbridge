@@ -34,4 +34,7 @@ public abstract class XiaomiConnectionSupport {
     public abstract void sendCommand(final String taskName, final XiaomiProto.Command command);
     public abstract void sendDataChunk(final String taskName, final byte[] chunk, @Nullable final XiaomiSendCallback callback);
     public void setAutoReconnect(final boolean enabled) {}
+
+    /** Asks for a faster connection, which needs more power, or goes back to the normal one. */
+    public void setFastConnection(final boolean fast) {}
 }
