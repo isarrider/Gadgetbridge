@@ -4,7 +4,7 @@ name: Check Xiaomi tests
 
 on:
   push:
-    branches: [check-future-upstream]
+    branches: [check-save-log]
 
 permissions:
   contents: read
