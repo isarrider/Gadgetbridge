@@ -134,7 +134,7 @@ everything else (four transfers with two bands at the same time, 27 December):
 So `xiaomi-fast-connection` [asks for the fast one](FORK.md#fast-connection-for-transfers) before a transfer. This works, and
 the transfers need up to half the time.
 
-**Sometimes the band still slows down** right after that. In 2 of 7 transfers with the fast connection, it went to 60 ms after
+**Sometimes the band still slows down** right after that. In 2 of 8 transfers with the fast connection, it went to 60 ms after
 0.4 to 0.5 seconds, and back to 15 ms only 4.6 to 4.7 seconds later. Such a transfer of 125 kB took 6.0 to 6.4 seconds, the
 others 3.2 to 4.9. Asking for the fast connection once more could avoid this.
 
