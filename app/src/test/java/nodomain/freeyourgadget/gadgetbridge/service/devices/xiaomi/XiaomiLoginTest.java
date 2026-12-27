@@ -25,6 +25,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.bluetooth.BluetoothAdapter;
 import android.os.Looper;
 
 import org.junit.Before;
@@ -75,7 +76,7 @@ public class XiaomiLoginTest extends TestBase {
                 return connection;
             }
         };
-        support.setContext(device, null, getContext());
+        support.setContext(device, (BluetoothAdapter) null, getContext());
         sent.clear();
         support.onAuthSuccess();
     }
