@@ -43,9 +43,12 @@ import androidx.preference.PreferenceFragmentCompat;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.LocalDate;
+
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceManager;
+import nodomain.freeyourgadget.gadgetbridge.model.ActivityUser;
 
 public class AboutUserPreferencesActivity extends AbstractSettingsActivityV2 {
     private static final Logger LOG = LoggerFactory.getLogger(AboutUserPreferencesActivity.class);
@@ -75,6 +78,7 @@ public class AboutUserPreferencesActivity extends AbstractSettingsActivityV2 {
             addPreferenceHandlerFor(PREF_USER_STEP_LENGTH_CM, false, true);
             addPreferenceHandlerFor(PREF_USER_DISTANCE_METERS, false, true);
 
+            setNumericInputTypeWithRangeFor(PREF_USER_DATE_OF_BIRTH, ActivityUser.MIN_YEAR_OF_BIRTH, LocalDate.now().getYear(), false);
             setInputTypeFor(PREF_USER_HEIGHT_CM, InputType.TYPE_CLASS_NUMBER);
             setInputTypeFor(PREF_USER_WEIGHT_KG, InputType.TYPE_CLASS_NUMBER);
             setInputTypeFor(PREF_USER_STEPS_GOAL, InputType.TYPE_CLASS_NUMBER);

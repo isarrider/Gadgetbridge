@@ -142,6 +142,12 @@ public class ActivityUser {
         if (year < MIN_YEAR_OF_BIRTH || year > today.getYear() || year == dateOfTheApp.getYear()) {
             return dateOfTheApp;
         }
+        return getMiddleOfTheYear(year);
+    }
+
+    /** What is used for a year of birth. Never in the future. */
+    public static LocalDate getMiddleOfTheYear(final int year) {
+        final LocalDate today = LocalDate.now();
         final LocalDate middleOfTheYear = LocalDate.of(year, 7, 1);
         return middleOfTheYear.isAfter(today) ? today : middleOfTheYear;
     }
