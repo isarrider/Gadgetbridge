@@ -70,6 +70,7 @@ public class WorkoutDetailsParser extends XiaomiActivityParser {
     private static final byte[] TREADMILL_V6_BITMAP = {(byte) 0xFF, (byte) 0xFF, (byte) 0x8B, (byte) 0xFF};
     private static final byte[] TREADMILL_V9_BITMAP = {
             (byte) 0xFF, (byte) 0xFF, (byte) 0x8B, (byte) 0xFF, (byte) 0xBB, (byte) 0xBF};
+    private static final byte[] JUMP_ROPE_V5_BITMAP = {(byte) 0xC0, (byte) 0xC0, 0};
     private static final byte[] JUMP_ROPE_V6_BITMAP = {(byte) 0xFF, (byte) 0xFB, (byte) 0xFF};
     private static final byte[] OUTDOOR_WALKING_V1_BITMAP = {(byte) 0xEC, (byte) 0xFC};
     private static final byte[] WALKING_V9_BITMAP = {
@@ -728,6 +729,24 @@ public class WorkoutDetailsParser extends XiaomiActivityParser {
                     tsPosition = 8;
                     nrPosition = 4;
                     layoutCode = 113; // synthetic: outdoor-cycling record shape
+                } else if (matchesBitmap(fileId, bytes, XiaomiActivityFileId.Subtype.SPORTS_JUMP_ROPING, JUMP_ROPE_V5_BITMAP)) {
+                    // SPORTS_JUMP_ROPING v5 (Smart Band 9 Active): signature C0 C0 00, 3-byte records decoded
+                    // in case 115.
+                    //   13-byte segment header, as in v6:
+                    //     offset 0-3:  int32 nr    — record count for this segment
+                    //     offset 4-7:  int32 ts    — segment start, unix seconds
+                    //     offset 8:    byte  phase — only 0xff observed
+                    //     offset 9-12: int32 jumps — jumps since the start of the workout, not only in this segment
+                    //   A new segment starts after a pause.
+                    //   Checked against the paired summary: the records tile the file exactly and are as many as
+                    //   its active seconds, the jumps are the same, HR min / avg / max match, and the highest jump
+                    //   rate is its best rate.
+                    expectedSignature = Arrays.copyOfRange(bytes, 8, 8 + JUMP_ROPE_V5_BITMAP.length);
+                    segmentHeaderSize = 13;
+                    recordSize = 3;
+                    tsPosition = 4;
+                    nrPosition = 0;
+                    layoutCode = 115; // synthetic: jump-rope-v5 record shape
                 } else {
                     LOG.warn("Unknown v5 DETAILS signature: {}",
                             GB.hexdump(bytes, 8, Math.min(5, bytes.length - 8)));
@@ -1019,6 +1038,13 @@ public class WorkoutDetailsParser extends XiaomiActivityParser {
                         r.cadence = buf.getShort() & 0xFFFF;
                         buf.get(); // reserved (1 byte)
                         buf.get(); // jumps
+                        break;
+                    case 115:
+                        // SPORTS_JUMP_ROPING v5: 3-byte record.
+                        //   byte 0:    HR (bpm), 0 until it is known
+                        //   bytes 1-2: jump rate (uint16, jumps/min), 0 while not jumping
+                        r.hr = buf.get() & 0xFF;
+                        r.cadence = buf.getShort() & 0xFFFF;
                         break;
                     case 9:
                         // SPORTS_TREADMILL v9: 18-byte record. Checked against the paired summary:
