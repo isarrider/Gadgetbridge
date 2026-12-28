@@ -36,7 +36,8 @@ Each change has its own branch, based on the official `master`.
 | First commands before all others | `xiaomi-first-commands-first` | Works on two bands: the time is set after 0.6 seconds instead of 2 to 3 |
 | No empty minutes of the future | `xiaomi-future-minutes`, `xiaomi-future-minutes-upstream` | Works on two bands. Submitted as [#7764](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7764) |
 | Log line for the remaining battery time | `battery-estimate-log` | Stays in this fork |
-| A separate profile for each band | `user-profile-for-each-band`, `user-profile-year`, for the official project `user-profile-year-official` | Needs a test. The version for the official project is ready, but not sent. |
+| A separate profile for each band | `user-profile-for-each-band`, `user-profile-year`, for the official project `user-profile-year-official` | Works on two bands. The version for the official project is ready, but not sent. |
+| Curves of jump rope workouts | `xiaomi-jump-rope-v5` (also for the official project) | Decoded from a real workout, needs a look in the app |
 | Year of birth instead of a date in "About you" | `about-you-year` | Stays in this fork, other devices may use the exact birthday. Needs a test. |
 | Save the log to a file | `debug-save-log`, `save-log-to-file` | Works. Submitted as [#7765](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7765) |
 | [Device details as a table](#device-details-as-a-table) | `device-details-table` | Submitted as [#7740](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7740) |
