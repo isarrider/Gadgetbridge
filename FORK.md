@@ -36,7 +36,9 @@ Each change has its own branch, based on the official `master`.
 | First commands before all others | `xiaomi-first-commands-first` | Works on two bands: the time is set after 0.6 seconds instead of 2 to 3 |
 | No empty minutes of the future | `xiaomi-future-minutes`, `xiaomi-future-minutes-upstream` | Works on two bands. Submitted as [#7764](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7764) |
 | Log line for the remaining battery time | `battery-estimate-log` | Stays in this fork |
-| Signal strength of each transfer in the log | `xiaomi-signal-strength` | Stays in this fork. Needs a test. |
+| Signal strength of each transfer in the log | `xiaomi-signal-strength` | Stays in this fork. Works on two bands. |
+| Signal strength in the device details and in a chart | `signal-strength-chart` | Needs a test |
+| Recording a workout in the Band test | `band-test-workout` | Stays in this fork. Needs a test. |
 | A separate profile for each band | `user-profile-for-each-band`, `user-profile-year`, for the official project `user-profile-year-official` | Works on two bands. Submitted as [#7783](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7783) |
 | Curves of jump rope workouts | `xiaomi-jump-rope-v5` (also for the official project) | Works |
 | Pulse curve of freestyle workouts | `xiaomi-freestyle-v3-heart-rate` (also for the official project) | Works |
@@ -74,6 +76,17 @@ After connecting a Smart Band 9 Active, the battery level stayed empty and the t
   This is known for the Smart Band 9 Active. It also applies if "Keep activity data on device" is on.
 - The calculation and the texts are the same for all devices (`TransferStats`, `TransferDetails`). So far, only Xiaomi
   devices use them, because each brand has its own code for the transfer.
+
+### Signal strength
+
+The details of a device show how strong the phone received it during the last transfer, for example "-58 dBm (good)". From
+-70 dBm it is good, and below -85 dBm it is weak. These limits are common values for Bluetooth, not measured with a band.
+
+Device settings > "Signal strength" opens a chart with the signal and the speed of the last 300 transfers.
+
+It is only measured during a transfer with the [fast connection](#fast-connection-for-transfers), every half second. It is
+not how strong the band transmits, which the band doesn't tell. Small transfers are slower whatever the signal is, so only
+compare transfers of a similar size.
 
 ### Last charge and remaining battery time
 
@@ -192,7 +205,7 @@ was checked with a log of the official app.
 
 ### Guided test
 
-Debug > "Band test". It tests the changes from "Alarms" to "Sleep on the band" on a real band, and asks for what only a
+Debug > "Band test". It tests the changes from "Alarms" to "Sleep on the band", and recording workouts, on a real band, and asks for what only a
 person can see. "Write log files" has to be on.
 
 With more than one Smart Band 9 Active in the app, it asks which one to test. Other devices can stay connected: the test
@@ -208,6 +221,7 @@ doesn't change them, and doesn't count what they send.
 | 5. Heart rate measured by hand | Compares the app with the band | 2 min |
 | 6. Event log | Transfers twice, and checks if newer events come | 1 min |
 | 7. Sleep on the band | Sends the last night, and asks if the band shows it | 2 min |
+| 8. Record a workout | You record any sport, and the test checks if the summary and the values over time arrived and could be read. Then it offers the next sport. | 3 min for each sport |
 
 The parts can be chosen and repeated one by one. The own alarms, the right time and the setting for the sleep are
 restored at the end, also when the test is stopped. If the app is closed during the test, reconnect the band to correct
