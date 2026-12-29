@@ -83,10 +83,12 @@ public class XiaomiBandChecks {
     /** Whether data is missing, see {@link XiaomiDataChecks}. */
     static final String DATA = "data";
     static final String INTENSITY = "intensity";
+    /** Whether brisk walks count as active minutes. */
+    static final String WALKS = "walks";
     /** How often the band ignores the first commands after the login. */
     static final String FIRST_COMMANDS = "first commands";
     private static final String[] CHECKS = {
-            FILES, SPEED, CONNECTION, ALARMS, SLEEP, WORKOUTS, BATTERY, LOST, DATA, INTENSITY, FIRST_COMMANDS
+            FILES, SPEED, CONNECTION, ALARMS, SLEEP, WORKOUTS, BATTERY, LOST, DATA, INTENSITY, WALKS, FIRST_COMMANDS
     };
 
     private static final String PREF_BATTERY = PREF_PREFIX + "battery_state";
