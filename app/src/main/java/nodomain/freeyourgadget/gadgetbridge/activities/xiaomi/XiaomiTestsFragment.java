@@ -309,10 +309,10 @@ public class XiaomiTestsFragment extends Fragment {
 
     private int getColor(final State state) {
         return switch (state) {
-            case OPEN -> getThemeColor(R.attr.colorOnSurfaceVariant);
-            case WORKED -> requireContext().getColor(MaterialColors.isColorLight(getThemeColor(R.attr.colorSurface))
+            case OPEN -> getThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant);
+            case WORKED -> requireContext().getColor(MaterialColors.isColorLight(getThemeColor(com.google.android.material.R.attr.colorSurface))
                     ? R.color.xiaomi_test_worked_light : R.color.xiaomi_test_worked_dark);
-            case PROBLEM -> getThemeColor(R.attr.colorError);
+            case PROBLEM -> getThemeColor(androidx.appcompat.R.attr.colorError);
         };
     }
 
