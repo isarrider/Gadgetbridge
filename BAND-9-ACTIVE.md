@@ -48,7 +48,7 @@ second while the view is open, so it goes on by itself.
 | B12 | `XiaomiPreferences.toDate` keeps the milliseconds of the current time | When one reminder is changed, all others are sent again too. Doesn't affect this band, it has no reminders. | Code, reproduced in a test | Fixed in `xiaomi-reminders-unchanged` |
 | B13 | The calendar sync sends 51 events instead of 50 | Probably none | Code, reproduced | `xiaomi-small-fixes` |
 | B19 | The empty minutes that are still to come are stored, since they are in the file of the current 4 hours | The charts show up to 4 hours of the future, without any movement. The next transfer replaces them. | Checks of the app, 27 December | Fixed in `xiaomi-future-minutes`, works on two bands |
-| B20 | Gadgetbridge has one user profile and sends it to all devices: height, weight, date of birth, gender and the maximum heart rate estimated from the age | If several people use bands with the same phone, everything the band calculates from the profile is based on the wrong person, probably calories and heart rate zones | Log of 27 December: the same data for two bands | Fixed in `user-profile-for-each-band` and `user-profile-year`, needs a test |
+| B20 | Gadgetbridge has one user profile and sends it to all devices: height, weight, date of birth, gender and the maximum heart rate estimated from the age | If several people use bands with the same phone, everything the band calculates from the profile is based on the wrong person, probably calories and heart rate zones | Log of 27 December: the same data for two bands | Fixed in `user-profile-for-each-band` and `user-profile-year`. Works: two bands got two different profiles and confirmed them. |
 
 ## How much data the band creates
 
@@ -139,6 +139,11 @@ the transfers need up to half the time.
 0.4 to 0.5 seconds, and back to 15 ms only 4.6 to 4.7 seconds later. Such a transfer of 125 kB took 6.0 to 6.4 seconds, the
 others 3.2 to 4.9. `xiaomi-fast-connection-again` asks for the
 fast connection once more then.
+
+**Why it slows down:** a Bluetooth recording of 28 December shows that the band itself asks for 40 to 60 ms, 9.0 seconds after it
+asked for a fast connection, if nothing was transferred until then (seen with both bands). If a transfer starts just before,
+it gets the slow connection. The band already uses the fastest radio mode (2M) and the longest packets, so there is nothing
+more to gain there.
 
 ## Not worth a closer look
 
