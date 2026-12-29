@@ -23,7 +23,7 @@ Each change has its own branch, based on the official `master`.
 | [Movement during sleep](#movement-during-sleep) | `xiaomi-sleep-movement` | Needs a test |
 | [Settings for SpO₂ and alerts](#settings-for-spo-and-alerts) | `xiaomi-settings-without-stress` | Prepared, needs a test |
 | [Shorter transfers](#shorter-transfers) | `reuse-finished-files`, `xiaomi-duplicate-files` | Being tested. The second one is prepared. |
-| [Faster transfers](#faster-transfers) | `xiaomi-request-files-together` | Works with two bands |
+| [Faster transfers](#faster-transfers) | `xiaomi-request-files-together`, for the official project `xiaomi-faster-transfers-official` (also has the fast connection and the duplicate files) | Works with two bands. The version for the official project is ready, but not sent. |
 | [Fast connection for transfers](#fast-connection-for-transfers) | `xiaomi-fast-connection`, `xiaomi-fast-connection-again` | Works with two bands |
 | [Active minutes](#active-minutes) | `xiaomi-active-minutes` (for the official project), `xiaomi-activity-intensity`, `xiaomi-unknown-minute-value` | Prepared, being tested |
 | [Small fixes](#small-fixes) | `xiaomi-small-fixes`, `xiaomi-manual-heart-rate`, `xiaomi-password-not-in-log` | Partly submitted: heart rates measured by hand as [#7735](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7735), password in the log as [#7739](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7739). Hidden charts prepared in `band-9-active-empty-charts`. |
@@ -37,7 +37,7 @@ Each change has its own branch, based on the official `master`.
 | No empty minutes of the future | `xiaomi-future-minutes`, `xiaomi-future-minutes-upstream` | Works on two bands. Submitted as [#7764](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7764) |
 | Log line for the remaining battery time | `battery-estimate-log` | Stays in this fork |
 | Signal strength of each transfer in the log | `xiaomi-signal-strength` | Stays in this fork. Needs a test. |
-| A separate profile for each band | `user-profile-for-each-band`, `user-profile-year`, for the official project `user-profile-year-official` | Works on two bands. The version for the official project is ready, but not sent. |
+| A separate profile for each band | `user-profile-for-each-band`, `user-profile-year`, for the official project `user-profile-year-official` | Works on two bands. Submitted as [#7783](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7783) |
 | Curves of jump rope workouts | `xiaomi-jump-rope-v5` (also for the official project) | Works |
 | Pulse curve of freestyle workouts | `xiaomi-freestyle-v3-heart-rate` (also for the official project) | Works |
 | Year of birth instead of a date in "About you" | `about-you-year` | Stays in this fork, other devices may use the exact birthday. Needs a test. |
