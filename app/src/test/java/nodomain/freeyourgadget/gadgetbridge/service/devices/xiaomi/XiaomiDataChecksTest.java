@@ -112,6 +112,30 @@ public class XiaomiDataChecksTest extends TestBase {
     }
 
     @Test
+    public void walks() {
+        final List<XiaomiActivitySample> minutes = minutes(0, 5, 0);
+        assertEquals("no brisk walk of 5 minutes yet", XiaomiDataChecks.describeWalks(minutes));
+        // Too short
+        for (int i = 5; i < 9; i++) {
+            minutes.add(minute(i, 3, 110, 100));
+        }
+        assertEquals("no brisk walk of 5 minutes yet", XiaomiDataChecks.describeWalks(minutes));
+        // There are minutes missing in between, so this is another one
+        for (int i = 20; i < 26; i++) {
+            minutes.add(minute(i, i == 20 ? 0 : 3, 100, 100));
+        }
+        minutes.add(minute(26, 0, 99, 80));
+        // Enough steps, but not active
+        for (int i = 27; i < 32; i++) {
+            minutes.add(minute(i, 1, 120, 80));
+        }
+        final String text = XiaomiDataChecks.describeWalks(minutes);
+        assertTrue(text, text.startsWith("1 of 2 brisk walks count as active minutes. Latest: "));
+        assertTrue(text, text.contains(" 00:20:00 with 5 of 6 minutes active; "));
+        assertTrue(text, text.endsWith(" 00:27:00 with 0 of 5 minutes active"));
+    }
+
+    @Test
     public void fromTheDatabase() {
         final GBDevice gbDevice = createDummyGDevice("AA:BB:CC:DD:EE:01");
         final Map<String, String> results = new HashMap<>();
@@ -130,7 +154,8 @@ public class XiaomiDataChecksTest extends TestBase {
             daoSession.getXiaomiActivitySampleDao().insert(sample);
         }
         XiaomiDataChecks.run(gbDevice, (check, start, rest) -> results.put(check + " " + start, rest));
-        assertEquals(2, results.size());
+        assertEquals(3, results.size());
+        assertEquals("no brisk walk of 5 minutes yet", results.get("walks last 7 days: "));
         assertTrue(results.get("data minutes: "), results.get("data minutes: ").startsWith("2 since "));
         assertEquals("level 1: 2 minutes, 5 steps a minute", results.get("intensity last 7 days: "));
     }

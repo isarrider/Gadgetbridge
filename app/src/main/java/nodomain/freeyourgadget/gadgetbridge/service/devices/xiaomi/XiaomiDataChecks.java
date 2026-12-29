@@ -56,6 +56,12 @@ final class XiaomiDataChecks {
     private static final int MAX_SUMMARIES = 3;
     /** The parser stores the levels 0 to 5 as 0 to 100. */
     private static final int LEVEL_STEP = 20;
+    /** From this level on, the official app counts a minute as active. */
+    private static final int ACTIVE_LEVEL = 3;
+    /** A brisk walk has at least this many steps in each of at least this many minutes in a row. */
+    private static final int WALK_STEPS = 100;
+    private static final int WALK_MINUTES = 5;
+    private static final int MAX_WALKS = 3;
 
     private XiaomiDataChecks() {
     }
@@ -104,6 +110,7 @@ final class XiaomiDataChecks {
                 consumer.accept(XiaomiBandChecks.DATA, result.getKey(), result.getValue());
             }
             consumer.accept(XiaomiBandChecks.INTENSITY, "last " + DAYS + " days: ", describeLevels(minutes));
+            consumer.accept(XiaomiBandChecks.WALKS, "last " + DAYS + " days: ", describeWalks(minutes));
         } catch (final Exception e) {
             LOG.error("Failed to check the data", e);
         }
@@ -184,6 +191,49 @@ final class XiaomiDataChecks {
             texts.add(text);
         }
         return String.join("; ", texts);
+    }
+
+    /**
+     * Finds brisk walks by their steps, and counts how many of their minutes are active. The first minute often isn't, since
+     * the pulse has to rise first.
+     */
+    static String describeWalks(final List<XiaomiActivitySample> minutes) {
+        final List<List<XiaomiActivitySample>> walks = new ArrayList<>();
+        List<XiaomiActivitySample> walk = new ArrayList<>();
+        for (final XiaomiActivitySample minute : minutes) {
+            final boolean isNext = walk.isEmpty() || minute.getTimestamp() - walk.get(walk.size() - 1).getTimestamp() == 60;
+            if (minute.getSteps() < WALK_STEPS || !isNext) {
+                walk = new ArrayList<>();
+            }
+            if (minute.getSteps() >= WALK_STEPS) {
+                walk.add(minute);
+                if (walk.size() == WALK_MINUTES) {
+                    // The next minutes are added to the same list
+                    walks.add(walk);
+                }
+            }
+        }
+        if (walks.isEmpty()) {
+            return "no brisk walk of " + WALK_MINUTES + " minutes yet";
+        }
+
+        int counted = 0;
+        final List<String> latest = new ArrayList<>();
+        for (int i = 0; i < walks.size(); i++) {
+            int active = 0;
+            for (final XiaomiActivitySample minute : walks.get(i)) {
+                active += minute.getRawIntensity() >= ACTIVE_LEVEL * LEVEL_STEP ? 1 : 0;
+            }
+            counted += active * 2 > walks.get(i).size() ? 1 : 0;
+            if (i >= walks.size() - MAX_WALKS) {
+                latest.add(String.format(
+                        Locale.ROOT, "%s with %d of %d minutes active", formatSeconds(walks.get(i).get(0).getTimestamp()), active, walks.get(i).size()
+                ));
+            }
+        }
+        return String.format(
+                Locale.ROOT, "%d of %d brisk walks count as active minutes. Latest: %s", counted, walks.size(), String.join("; ", latest)
+        );
     }
 
     private static int median(final List<Integer> values) {
