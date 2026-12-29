@@ -165,6 +165,8 @@ Fitness from May 2026, with 10,320 minutes of this band:
 
 - **Active minutes:** Mi Fitness counts a minute as active if its intensity is 3 or more. All 20 files with active
   minutes have the same number of them in Mi Fitness. Only the levels 0 to 3 occurred.
+- **Brisk walks count:** in the logs from December, there was one walk with at least 100 steps in each of 5 minutes. It had
+  115 steps a minute, and 4 of its 5 minutes were active. The first one was not.
 - **Calories:** the calories in Mi Fitness are the sum of byte 2.
 - **How much movement:** of the minutes with 3, 93% had steps, 78 on average. During sleep, about 98% were 0.
 - **Kind of sport:** always 0 so far, since there was no workout.
