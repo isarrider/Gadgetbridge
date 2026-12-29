@@ -52,6 +52,7 @@ public class XiaomiBandFeatureTestTest {
         boolean sleepShown = false;
         boolean answersToSync = true;
         boolean otherBand = false;
+        boolean bandTakesAlarms = true;
         boolean workoutArrives = true;
         boolean workoutValuesReadable = true;
         int moreWorkouts = 0;
@@ -83,10 +84,6 @@ public class XiaomiBandFeatureTestTest {
             }
             if (message.contains("Does it show the last night, about")) {
                 sleepShown = true;
-            }
-            if (message.contains("turn OFF")) {
-                final TestAlarm last = alarms.get(9);
-                alarms.set(9, new TestAlarm(9, last.hour, last.minute, false, false, 0, false));
             }
             if (message.contains("another sport")) {
                 return moreWorkouts-- > 0 ? 1 : 0;
@@ -192,7 +189,9 @@ public class XiaomiBandFeatureTestTest {
 
         @Override
         public void setAlarms(final List<TestAlarm> alarms) {
-            this.alarms = new ArrayList<>(alarms);
+            if (bandTakesAlarms) {
+                this.alarms = new ArrayList<>(alarms);
+            }
         }
 
         @Override
@@ -302,6 +301,25 @@ public class XiaomiBandFeatureTestTest {
     }
 
     @Test
+    public void alarmsNeedOnlyOneAnswer() {
+        final Simulation simulation = new Simulation();
+        final String result = simulation.run(EnumSet.of(Part.ALARMS));
+        assertTrue(result, result.startsWith("No problems found"));
+        assertTrue(result, result.contains("1 ✓ The band has your own alarms again"));
+        assertEquals(1, simulation.questions.size());
+        simulation.assertRestored();
+    }
+
+    @Test
+    public void bandDoesNotTakeAlarms() {
+        final Simulation simulation = new Simulation();
+        simulation.bandTakesAlarms = false;
+        final String result = simulation.run(EnumSet.of(Part.ALARMS));
+        assertTrue(result, result.contains("1 ✗ The band doesn't have the first and the last alarm"));
+        assertTrue(result, result.contains("1 ✗ The app can't turn it on again"));
+    }
+
+    @Test
     public void withoutANight() {
         final Simulation simulation = new Simulation();
         simulation.night = null;
@@ -315,7 +333,7 @@ public class XiaomiBandFeatureTestTest {
     @Test
     public void stoppingRestoresTheAlarms() {
         final Simulation simulation = new Simulation();
-        simulation.stopAt = "open the alarms";
+        simulation.stopAt = "Did the band ring";
         final String result = simulation.run(EnumSet.of(Part.ALARMS, Part.TIME));
         assertTrue(result, result.contains("✗ stopped"));
         simulation.assertRestored();

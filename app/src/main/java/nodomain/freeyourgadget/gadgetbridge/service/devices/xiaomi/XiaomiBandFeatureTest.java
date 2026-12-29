@@ -32,6 +32,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
+import nodomain.freeyourgadget.gadgetbridge.model.Alarm;
+
 /**
  * FOR THIS FORK ONLY, not meant for the official project.
  * <p>
@@ -56,7 +58,7 @@ public final class XiaomiBandFeatureTest {
         SLEEP_ON_BAND(7, "Sleep on the band", "2 min, needs a night with the band", true),
         WALK(4, "Brisk walk", "6 min, outside is best", false),
         WORKOUT(8, "Record a workout", "3 min for each sport", true),
-        ALARMS(1, "Alarms", "5 min, the band rings once", true),
+        ALARMS(1, "Alarms", "3 min, the band rings once", true),
         TIME(2, "Time right after connecting", "6 min", true);
 
         public final int number;
@@ -157,6 +159,11 @@ public final class XiaomiBandFeatureTest {
             final Calendar calendar = Calendar.getInstance();
             calendar.setTimeInMillis(millis);
             return new TestAlarm(position, calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE), enabled, unused, 0, false);
+        }
+
+        static TestAlarm weekly(final int position, final long millis, final int days) {
+            final TestAlarm once = once(position, millis, true, false);
+            return new TestAlarm(position, once.hour, once.minute, true, false, days, false);
         }
 
         /** Whether it would ring at the time of the other one. */
@@ -807,56 +814,57 @@ public final class XiaomiBandFeatureTest {
         } finally {
             // Whatever happened, the alarms of the user must come back
             band.setAlarms(original);
-            note(part, "Your own alarms were restored");
+            note(part, "Your own alarms were sent to the band again");
         }
+
+        readBack(part);
+        boolean restored = true;
+        for (final TestAlarm alarm : original) {
+            final TestAlarm onBand = find(alarm.position);
+            restored &= alarm.isOff() ? onBand.isOff() : onBand.ringsLike(alarm) && onBand.repetition == alarm.repetition;
+        }
+        check(part, restored, "The band has your own alarms again", "The band doesn't have your own alarms, please check them");
     }
 
+    /** Only the ringing needs a person. Everything else is sent to the band and read back. */
     private void testAlarms(final Part part, final List<TestAlarm> original, final int last) throws InterruptedException, PartEndedException {
-        // Enough time to look at the band first
-        final long ringMillis = (System.currentTimeMillis() / 60_000L + 3) * 60_000L;
+        // Between one and two minutes, enough for the checks before it rings
+        final long ringMillis = (System.currentTimeMillis() / 60_000L + 2) * 60_000L;
         final long lastMillis = ringMillis + 3 * 60 * 60_000L;
         final TestAlarm first = TestAlarm.once(0, ringMillis, true, false);
         final TestAlarm second = TestAlarm.once(last, lastMillis, true, false);
         final String firstTime = clock(ringMillis);
-        final String secondTime = clock(lastMillis);
 
-        ui.status("Setting two alarms");
+        ui.status("Testing the alarms.\n\nThe band rings at " + firstTime + ". Watch or feel it, and stop the alarm on the band.");
         band.setAlarms(replace(original, first, second));
         readBack(part);
         check(part, find(0).ringsLike(first) && find(last).ringsLike(second),
                 "The band has the first and the last alarm", "The band doesn't have the first and the last alarm");
 
-        final int seen = ui.ask(part.title, "On the band, open the alarms.\n\nDoes it show " + firstTime + " and " + secondTime + ", both turned on?",
-                "Yes", "No", "Skip");
-        if (seen == 2) {
-            throw new PartEndedException("skipped");
-        }
-        check(part, seen == 0, "The band shows both alarms", "The band doesn't show both alarms");
+        band.setAlarms(replace(original, first, TestAlarm.once(last, lastMillis, false, false)));
+        readBack(part);
+        check(part, find(last).isOff() && find(0).ringsLike(first), "The app can turn off one alarm", "The app can't turn off one alarm");
 
-        ui.status("Wait until the band rings at " + firstTime + ".\n\nStop the alarm on the band.");
+        // On again, with another time and on three days of the week
+        final TestAlarm changed = TestAlarm.weekly(last, lastMillis + 7 * 60_000L, Alarm.ALARM_TUE | Alarm.ALARM_THU | Alarm.ALARM_SAT);
+        band.setAlarms(replace(original, first, changed));
+        readBack(part);
+        check(part, find(last).ringsLike(changed) && find(last).repetition == changed.repetition,
+                "The app can turn it on again, and change its time and days", "The app can't turn it on again, or change its time and days");
+
         final long wait = ringMillis + 25_000 - System.currentTimeMillis();
         if (wait > 0) {
             sleep(wait);
         }
         check(part, ui.ask(part.title, "Did the band ring at " + firstTime + "?", "Yes", "No") == 0,
                 "The alarm rang", "The alarm did not ring");
-
-        if (ui.ask(part.title, "On the band, turn OFF the alarm of " + secondTime + ".\n\nThen tap Done.", "Done", "Skip") == 0) {
-            readBack(part);
-            check(part, find(last).isOff(), "The app sees that you turned off an alarm on the band",
-                    "The app doesn't see that you turned off an alarm on the band");
-        }
-
-        ui.status("Turning the alarm on again, then deleting both");
-        band.setAlarms(replace(original, TestAlarm.once(0, ringMillis, false, false), second));
         readBack(part);
-        check(part, find(last).ringsLike(second), "The app can turn it on again", "The app can't turn it on again");
+        // If it does, this could replace the question
+        note(part, "The band " + (find(0).isOff() ? "turned" : "did not turn") + " off the alarm by itself after it rang");
+
         band.setAlarms(replace(original, TestAlarm.once(0, ringMillis, false, true), TestAlarm.once(last, lastMillis, false, true)));
         readBack(part);
         check(part, find(0).isOff() && find(last).isOff(), "Deleted alarms are off on the band", "Deleted alarms are still on");
-        check(part, ui.ask(part.title, "The app has deleted both alarms. The band can only turn them off.\n\n"
-                        + "Are " + firstTime + " and " + secondTime + " off or gone on the band?", "Yes", "No") == 0,
-                "The band shows them as off", "The band still shows them as on");
     }
 
     private void readBack(final Part part) throws InterruptedException {
