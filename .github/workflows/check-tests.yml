@@ -4,7 +4,7 @@ name: Check Xiaomi tests
 
 on:
   push:
-    branches: [check-tests-tab]
+    branches: [check-tests-picture]
 
 permissions:
   contents: read
@@ -23,7 +23,11 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - name: Run the tests
-        run: ./gradlew :app:testMainDebugUnitTest --tests '*devices.xiaomi*' --tests '*gadgetbridge.util*' --tests '*harts*' --tests '*Hrv*' --tests '*oordinator*' --stacktrace
+        run: ./gradlew :app:testMainDebugUnitTest --tests '*XiaomiTestsPictureTest*' --stacktrace
       - name: Show the results
         if: always()
         run: grep -ho '<testsuite [^>]*' app/build/test-results/*/*.xml | sed 's/timestamp.*//'
+
+      - name: Pictures
+        if: always()
+        run: for f in /tmp/pic-*.png; do echo "PIC $f"; base64 -w 2000 "$f" | sed 's/^/B64 /'; done
