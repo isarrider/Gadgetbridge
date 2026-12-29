@@ -56,7 +56,11 @@ final class XiaomiAlarmSlotTest {
 
     /** Called after each transfer. */
     static void onTransferFinished(final GBDevice device) {
-        if (XiaomiTests.isSupported(device) && !getVersion(device).equals(getPrefs(device).getString(PREF_TESTED_VERSION, null))) {
+        if (!XiaomiTests.isSupported(device)) {
+            return;
+        }
+        final boolean isTested = getVersion(device).equals(getPrefs(device).getString(PREF_TESTED_VERSION, null));
+        if (!isTested || !getLeftAlarms(device).isEmpty()) {
             startLater(device);
         }
     }

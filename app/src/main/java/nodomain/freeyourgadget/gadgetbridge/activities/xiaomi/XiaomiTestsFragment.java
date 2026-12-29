@@ -286,11 +286,15 @@ public class XiaomiTestsFragment extends Fragment {
             final Test test = result.test();
             final ItemXiaomiTestBinding item = ItemXiaomiTestBinding.inflate(getLayoutInflater(), list, true);
             item.testName.setText(test.title);
-            item.testDetail.setText(result.isFinished()
-                    ? result.getText() + ", " + DateTimeUtils.formatDate(new Date(result.timestampMillis())) : result.getText());
             item.testIcon.setImageResource(getIcon(result));
             item.testIcon.setImageTintList(ColorStateList.valueOf(getColor(result.state())));
             final boolean canStart = test.group == Group.ASK && !result.isFinished();
+            if (result.isFinished()) {
+                item.testDetail.setText(result.getText() + ", " + DateTimeUtils.formatDate(new Date(result.timestampMillis())));
+            } else {
+                // The button is where the duration would be
+                item.testDetail.setText(canStart && result.state() == State.OPEN ? test.duration + ". " + result.getText() : result.getText());
+            }
             item.testStart.setVisibility(canStart ? View.VISIBLE : View.GONE);
             item.testStart.setContentDescription("Start: " + test.title);
             item.testStart.setOnClickListener(view -> start(device, test));
