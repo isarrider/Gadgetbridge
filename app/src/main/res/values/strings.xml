@@ -5391,6 +5391,9 @@ The result is the average of all the measurements.</string>
     <string name="bottom_nav_dashboard">Dashboard</string>
     <string name="bottom_nav_workouts">Workouts</string>
     <string name="bottom_nav_devices">Devices</string>
+    <string name="bottom_nav_tests">Tests</string>
+    <string name="pref_display_tests_tab_title">Show the tab Tests</string>
+    <string name="pref_display_tests_tab_summary">Only if a Xiaomi Smart Band 9 Active was added</string>
     <string name="pref_dashboard_cards_title">Show widgets on cards</string>
     <string name="pref_dashboard_cards_summary">Draw cards around the widgets on the dashboard</string>
     <string name="pref_dashboard_widget_settings">Widget settings</string>

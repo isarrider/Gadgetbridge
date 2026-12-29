@@ -64,7 +64,7 @@ import nodomain.freeyourgadget.gadgetbridge.model.WearingState;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.WearCommon;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.XiaomiProto;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.XiaomiSystem;
-import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFeatureTest;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiTestRules;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiEventLog;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiPreferences;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiSupport;
@@ -338,7 +338,6 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
         LOG.debug("Setting current time");
 
         final Calendar now = GregorianCalendar.getInstance();
-        now.add(Calendar.MINUTE, XiaomiBandFeatureTest.getClockOffsetMinutes(getSupport().getDevice().getAddress())); // 0 unless a test is running
         final TimeZone tz = TimeZone.getDefault();
 
         final String timeFormat = getDevicePrefs().getTimeFormat();
@@ -449,7 +448,7 @@ public class XiaomiSystemService extends AbstractXiaomiService implements Xiaomi
             return;
         }
 
-        XiaomiBandFeatureTest.onEventLog(getSupport().getDevice().getAddress(), eventLog.countEvents(), eventLog.getLatestEventTimestamp());
+        XiaomiTestRules.onEventLog(getSupport().getDevice(), eventLog.getLatestEventTimestamp());
         LOG.info("Got the event log with {} events, the latest from {}", eventLog.countEvents(), eventLog.getLatestEventTimestamp());
 
         final GBDevice device = getSupport().getDevice();

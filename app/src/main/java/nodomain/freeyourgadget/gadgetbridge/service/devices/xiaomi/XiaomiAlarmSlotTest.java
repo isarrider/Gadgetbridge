@@ -1,0 +1,156 @@
+/*  Copyright (C) 2026 isarrider
+
+    This file is part of Gadgetbridge.
+
+    Gadgetbridge is free software: you can redistribute it and/or modify
+    it under the terms of the GNU Affero General Public License as published
+    by the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Gadgetbridge is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU Affero General Public License for more details.
+
+    You should have received a copy of the GNU Affero General Public License
+    along with this program.  If not, see <https://www.gnu.org/licenses/>. */
+package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi;
+
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import nodomain.freeyourgadget.gadgetbridge.BuildConfig;
+import nodomain.freeyourgadget.gadgetbridge.GBApplication;
+import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFeatureTest.Part;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFeatureTest.TestAlarm;
+
+/**
+ * FOR THIS FORK ONLY: tests the alarms without the user, once for each version of the app and of the band.
+ * <p>
+ * The connection can end at any time. So the alarms of a test are remembered before they are sent, and deleted after the next
+ * connection if they are still there. This is also true for the test that rings.
+ */
+final class XiaomiAlarmSlotTest {
+    private static final Logger LOG = LoggerFactory.getLogger(XiaomiAlarmSlotTest.class);
+
+    private static final String PREF_TESTED_VERSION = "xiaomi_tests_alarm_version";
+    private static final String PREF_LEFT_ALARMS = "xiaomi_tests_alarm_left";
+    /** The event log comes right after the files. */
+    private static final long DELAY_MILLIS = 3_000;
+
+    private XiaomiAlarmSlotTest() {
+    }
+
+    /** Called after each transfer. */
+    static void onTransferFinished(final GBDevice device) {
+        if (XiaomiTests.isSupported(device) && !getVersion(device).equals(getPrefs(device).getString(PREF_TESTED_VERSION, null))) {
+            startLater(device);
+        }
+    }
+
+    /** Called each time the band has sent its alarms. */
+    static void onAlarms(final GBDevice device) {
+        if (!getLeftAlarms(device).isEmpty() && !XiaomiBandFeatureTest.isRunning()) {
+            startLater(device);
+        }
+    }
+
+    static void reset(final GBDevice device) {
+        getPrefs(device).edit().remove(PREF_TESTED_VERSION).apply();
+    }
+
+    private static void startLater(final GBDevice device) {
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            // It is not worth to start a connection, it comes again after the next transfer
+            if (!device.isInitialized() || XiaomiBandFeatureTest.isRunning()) {
+                return;
+            }
+            final XiaomiBandAccess band = new XiaomiBandAccess(device);
+            final XiaomiBandFeatureTest test = new XiaomiBandFeatureTest(new NoUi(), band, Part.ALARM_SLOT);
+            final String version = getVersion(device);
+            new Thread(() -> {
+                test.run();
+                onFinished(device, test.getOutcome(), test.getProblem(), version);
+            }, "alarm-slot-test").start();
+        }, DELAY_MILLIS);
+    }
+
+    @VisibleForTesting
+    static void onFinished(final GBDevice device, final XiaomiBandFeatureTest.Outcome outcome, final String problem, final String version) {
+        switch (outcome) {
+            case WORKED -> XiaomiTests.worked(device, XiaomiTests.Test.ALARM_SLOT, "Read back from the band");
+            case PROBLEM -> XiaomiTests.problem(device, XiaomiTests.Test.ALARM_SLOT, problem);
+            case ENDED -> {
+                // For example since the connection ended
+                XiaomiTests.open(device, XiaomiTests.Test.ALARM_SLOT, "Ended early, again after the next refresh");
+                return;
+            }
+        }
+        getPrefs(device).edit().putString(PREF_TESTED_VERSION, version).apply();
+    }
+
+    @VisibleForTesting
+    static String getVersion(final GBDevice device) {
+        return BuildConfig.VERSION_CODE + " " + device.getFirmwareVersion();
+    }
+
+    // The alarm that may still be on the band
+
+    @NonNull
+    static List<TestAlarm> getLeftAlarms(final GBDevice device) {
+        final List<TestAlarm> alarms = new ArrayList<>();
+        try {
+            final JSONArray json = new JSONArray(getPrefs(device).getString(PREF_LEFT_ALARMS, "[]"));
+            for (int i = 0; i < json.length(); i++) {
+                final JSONArray alarm = json.getJSONArray(i);
+                alarms.add(new TestAlarm(alarm.getInt(0), alarm.getInt(1), alarm.getInt(2), true, false, 0, false));
+            }
+        } catch (final JSONException e) {
+            LOG.error("Failed to read the alarms", e);
+        }
+        return alarms;
+    }
+
+    /** They are stored at once, since the app can end at any time. */
+    static void setLeftAlarms(final GBDevice device, final List<TestAlarm> alarms) {
+        final JSONArray json = new JSONArray();
+        for (final TestAlarm alarm : alarms) {
+            json.put(new JSONArray().put(alarm.position).put(alarm.hour).put(alarm.minute));
+        }
+        getPrefs(device).edit().putString(PREF_LEFT_ALARMS, json.toString()).commit();
+    }
+
+    private static SharedPreferences getPrefs(final GBDevice device) {
+        return GBApplication.getDeviceSpecificSharedPrefs(device.getAddress());
+    }
+
+    /** This test never asks. */
+    private static final class NoUi implements XiaomiBandFeatureTest.Ui {
+        @Override
+        public void status(final String text) {
+        }
+
+        @Override
+        public int ask(@NonNull final String title, @NonNull final String message, final String... buttons) throws InterruptedException {
+            throw new InterruptedException("Nobody to ask");
+        }
+
+        @Override
+        public Integer askNumber(@NonNull final String title, @NonNull final String message) throws InterruptedException {
+            throw new InterruptedException("Nobody to ask");
+        }
+    }
+}

@@ -872,6 +872,12 @@
             android:label="@string/signal_strength_activity_title"
             android:parentActivityName=".activities.ControlCenterv2" />
         <activity
+            android:exported="false"
+            android:name=".activities.xiaomi.XiaomiTestRunActivity"
+            android:label="@string/bottom_nav_tests"
+            android:launchMode="singleTop"
+            android:parentActivityName=".activities.ControlCenterv2" />
+        <activity
             android:name=".activities.BatteryInfoActivity"
             android:label="@string/battery_detail_activity_title"
             android:parentActivityName=".activities.ControlCenterv2" />
