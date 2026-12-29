@@ -52,6 +52,9 @@ public class XiaomiBandFeatureTestTest {
         boolean sleepShown = false;
         boolean answersToSync = true;
         boolean otherBand = false;
+        boolean workoutArrives = true;
+        boolean workoutValuesReadable = true;
+        int moreWorkouts = 0;
         String stopAt = null;
         int clockOffset = 0;
         int syncs = 0;
@@ -84,6 +87,9 @@ public class XiaomiBandFeatureTestTest {
             if (message.contains("turn OFF")) {
                 final TestAlarm last = alarms.get(9);
                 alarms.set(9, new TestAlarm(9, last.hour, last.minute, false, false, 0, false));
+            }
+            if (message.contains("another sport")) {
+                return moreWorkouts-- > 0 ? 1 : 0;
             }
             if (message.contains("Do you want to keep")) {
                 return 1;
@@ -120,6 +126,7 @@ public class XiaomiBandFeatureTestTest {
             XiaomiBandFeatureTest.onCommandReceived(OTHER_ADDRESS, 2, 1);
             XiaomiBandFeatureTest.onCommandReceived(OTHER_ADDRESS, 17, 0);
             XiaomiBandFeatureTest.onCommandSent(OTHER_ADDRESS, 8, 41);
+            XiaomiBandFeatureTest.onWorkoutFile(OTHER_ADDRESS, System.currentTimeMillis(), 1, 1, 5, 100, false);
             XiaomiBandFeatureTest.onEventLog(OTHER_ADDRESS, 10, NOW_SECONDS + 100);
         }
 
@@ -148,6 +155,14 @@ public class XiaomiBandFeatureTestTest {
                 return;
             }
             XiaomiBandFeatureTest.onCommandReceived(ADDRESS, 8, 1);
+            // One from yesterday, which must not count
+            XiaomiBandFeatureTest.onWorkoutFile(ADDRESS, System.currentTimeMillis() - 86_400_000L, 8, 1, 5, 100, false);
+            if (workoutArrives) {
+                final long start = System.currentTimeMillis();
+                XiaomiBandFeatureTest.onWorkoutFile(ADDRESS, start, 14, 1, 5, 100, true);
+                XiaomiBandFeatureTest.onWorkoutFile(ADDRESS, start, 14, 0, 5, 400, workoutValuesReadable);
+                XiaomiBandFeatureTest.onWorkoutFile(ADDRESS, start, 14, 2, 1, 13, false);
+            }
             XiaomiBandFeatureTest.onEventLog(ADDRESS, 115, newEvents ? NOW_SECONDS + syncs : 1_700_000_000L);
             if (sendSleep) {
                 XiaomiBandFeatureTest.onCommandSent(ADDRESS, 8, 41);
@@ -239,7 +254,7 @@ public class XiaomiBandFeatureTestTest {
         final String result = simulation.run(EnumSet.allOf(Part.class));
         assertTrue(result, result.startsWith("No problems found"));
         assertFalse(result, result.contains("✗"));
-        for (int number = 1; number <= 7; number++) {
+        for (int number = 1; number <= 8; number++) {
             assertTrue(result, result.contains("\n" + number + " ✓"));
         }
         simulation.assertRestored();
@@ -266,6 +281,24 @@ public class XiaomiBandFeatureTestTest {
         assertTrue(result, result.contains("6 ✗ The band sent only the same old events again"));
         assertTrue(result, result.contains("2 ✗ Connect 1: no answer to the first commands"));
         simulation.assertRestored();
+    }
+
+    @Test
+    public void workouts() {
+        final Simulation simulation = new Simulation();
+        simulation.moreWorkouts = 1;
+        String result = simulation.run(EnumSet.of(Part.WORKOUT));
+        assertTrue(result, result.startsWith("No problems found"));
+        assertEquals(result, 3, result.split("sport 14: could read summary v5 \\(100 bytes\\), values over time v5 \\(400 bytes\\)", -1).length);
+        assertEquals(2, simulation.syncs);
+
+        simulation.workoutValuesReadable = false;
+        result = simulation.run(EnumSet.of(Part.WORKOUT));
+        assertTrue(result, result.contains("sport 14: could not read the values over time v5 (400 bytes)"));
+
+        simulation.workoutArrives = false;
+        result = simulation.run(EnumSet.of(Part.WORKOUT));
+        assertTrue(result, result.contains("8 ✗ The workout did not arrive"));
     }
 
     @Test
