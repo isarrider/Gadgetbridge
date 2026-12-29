@@ -140,7 +140,7 @@ the transfers need up to half the time.
 others 3.2 to 4.9. `xiaomi-fast-connection-again` asks for the
 fast connection once more then.
 
-**Asking again works:** on 28 December, the app did this in 4 transfers. The connection was fast again 0.5 to 1.4 seconds after
+**Asking again works:** on 28 December, the app did this in 4 transfers. The connection was fast again 0.7 to 1.4 seconds after
 it became slow, instead of 4.6 to 4.7.
 
 **Why it slows down:** a Bluetooth recording of 28 December shows that the band itself asks for 40 to 60 ms, 9.0 seconds after it
