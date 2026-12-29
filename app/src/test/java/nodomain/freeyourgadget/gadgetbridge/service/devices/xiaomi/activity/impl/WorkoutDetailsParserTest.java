@@ -1547,6 +1547,30 @@ public class WorkoutDetailsParserTest {
     private static final int SUBTYPE_OUTDOOR_WALKING_V1 = 0x02;
     private static final int SUBTYPE_TREADMILL = 0x03;
     private static final int SUBTYPE_JUMP_ROPING = 0x0E;
+    private static final int SUBTYPE_FREESTYLE = 0x08;
+
+    /** Only the heart rate, with 1 byte per second. The values are made up. */
+    @Test
+    public void testFreestyleV3OnlyHeartRate() {
+        final XiaomiActivityFileId fileId = makeFileId(SUBTYPE_FREESTYLE, 3);
+        final List<WorkoutDetailRecord> records = WorkoutDetailsParser.parseBytes(fileId, buildRaw("C0 00",
+                "04 00 00 00 9C A0 F8 6A 7F",
+                "00", "64", "66", "C8"));
+        assertNotNull(records);
+        assertEquals(4, records.size());
+        assertEquals(0, records.get(0).hr);
+        assertEquals(100, records.get(1).hr);
+        assertEquals(200, records.get(3).hr);
+        assertEquals(records.get(0).ts + 3, records.get(3).ts);
+
+        // The longer records of other devices are still read as before
+        final List<WorkoutDetailRecord> longer = WorkoutDetailsParser.parseBytes(fileId, buildRaw("FF BB",
+                "02 00 00 00 9C A0 F8 6A 7F",
+                "64 00 00 00", "66 00 00 00"));
+        assertNotNull(longer);
+        assertEquals(2, longer.size());
+        assertEquals(102, longer.get(1).hr);
+    }
 
     /** fileId placeholder, padding, {@code bitmap}, then each segment as header + records, and
      *  the CRC32. */
