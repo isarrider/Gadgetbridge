@@ -50,6 +50,7 @@ import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.Alarms;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiActivityFileId;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
+import nodomain.freeyourgadget.gadgetbridge.util.SignalHistory;
 import nodomain.freeyourgadget.gadgetbridge.util.TransferStats;
 
 /**
@@ -193,6 +194,13 @@ public class XiaomiBandChecks {
                 stats.getBitsPerSecond() / 1000, stats.getReusedFiles(), phoneMillis, parsed,
                 notParsed.isEmpty() ? "" : ", but not " + notParsed, getSignal(), String.join(", ", intervals)
         ));
+
+        if (signal.getCount() > 0) {
+            SignalHistory.add(GBApplication.getContext(), deviceSupplier.get(), new SignalHistory.Entry(
+                    System.currentTimeMillis(), (int) Math.round(signal.getAverage()), signal.getMin(), signal.getMax(),
+                    (int) (Math.max(0, stats.getBitsPerSecond()) / 1000)
+            ));
+        }
 
         XiaomiDataChecks.run(deviceSupplier.get(), (check, start, rest) -> addLine(deviceSupplier.get(), check, start, rest));
         watchConnection();

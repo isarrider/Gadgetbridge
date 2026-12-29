@@ -46,6 +46,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
+import nodomain.freeyourgadget.gadgetbridge.activities.SignalStrengthActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsCustomizer;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsHandler;
@@ -108,6 +109,16 @@ public class XiaomiSettingsCustomizer implements DeviceSpecificSettingsCustomize
         }
 
         handler.addPreferenceHandlerFor(XiaomiPreferences.PREF_LOG_PASSWORD);
+
+        final Preference signalStrengthPref = handler.findPreference("pref_signal_strength");
+        if (signalStrengthPref != null) {
+            signalStrengthPref.setOnPreferenceClickListener(preference -> {
+                final Intent intent = new Intent(handler.getContext(), SignalStrengthActivity.class);
+                intent.putExtra(GBDevice.EXTRA_DEVICE, handler.getDevice());
+                handler.getContext().startActivity(intent);
+                return true;
+            });
+        }
 
         final Preference vibrationPatternsPref = handler.findPreference(XiaomiVibrationManager.PREF_PATTERNS_SCREEN);
         if (vibrationPatternsPref != null) {

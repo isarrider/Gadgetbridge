@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+    <Preference
+        android:icon="@drawable/ic_signal_cellular_1_bar"
+        android:key="pref_signal_strength"
+        android:summary="@string/signal_strength_summary"
+        android:title="@string/signal_strength_activity_title" />
+</androidx.preference.PreferenceScreen>

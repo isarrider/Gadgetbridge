@@ -119,6 +119,7 @@ import nodomain.freeyourgadget.gadgetbridge.util.FileUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs;
 import nodomain.freeyourgadget.gadgetbridge.util.LastTransfer;
+import nodomain.freeyourgadget.gadgetbridge.util.SignalHistory;
 import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
 import nodomain.freeyourgadget.gadgetbridge.util.permissions.DevicePermission;
 import nodomain.freeyourgadget.gadgetbridge.util.permissions.GBPermission;
@@ -312,6 +313,7 @@ public abstract class AbstractDeviceCoordinator implements DeviceCoordinator {
         // Until the device is connected again
         BatteryDetails.restore(GBApplication.getContext(), gbDevice);
         LastTransfer.restore(GBApplication.getContext(), gbDevice);
+        SignalHistory.restore(GBApplication.getContext(), gbDevice);
 
         return gbDevice;
     }
