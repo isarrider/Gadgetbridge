@@ -146,6 +146,14 @@ public class XiaomiBleSupport extends XiaomiConnectionSupport {
         }
 
         @Override
+        public void onReadRemoteRssi(final BluetoothGatt gatt, final int rssi, final int status) {
+            super.onReadRemoteRssi(gatt, rssi, status);
+            if (status == BluetoothGatt.GATT_SUCCESS) {
+                mXiaomiSupport.getBandChecks().onSignalStrength(rssi);
+            }
+        }
+
+        @Override
         public void dispose() {
             synchronized (ConnectionMonitor) {
                 mXiaomiSupport.onDisconnect();
@@ -158,6 +166,7 @@ public class XiaomiBleSupport extends XiaomiConnectionSupport {
     private static final long MAX_FAST_CONNECTION_MILLIS = 2 * 60_000L;
     private final Handler fastConnectionHandler = new Handler(Looper.getMainLooper());
     private boolean fastConnection;
+    private static final long SIGNAL_INTERVAL_MILLIS = 500L;
 
     /// In units of 1.25 ms, so this is 30 ms. With a fast connection, it is 11.25 to 18.75 ms.
     static final int MAX_FAST_INTERVAL = 24;
@@ -187,6 +196,25 @@ public class XiaomiBleSupport extends XiaomiConnectionSupport {
         final TransactionBuilder builder = commsSupport.createTransactionBuilder(fast ? "fast connection" : "normal connection");
         builder.requestConnectionPriority(priority);
         builder.queue();
+        if (fast) {
+            fastConnectionHandler.postDelayed(this::readSignalStrength, SIGNAL_INTERVAL_MILLIS);
+        }
+    }
+
+    /// Only during a transfer, to see in the log if a weak signal makes it slower. The phone knows the value already, so
+    /// nothing is sent to the device.
+    private synchronized void readSignalStrength() {
+        if (!fastConnection || !commsSupport.isConnected()) {
+            return;
+        }
+        final TransactionBuilder builder = commsSupport.createTransactionBuilder("signal strength");
+        builder.run(gatt -> {
+            // Not important enough to care about the result
+            gatt.readRemoteRssi();
+            return true;
+        });
+        builder.queue();
+        fastConnectionHandler.postDelayed(this::readSignalStrength, SIGNAL_INTERVAL_MILLIS);
     }
 
     /// Sometimes, the Smart Band 9 Active asks for a slow connection right after a transfer started, and only for a fast
