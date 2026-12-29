@@ -125,6 +125,22 @@ public class XiaomiBandChecksTest extends TestBase {
     }
 
     @Test
+    public void signalDuringTheTransfer() {
+        checks.onSignalStrength(-90);
+        checks.onFilesOffered(false, List.of());
+        checks.onSignalStrength(-50);
+        checks.onSignalStrength(-60);
+        checks.onSignalStrength(127);
+        checks.onTransferFinished(new TransferStats(), 1, 0, 0);
+        // Neither the one from before the transfer nor the missing one
+        assertTrue(getLastLine(XiaomiBandChecks.SPEED).contains("Signal: -55 dBm (-60 to -50, 2 values). Intervals: "));
+
+        checks.onFilesOffered(false, List.of());
+        checks.onTransferFinished(new TransferStats(), 1, 0, 0);
+        assertTrue(getLastLine(XiaomiBandChecks.SPEED).contains("Signal: unknown. "));
+    }
+
+    @Test
     public void connectionIsNotReported() {
         transfer(file(0, 0));
         assertTrue(getLastLine(XiaomiBandChecks.CONNECTION).contains("does not report"));

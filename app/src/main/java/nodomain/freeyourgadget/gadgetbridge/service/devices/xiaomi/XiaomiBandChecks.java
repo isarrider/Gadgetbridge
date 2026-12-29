@@ -36,6 +36,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
+import java.util.IntSummaryStatistics;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -111,6 +112,8 @@ public class XiaomiBandChecks {
     private double connectionIntervalMillis;
     /** Each interval since the start of the transfer, and when it came */
     private final List<String> intervals = new ArrayList<>();
+    /** In dBm, as the phone receives the band during the transfer */
+    private IntSummaryStatistics signal = new IntSummaryStatistics();
     private long transferStartMillis;
     private int connectionLatency;
     /** Or -1 if the connection is not being watched */
@@ -141,6 +144,7 @@ public class XiaomiBandChecks {
             notParsed.clear();
             parsed = 0;
             intervals.clear();
+            signal = new IntSummaryStatistics();
             transferStartMillis = SystemClock.elapsedRealtime();
             addInterval();
         }
@@ -184,10 +188,10 @@ public class XiaomiBandChecks {
 
         addLine(SPEED, String.format(
                 Locale.ROOT,
-                "%s: %d files (up to %d at once, %d repeated, %d failed), %d bytes in %d ms, %d kbit/s. %d files from the phone in %d ms. %d could be read%s. Intervals: %s",
+                "%s: %d files (up to %d at once, %d repeated, %d failed), %d bytes in %d ms, %d kbit/s. %d files from the phone in %d ms. %d could be read%s. Signal: %s. Intervals: %s",
                 now(), stats.getFiles(), largestRequest, repeated, stats.getFailedFiles(), stats.getBytes(), stats.getDurationMillis(),
                 stats.getBitsPerSecond() / 1000, stats.getReusedFiles(), phoneMillis, parsed,
-                notParsed.isEmpty() ? "" : ", but not " + notParsed, String.join(", ", intervals)
+                notParsed.isEmpty() ? "" : ", but not " + notParsed, getSignal(), String.join(", ", intervals)
         ));
 
         XiaomiDataChecks.run(deviceSupplier.get(), (check, start, rest) -> addLine(deviceSupplier.get(), check, start, rest));
@@ -255,6 +259,24 @@ public class XiaomiBandChecks {
         if (transferEndMillis >= 0 && isSlow()) {
             stopWatching("slow again");
         }
+    }
+
+    /** @param rssi in dBm. It is about the band only, nobody knows how well the band receives the phone. */
+    public synchronized void onSignalStrength(final int rssi) {
+        // 127 means that it is not available
+        if (rssi < 0) {
+            signal.accept(rssi);
+        }
+    }
+
+    private String getSignal() {
+        if (signal.getCount() == 0) {
+            return "unknown";
+        }
+        return String.format(
+                Locale.ROOT, "%.0f dBm (%d to %d, %d values)",
+                signal.getAverage(), signal.getMin(), signal.getMax(), signal.getCount()
+        );
     }
 
     private void addInterval() {
