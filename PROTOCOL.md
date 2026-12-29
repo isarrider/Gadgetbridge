@@ -122,6 +122,7 @@ can't know if a file changed without transferring it.
 | Values measured by hand, for example the heart rate | 6 | 0 | ❓ | Seen once. It was gone after it was confirmed. |
 | Other workouts | All with bit 7 | 0 to 2 | ❓ | Never seen from this band |
 | Workout: [jump rope](#jump-rope) | 14, with bit 7 | 0 and 1 | 5 and 3 | 314 and 120 bytes for 91 seconds |
+| Workout: [freestyle](#freestyle) | 8, with bit 7 | 0 and 1 | 3 and 5 | 87 and 79 bytes for 64 seconds |
 
 Each file starts with its ID and one more byte. This is 0 in the data of each minute, `E0` in all sleep files, and different in each
 summary of the day (`10`, `D0`, `E0` and so on, always with a 0 at the end). Its meaning is unknown. After this come 1 to 3 bytes that say which values are valid. The last 4 bytes are the
@@ -196,13 +197,19 @@ Stress, SpO₂, training load and recovery time are part of the format, but this
 
 ### Jump rope
 
-One workout was recorded on 27 December. The summary (version 3) could be read before. The details (version 5) start with
+Four workouts were recorded on 27 and 28 December. The summary (version 3) could be read before. The details (version 5) start with
 `C0 C0 00`, then for each part of the workout:
 
 - 13 bytes: number of records (4), start (4), `FF`, jumps since the start of the workout (4)
 - for each active second 3 bytes: pulse (0 until it is known), jumps per minute (2)
 
 A new part starts after a pause. The number of records, the jumps, the pulse and the best jump rate all fit the summary.
+
+### Freestyle
+
+Two workouts were recorded on 28 December. The summary (version 5) could be read before. The details (version 3) start with
+`C0 00`, then 9 bytes (number of records, start, `7F`) and 1 byte per active second with the pulse. The number of records and
+the lowest, average and highest pulse fit the summary.
 
 ### Sleep files
 
@@ -302,7 +309,7 @@ The app checks some of these [by itself](FORK.md#automatic-checks) and writes th
 
 | # | Question | How to find out | Useful? |
 |---|---|---|---|
-| U1 | Workout files (jump rope is known now): which versions, and does Gadgetbridge read them right? | Record a workout, then send the log (checked by the app: `workouts`) | 🟢 |
+| U1 | Workout files (jump rope and freestyle are known now): which versions, and does Gadgetbridge read them right? | Record a workout, then send the log (checked by the app: `workouts`) | 🟢 |
 | U2 | ✅ **Answered:** the band goes back to the slow connection 6 to 8 seconds after a transfer ([more](BAND-9-ACTIVE.md#how-often-phone-and-band-talk)). | – | – |
 | U3 | ✅ **Mostly answered:** finished nights are gone after they are confirmed, others stay. Still open: is it always like this? | More mornings with two transfers (checked by the app: `files` and `sleep`) | 🟡 |
 | U4 | Fields of an alarm. Does the band report it when an alarm changes? `17/7` probably doesn't mean this. | Change an alarm on the band while it is connected, then the log (checked by the app: `alarms`) | 🟢 |
