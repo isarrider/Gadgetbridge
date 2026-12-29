@@ -494,7 +494,6 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
 
     protected void onAuthSuccess() {
         LOG.info("onAuthSuccess");
-        XiaomiBandFeatureTest.onLogin(getDevice().getAddress());
         CONNECTED.put(getDevice().getAddress(), new WeakReference<>(this));
 
         firstCommands.onLogin();

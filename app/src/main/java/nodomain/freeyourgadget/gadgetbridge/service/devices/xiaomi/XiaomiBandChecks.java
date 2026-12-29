@@ -95,6 +95,7 @@ public class XiaomiBandChecks {
     private static final String PREF_LOST = PREF_PREFIX + "lost_state";
     private static final String PREF_FIRST_COMMANDS = PREF_PREFIX + "first_commands_state";
 
+    private static final String ENDED_BY_APP = "by the app";
     private static final int MAX_LINES = 6;
     /** Fast is 18.75 ms and slow is 48.75 ms with the Smart Band 9 Active. */
     private static final double MAX_FAST_INTERVAL_MILLIS = 30;
@@ -110,6 +111,8 @@ public class XiaomiBandChecks {
     private final Set<String> confirmed = new HashSet<>();
     private int parsed;
     private final List<String> notParsed = new ArrayList<>();
+    /** Of the current transfer */
+    private final List<XiaomiTestRules.WorkoutFile> workoutFiles = new ArrayList<>();
 
     /** Or 0 if the phone did not report it */
     private double connectionIntervalMillis;
@@ -145,6 +148,7 @@ public class XiaomiBandChecks {
             offered.clear();
             confirmed.clear();
             notParsed.clear();
+            workoutFiles.clear();
             parsed = 0;
             intervals.clear();
             signal = new IntSummaryStatistics();
@@ -172,10 +176,9 @@ public class XiaomiBandChecks {
                     data.length, GB.hexdump(Arrays.copyOfRange(data, Math.min(8, data.length), Math.min(16, data.length))),
                     success ? "could be read" : "could not be read"
             ));
-            XiaomiBandFeatureTest.onWorkoutFile(
-                    deviceSupplier.get().getAddress(), fileId.getTimestamp().getTime(), fileId.getSubtypeCode(),
-                    fileId.getDetailTypeCode(), fileId.getVersion(), data.length, success
-            );
+            workoutFiles.add(new XiaomiTestRules.WorkoutFile(
+                    fileId.getTimestamp().getTime(), fileId.getSubtypeCode(), fileId.getDetailTypeCode(), data.length, success
+            ));
         }
     }
 
@@ -209,6 +212,8 @@ public class XiaomiBandChecks {
         }
 
         XiaomiDataChecks.run(deviceSupplier.get(), (check, start, rest) -> addLine(deviceSupplier.get(), check, start, rest));
+        XiaomiTestRules.onTransferFinished(deviceSupplier.get(), stats, repeated, workoutFiles);
+        XiaomiAlarmSlotTest.onTransferFinished(deviceSupplier.get());
         watchConnection();
         writeToLog();
     }
@@ -304,8 +309,9 @@ public class XiaomiBandChecks {
 
     /** Also called if the app ends the connection. */
     public synchronized void onDisconnect() {
-        endConnection("by the app");
+        endConnection(ENDED_BY_APP);
         if (loginMillis >= 0) {
+            XiaomiTestRules.onFirstAnswerMissing(deviceSupplier.get(), SystemClock.elapsedRealtime() - loginMillis);
             addFirstCommands("never answered");
         }
         if (transferEndMillis >= 0) {
@@ -373,6 +379,7 @@ public class XiaomiBandChecks {
     public synchronized void onAlarms(final Alarms newAlarms) {
         final Alarms before = alarms;
         alarms = newAlarms;
+        XiaomiAlarmSlotTest.onAlarms(deviceSupplier.get());
         if (!alarmCheckPending || before == null) {
             return;
         }
@@ -432,6 +439,7 @@ public class XiaomiBandChecks {
                     Locale.ROOT, ": %d%% to %d%% in %.1f hours%s. %s", state.getInt("level"), level, hours,
                     hours < 1 ? "" : String.format(Locale.ROOT, ", %.2f%% an hour", used / hours), settings
             ));
+            XiaomiTestRules.onBattery(deviceSupplier.get(), used, hours);
         } catch (final JSONException e) {
             LOG.error("Failed to check the battery", e);
         }
@@ -489,7 +497,7 @@ public class XiaomiBandChecks {
             final JSONObject reasons = state.has("reasons") ? state.getJSONObject("reasons") : new JSONObject();
             reasons.put(reason, reasons.optInt(reason) + 1);
             state.put("reasons", reasons);
-            if (!reason.equals("by the app")) {
+            if (!reason.equals(ENDED_BY_APP)) {
                 state.put("lost", System.currentTimeMillis());
             }
             storeLostState(state);
@@ -509,11 +517,15 @@ public class XiaomiBandChecks {
     private void storeLostState(final JSONObject state) throws JSONException {
         getPrefs().edit().putString(PREF_LOST, state.toString()).apply();
         final List<String> reasons = new ArrayList<>();
+        int ends = 0;
+        int losses = 0;
         if (state.has("reasons")) {
             final JSONObject counts = state.getJSONObject("reasons");
             for (final Iterator<String> keys = counts.keys(); keys.hasNext(); ) {
                 final String reason = keys.next();
                 reasons.add(counts.getInt(reason) + "x " + reason);
+                ends += counts.getInt(reason);
+                losses += reason.equals(ENDED_BY_APP) ? 0 : counts.getInt(reason);
             }
         }
         Collections.sort(reasons);
@@ -521,6 +533,7 @@ public class XiaomiBandChecks {
                 Locale.ROOT, ": connected for %.1f hours, ended %s. Longest time until the next connection after it was lost: %d s",
                 state.optLong("seconds") / 3600d, reasons.isEmpty() ? "never" : String.join(", ", reasons), state.optLong("longest")
         ));
+        XiaomiTestRules.onConnections(deviceSupplier.get(), ends, losses, state.optLong("seconds"));
     }
 
     // First commands
@@ -539,6 +552,7 @@ public class XiaomiBandChecks {
 
     public synchronized void onFirstAnswer() {
         if (loginMillis >= 0) {
+            XiaomiTestRules.onFirstAnswer(deviceSupplier.get(), SystemClock.elapsedRealtime() - loginMillis);
             addFirstCommands("answered " + (SystemClock.elapsedRealtime() - loginMillis) + " ms after the login");
         }
     }
@@ -583,8 +597,7 @@ public class XiaomiBandChecks {
     private void writeToLog() {
         final GBDevice device = deviceSupplier.get();
         final SharedPreferences prefs = getPrefs();
-        // To tell several bands apart
-        final String id = String.format(Locale.ROOT, "%02X", device.getAddress().hashCode() & 0xff);
+        final String id = getId(device);
         LOG.info(
                 "Band check {}: firmware {}, breathing score {} and {}, keeps its files {}", id, device.getFirmwareVersion(),
                 prefs.getBoolean(XiaomiPreferences.FEAT_SLEEP_BREATHING_SCORE, false) ? "supported" : "not supported",
@@ -596,6 +609,16 @@ public class XiaomiBandChecks {
                 LOG.info("Band check {}: {}: {}", id, check, line);
             }
         }
+        if (XiaomiTests.isSupported(device)) {
+            for (final String line : XiaomiTests.describe(device)) {
+                LOG.info("Test {}: {}", id, line);
+            }
+        }
+    }
+
+    /** To tell several bands apart in the log, without their address. */
+    static String getId(final GBDevice device) {
+        return String.format(Locale.ROOT, "%02X", device.getAddress().hashCode() & 0xff);
     }
 
     private SharedPreferences getPrefs() {
