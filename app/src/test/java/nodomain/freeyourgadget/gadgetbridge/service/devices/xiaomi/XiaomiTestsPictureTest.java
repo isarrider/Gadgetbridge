@@ -25,7 +25,7 @@ import nodomain.freeyourgadget.gadgetbridge.model.DeviceType;
 import nodomain.freeyourgadget.gadgetbridge.test.TestBase;
 
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w412dp-h915dp-xhdpi")
+@Config(sdk = 34, qualifiers = "w412dp-h915dp-xhdpi")
 public class XiaomiTestsPictureTest extends TestBase {
     private static void save(final View view, final String name) throws Exception {
         Shadows.shadowOf(Looper.getMainLooper()).idle();
