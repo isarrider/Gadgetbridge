@@ -24,7 +24,7 @@ Each change has its own branch, based on the official `master`.
 | [Settings for SpO₂ and alerts](#settings-for-spo-and-alerts) | `xiaomi-settings-without-stress` | Prepared, needs a test |
 | [Shorter transfers](#shorter-transfers) | `reuse-finished-files`, `xiaomi-duplicate-files` | Being tested. The second one is prepared. |
 | [Faster transfers](#faster-transfers) | `xiaomi-request-files-together` | Works with two bands |
-| [Fast connection for transfers](#fast-connection-for-transfers) | `xiaomi-fast-connection`, `xiaomi-fast-connection-again` | Works with two bands. Asking again needs a test. |
+| [Fast connection for transfers](#fast-connection-for-transfers) | `xiaomi-fast-connection`, `xiaomi-fast-connection-again` | Works with two bands |
 | [Active minutes](#active-minutes) | `xiaomi-active-minutes` (for the official project), `xiaomi-activity-intensity`, `xiaomi-unknown-minute-value` | Prepared, being tested |
 | [Small fixes](#small-fixes) | `xiaomi-small-fixes`, `xiaomi-manual-heart-rate`, `xiaomi-password-not-in-log` | Partly submitted: heart rates measured by hand as [#7735](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7735), password in the log as [#7739](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7739). Hidden charts prepared in `band-9-active-empty-charts`. |
 | [Reminders](#reminders) | `xiaomi-reminders-unchanged`, `xiaomi-weekly-reminders` | Partly submitted: unchanged reminders as [#7743](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7743). The weekday needs a test on a watch with reminders first. |
@@ -38,6 +38,7 @@ Each change has its own branch, based on the official `master`.
 | Log line for the remaining battery time | `battery-estimate-log` | Stays in this fork |
 | A separate profile for each band | `user-profile-for-each-band`, `user-profile-year`, for the official project `user-profile-year-official` | Works on two bands. The version for the official project is ready, but not sent. |
 | Curves of jump rope workouts | `xiaomi-jump-rope-v5` (also for the official project) | Decoded from a real workout, needs a look in the app |
+| Pulse curve of freestyle workouts | `xiaomi-freestyle-v3-heart-rate` (also for the official project) | Decoded from two real workouts, needs a look in the app |
 | Year of birth instead of a date in "About you" | `about-you-year` | Stays in this fork, other devices may use the exact birthday. Needs a test. |
 | Save the log to a file | `debug-save-log`, `save-log-to-file` | Works. Submitted as [#7765](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7765) |
 | [Device details as a table](#device-details-as-a-table) | `device-details-table` | Submitted as [#7740](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7740) |
