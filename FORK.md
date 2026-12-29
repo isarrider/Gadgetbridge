@@ -30,7 +30,7 @@ Each change has its own branch, based on the official `master`.
 | [Reminders](#reminders) | `xiaomi-reminders-unchanged`, `xiaomi-weekly-reminders` | Partly submitted: unchanged reminders as [#7743](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7743). The weekday needs a test on a watch with reminders first. |
 | [Event log](#event-log) | `xiaomi-event-log`, `xiaomi-event-log-request` | Not decided |
 | [Sleep on the band](#sleep-on-the-band) | `xiaomi-sleep-result`, `xiaomi-sleep-result-timezone` | Not decided |
-| [Guided test](#guided-test) | `xiaomi-band-feature-test`, `xiaomi-band-test-choose-band` | Stays in this fork |
+| [Guided test](#tests) | `xiaomi-band-feature-test`, `xiaomi-band-test-choose-band` | Stays in this fork |
 | [Automatic checks](#automatic-checks) | `xiaomi-band-checks`, `xiaomi-more-checks` | Stays in this fork |
 | [Device report](#device-report) | `xiaomi-device-report`, `device-report-upstream` | Sent to the official project: [#7757](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7757) |
 | First commands before all others | `xiaomi-first-commands-first` | Works on two bands: the time is set after 0.6 seconds instead of 2 to 3 |
@@ -40,6 +40,7 @@ Each change has its own branch, based on the official `master`.
 | Signal strength in the device details and in a chart | `signal-strength-chart` | Needs a test |
 | Recording a workout in the Band test | `band-test-workout` | Stays in this fork. Needs a test. |
 | Alarms in the Band test without questions, brisk walks as an automatic check | `alarm-check-automatic`, `walk-check` | Stay in this fork. Need a test. |
+| Tab with all tests of the band | `tests-tab` | Stays in this fork. Needs a test. It replaces the Band test. |
 | A separate profile for each band | `user-profile-for-each-band`, `user-profile-year`, for the official project `user-profile-year-official` | Works on two bands. Submitted as [#7783](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7783) |
 | Curves of jump rope workouts | `xiaomi-jump-rope-v5` (also for the official project) | Works |
 | Pulse curve of freestyle workouts | `xiaomi-freestyle-v3-heart-rate` (also for the official project) | Works |
@@ -51,7 +52,7 @@ Each change has its own branch, based on the official `master`.
 | [Workflows to build and sync](#workflows) | `master` | Stays in this fork |
 
 The changes from "Alarms" to "Sleep on the band" are **not tested on a real band yet**. The
-[guided test](#guided-test) checks them.
+[guided test](#tests) checks them.
 
 The app is built from `nightly-with-band-fix`. It contains all of the changes above, with
 `device-details-default` in place of `device-details-remember`: the two are the same, except for what is
@@ -204,29 +205,27 @@ Off by default: device settings > Developer settings > "Send sleep to the device
 the app sends the sleep of today to the band, with the average heart rate and SpO₂, as the official app does. The format
 was checked with a log of the official app.
 
-### Guided test
+### Tests
 
-Debug > "Band test". It tests the changes from "Alarms" to "Sleep on the band", and recording workouts, on a real band, and asks for what only a
-person can see. "Write log files" has to be on.
+The tab "Tests" lists everything that is worth testing on a real Smart Band 9 Active, one list for each band. It replaces the
+"Band test" of the debug menu. It is only there if such a band was added, and can be hidden in the settings, next to the main
+screens.
 
-With more than one Smart Band 9 Active in the app, it asks which one to test. Other devices can stay connected: the test
-doesn't change them, and doesn't count what they send.
-
-| Part | What it does | Time |
+| Group | Tests | What to do |
 |---|---|---|
-| 1. Alarms | Sets the first and the last alarm, turns one off and on, changes its time and days, and deletes both. After each step, it reads the alarms back from the band. The only question is if the band rang. | 3 min |
-| 2. Time right after connecting | Connects 3 times after a break of a minute, each time with a wrong time on purpose | 6 min |
-| 3. Heart rate and SpO₂ during sleep | Counts the values of the last night | 1 min |
-| 4. Active minutes and calories | Compares the app with the band | 1 min |
-| 4. Brisk walk | 5 minutes of walking, then compares again. Not chosen by default, since the check `walks` below does nearly the same without a test. | 6 min |
-| 5. Heart rate measured by hand | Compares the app with the band | 2 min |
-| 6. Event log | Transfers twice, and checks if newer events come | 1 min |
-| 7. Sleep on the band | Sends the last night, and asks if the band shows it | 2 min |
-| 8. Record a workout | You record any sport, and the test checks if the summary and the values over time arrived and could be read. Then it offers the next sport. | 3 min for each sport |
+| Just do it, the app notices | Record a new sport, refresh from another room, measure the heart rate on the band | Do it at any time, then refresh |
+| Needs your answer | Alarms, steps and active minutes, sleep on the band | Tap Start and answer. The question also comes as a notification. |
+| Runs by itself | Answer after connecting, alarms (set, change, delete), transfer speed, signal, lost connections, missing minutes, steps, sleep values, event log, brisk walks, workouts, battery use | Nothing, checked at each refresh |
 
-The parts can be chosen and repeated one by one. The own alarms, the right time and the setting for the sleep are
-restored at the end, also when the test is stopped. If the app is closed during the test, reconnect the band to correct
-its time, and check the alarms. The result is in the log, in the lines with `SELFTEST`.
+- **Worked, not needed anymore:** the first two groups have to work once, with any of the bands. What runs by itself has to
+  work on 3 days, and separately for each band. The app still watches it, and shows it as a problem if it fails later.
+- **Test again:** tap on a test to see what it does, and to start from the beginning.
+- **Share log:** at the top of the tab. The log has the state of each test, in the lines that start with `Test`. They have no
+  health values, names or addresses, but the rest of the log does, so **never publish it**.
+
+The tests of the alarms only use free alarms, so the own ones stay as they are. The one that runs by itself sets an alarm for the
+next day after a refresh, and deletes it about 20 seconds later. It is repeated after an update of the app or the band. If the
+connection ends in between, the alarm is deleted after the next connection.
 
 ### Device details as a table
 
@@ -393,7 +392,7 @@ is removed from it, because nothing personal gets in. A test checks this.
 | The last 5 transfers, with rounded size and time | When they were |
 | Where in the code an error happened | The message of the error, since it can contain data |
 
-It starts again when the device gets another firmware. The [Band test](#guided-test) is something else, but the report gets
+It starts again when the device gets another firmware. The tab [Tests](#tests) is something else, but the report gets
 more complete with it, since the test uses more functions.
 
 ## Branches
