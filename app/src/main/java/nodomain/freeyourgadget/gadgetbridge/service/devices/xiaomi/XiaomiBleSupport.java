@@ -20,6 +20,8 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothGatt;
 import android.bluetooth.BluetoothGattCharacteristic;
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
@@ -30,6 +32,7 @@ import org.slf4j.LoggerFactory;
 import java.util.Set;
 import java.util.UUID;
 
+import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.XiaomiProto;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.AbstractBTLESingleDeviceSupport;
@@ -63,6 +66,9 @@ public class XiaomiBleSupport extends XiaomiConnectionSupport {
         @Override
         protected TransactionBuilder initializeDevice(final TransactionBuilder builder) {
             mXiaomiSupport.onInitializeDevice();
+            // A new connection always starts with the normal priority
+            fastConnectionHandler.removeCallbacksAndMessages(null);
+            fastConnection = false;
 
             final XiaomiBleProtocolV1 protocolV1 = new XiaomiBleProtocolV1(XiaomiBleSupport.this);
             if (protocolV1.initializeDevice(builder)) {
@@ -115,6 +121,34 @@ public class XiaomiBleSupport extends XiaomiConnectionSupport {
             }
         }
     };
+
+    /// If a transfer never ends, the connection still has to become slow again
+    private static final long MAX_FAST_CONNECTION_MILLIS = 2 * 60_000L;
+    private final Handler fastConnectionHandler = new Handler(Looper.getMainLooper());
+    private boolean fastConnection;
+
+    @Override
+    public synchronized void setFastConnection(final boolean fast) {
+        final GBDevice device = commsSupport.getDevice();
+        // Some devices lose the connection if the app asks for this
+        if (fast == fastConnection || !commsSupport.isConnected() || !device.getDeviceCoordinator().supportsConnectionPriority()) {
+            return;
+        }
+        fastConnectionHandler.removeCallbacksAndMessages(null);
+        fastConnection = fast;
+        final int priority;
+        if (fast) {
+            priority = BluetoothGatt.CONNECTION_PRIORITY_HIGH;
+            fastConnectionHandler.postDelayed(() -> setFastConnection(false), MAX_FAST_CONNECTION_MILLIS);
+        } else if (GBApplication.getDevicePrefs(device).getConnectionPriorityLowPower()) {
+            priority = BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER;
+        } else {
+            priority = BluetoothGatt.CONNECTION_PRIORITY_BALANCED;
+        }
+        final TransactionBuilder builder = commsSupport.createTransactionBuilder(fast ? "fast connection" : "normal connection");
+        builder.requestConnectionPriority(priority);
+        builder.queue();
+    }
 
     XiaomiSupport getXiaomiSupport() {
         return mXiaomiSupport;
@@ -207,6 +241,7 @@ public class XiaomiBleSupport extends XiaomiConnectionSupport {
 
     @Override
     public void dispose() {
+        fastConnectionHandler.removeCallbacksAndMessages(null);
         commsSupport.dispose();
         if (bleProtocol != null) {
             bleProtocol.dispose();

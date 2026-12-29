@@ -676,6 +676,13 @@ public abstract class XiaomiCoordinator extends AbstractBLEDeviceCoordinator {
                 R.xml.devicesettings_keep_activity_data_on_device
         );
 
+        if (supportsFetchingFilesTogether()) {
+            deviceSpecificSettings.addSubScreen(
+                    DeviceSpecificSettingsScreen.DEVELOPER,
+                    R.xml.devicesettings_xiaomi_fetch_files_together
+            );
+        }
+
         return deviceSpecificSettings;
     }
 
@@ -804,5 +811,10 @@ public abstract class XiaomiCoordinator extends AbstractBLEDeviceCoordinator {
      */
     public boolean supportsAlarms() {
         return true;
+    }
+
+    /** Whether the device can be asked for several activity files at once. This is much faster. */
+    public boolean supportsFetchingFilesTogether() {
+        return false;
     }
 }

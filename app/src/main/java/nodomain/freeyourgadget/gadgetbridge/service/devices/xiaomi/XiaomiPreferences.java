@@ -62,6 +62,8 @@ public final class XiaomiPreferences {
     public static final String FEAT_WIDGETS = "feat_widgets";
     public static final String FEAT_MULTIPLE_WEATHER_LOCATIONS = "feat_multiple_weather_locations";
 
+    public static final String PREF_FETCH_FILES_TOGETHER = "xiaomi_fetch_files_together";
+
     private XiaomiPreferences() {
         // util class
     }
@@ -95,5 +97,11 @@ public final class XiaomiPreferences {
     public static boolean keepActivityDataOnDevice(final GBDevice gbDevice) {
         final Prefs prefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()));
         return prefs.getBoolean("keep_activity_data_on_device", false);
+    }
+
+    /** Whether to ask for several activity files at once, instead of waiting for each one before asking for the next. */
+    public static boolean fetchFilesTogether(final GBDevice gbDevice) {
+        final Prefs prefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()));
+        return prefs.getBoolean(PREF_FETCH_FILES_TOGETHER, true);
     }
 }

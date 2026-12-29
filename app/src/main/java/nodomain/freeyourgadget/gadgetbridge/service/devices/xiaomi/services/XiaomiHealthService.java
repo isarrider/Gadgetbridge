@@ -1009,6 +1009,10 @@ public class XiaomiHealthService extends AbstractXiaomiService {
     public void onFetchRecordedData(final int dataTypes) {
         LOG.debug("Fetch recorded data: {}", String.format("0x%08X", dataTypes));
 
+        if (activityFetcher.usesFasterTransfers()) {
+            // First, so that the lists of the files are fast too
+            getSupport().setFastConnection(true);
+        }
         fetchRecordedDataToday();
     }
 
@@ -1037,14 +1041,22 @@ public class XiaomiHealthService extends AbstractXiaomiService {
     }
 
     public void requestRecordedData(final XiaomiActivityFileId fileId) {
+        requestRecordedData(List.of(fileId));
+    }
+
+    /** Asks for several files at once. The device sends them one after the other, in its own order. */
+    public void requestRecordedData(final List<XiaomiActivityFileId> fileIds) {
+        final ByteString.Output ids = ByteString.newOutput();
+        for (final XiaomiActivityFileId fileId : fileIds) {
+            final byte[] id = fileId.toBytes();
+            ids.write(id, 0, id.length);
+        }
         getSupport().sendCommand(
                 "request recorded data",
                 XiaomiProto.Command.newBuilder()
                         .setType(COMMAND_TYPE)
                         .setSubtype(CMD_ACTIVITY_FETCH_REQUEST)
-                        .setHealth(Health.newBuilder().setActivityRequestFileIds(
-                                ByteString.copyFrom(fileId.toBytes())
-                        ))
+                        .setHealth(Health.newBuilder().setActivityRequestFileIds(ids.toByteString()))
                         .build()
         );
     }
