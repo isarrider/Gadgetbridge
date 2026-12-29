@@ -1669,6 +1669,39 @@ public class WorkoutDetailsParserTest {
         assertEquals(ActivityTrack.SegmentIntensity.REST, track.getSegmentInfos().get(1).getIntensity());
     }
 
+    /** Two segments with a pause between them. The values are made up. */
+    @Test
+    public void testJumpRopeV5() {
+        final byte[] bytes = buildRaw("C0 C0 00",
+                "03 00 00 00 9C A0 F8 6A FF 04 00 00 00",
+                "00 00 00",
+                "64 78 00",
+                "66 2C 01",
+                "02 00 00 00 A9 A0 F8 6A FF 04 00 00 00",
+                "68 00 00",
+                "67 00 00");
+        final XiaomiActivityFileId fileId = makeFileId(SUBTYPE_JUMP_ROPING, 5);
+
+        final List<WorkoutDetailRecord> records = WorkoutDetailsParser.parseBytes(fileId, bytes);
+        assertNotNull(records);
+        assertEquals(5, records.size());
+        assertEquals(0, records.get(0).hr);
+        assertEquals(100, records.get(1).hr);
+        assertEquals(120, records.get(1).cadence.intValue());
+        // More than one byte
+        assertEquals(300, records.get(2).cadence.intValue());
+        assertEquals(0, records.get(3).cadence.intValue());
+        // One record per second, and the second segment has its own start
+        assertEquals(records.get(0).ts + 2, records.get(2).ts);
+        assertEquals(records.get(0).ts + 13, records.get(3).ts);
+
+        // A pause is not a rest between two sets
+        final ActivityTrack track = new WorkoutDetailsParser().getActivityTrack(fileId, bytes);
+        assertNotNull(track);
+        assertEquals(1, track.getSegments().size());
+        assertEquals(5, track.getSegments().get(0).size());
+    }
+
     // ---- pool swimming v3 (subtype 0x09, new format with lap/rest blocks) ----
 
     /**
