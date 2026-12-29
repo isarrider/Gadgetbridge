@@ -39,6 +39,7 @@ Each change has its own branch, based on the official `master`.
 | Signal strength of each transfer in the log | `xiaomi-signal-strength` | Stays in this fork. Works on two bands. |
 | Signal strength in the device details and in a chart | `signal-strength-chart` | Needs a test |
 | Recording a workout in the Band test | `band-test-workout` | Stays in this fork. Needs a test. |
+| Alarms in the Band test without questions, brisk walks as an automatic check | `alarm-check-automatic`, `walk-check` | Stay in this fork. Need a test. |
 | A separate profile for each band | `user-profile-for-each-band`, `user-profile-year`, for the official project `user-profile-year-official` | Works on two bands. Submitted as [#7783](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7783) |
 | Curves of jump rope workouts | `xiaomi-jump-rope-v5` (also for the official project) | Works |
 | Pulse curve of freestyle workouts | `xiaomi-freestyle-v3-heart-rate` (also for the official project) | Works |
@@ -213,11 +214,11 @@ doesn't change them, and doesn't count what they send.
 
 | Part | What it does | Time |
 |---|---|---|
-| 1. Alarms | Sets the first and the last alarm, lets one ring, and deletes both | 5 min |
+| 1. Alarms | Sets the first and the last alarm, turns one off and on, changes its time and days, and deletes both. After each step, it reads the alarms back from the band. The only question is if the band rang. | 3 min |
 | 2. Time right after connecting | Connects 3 times after a break of a minute, each time with a wrong time on purpose | 6 min |
 | 3. Heart rate and SpO₂ during sleep | Counts the values of the last night | 1 min |
 | 4. Active minutes and calories | Compares the app with the band | 1 min |
-| 4. Brisk walk | 5 minutes of walking, then compares again. Not chosen by default. | 6 min |
+| 4. Brisk walk | 5 minutes of walking, then compares again. Not chosen by default, since the check `walks` below does nearly the same without a test. | 6 min |
 | 5. Heart rate measured by hand | Compares the app with the band | 2 min |
 | 6. Event log | Transfers twice, and checks if newer events come | 1 min |
 | 7. Sleep on the band | Sends the last night, and asks if the band shows it | 2 min |
@@ -370,6 +371,7 @@ written to the log after each transfer, so a single log is enough. All of these 
 | `lost connections` | How long the band was connected, how often this ended, and why | Nothing |
 | `data` | If minutes are missing, and if the steps fit the total of the band | Nothing |
 | `intensity` | Steps and pulse for each level of the intensity, to find out what 4 and 5 mean. The pulse is only the difference to level 0. | Some sport |
+| `walks` | If brisk walks count as active minutes. A walk is brisk with at least 100 steps in each of at least 5 minutes in a row. | A brisk walk, at any time |
 | `first commands` | How often the band ignores the first commands, and when it answers | Nothing |
 
 The lines contain numbers, times and alarms, but no health values, names or addresses. The rest of the log does, so
