@@ -170,6 +170,10 @@ public class XiaomiBandChecks {
                     data.length, GB.hexdump(Arrays.copyOfRange(data, Math.min(8, data.length), Math.min(16, data.length))),
                     success ? "could be read" : "could not be read"
             ));
+            XiaomiBandFeatureTest.onWorkoutFile(
+                    deviceSupplier.get().getAddress(), fileId.getTimestamp().getTime(), fileId.getSubtypeCode(),
+                    fileId.getDetailTypeCode(), fileId.getVersion(), data.length, success
+            );
         }
     }
 

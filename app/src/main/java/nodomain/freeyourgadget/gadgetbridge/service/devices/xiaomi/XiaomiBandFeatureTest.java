@@ -55,6 +55,7 @@ public final class XiaomiBandFeatureTest {
         EVENT_LOG(6, "Event log", "1 min", true),
         SLEEP_ON_BAND(7, "Sleep on the band", "2 min, needs a night with the band", true),
         WALK(4, "Brisk walk", "6 min, outside is best", false),
+        WORKOUT(8, "Record a workout", "3 min for each sport", true),
         ALARMS(1, "Alarms", "5 min, the band rings once", true),
         TIME(2, "Time right after connecting", "6 min", true);
 
@@ -235,6 +236,9 @@ public final class XiaomiBandFeatureTest {
     private int eventLogEvents = 0;
     private long eventLogLatest = 0;
 
+    /// What arrived of the workouts since the last call of takeWorkoutFiles
+    private final List<WorkoutFile> workoutFiles = new ArrayList<>();
+
     private volatile int clockOffsetMinutes = 0;
 
     private final List<String> report = new ArrayList<>();
@@ -310,6 +314,20 @@ public final class XiaomiBandFeatureTest {
                 test.eventLogs++;
                 test.eventLogEvents += events;
                 test.eventLogLatest = Math.max(test.eventLogLatest, latest);
+            }
+        }
+    }
+
+    /**
+     * @param detail  0 for the values over time, 1 for the summary, 2 for the GPS track
+     * @param success whether the app could read it
+     */
+    static void onWorkoutFile(final String address, final long startMillis, final int sport, final int detail,
+                              final int version, final int bytes, final boolean success) {
+        final XiaomiBandFeatureTest test = getRunning(address);
+        if (test != null) {
+            synchronized (test) {
+                test.workoutFiles.add(new WorkoutFile(startMillis, sport, detail, version, bytes, success));
             }
         }
     }
@@ -441,6 +459,7 @@ public final class XiaomiBandFeatureTest {
                     case EVENT_LOG -> testEventLog(firstEventLog);
                     case SLEEP_ON_BAND -> testSleepOnBand();
                     case WALK -> testWalk();
+                    case WORKOUT -> testWorkouts();
                     case ALARMS -> testAlarms();
                     case TIME -> testTime();
                 }
@@ -564,6 +583,93 @@ public final class XiaomiBandFeatureTest {
                 + (minutes == 0 ? "no minutes arrived" : String.join(", ", levels)));
         check(part, active > 0, "The walk counts as " + active + " active minutes", "The walk doesn't count as active");
         testDay(part);
+    }
+
+    // 8
+
+    private record WorkoutFile(long startMillis, int sport, int detail, int version, int bytes, boolean success) {
+        private static final int VALUES = 0;
+        private static final int SUMMARY = 1;
+        private static final int GPS = 2;
+
+        /** Without GPS, the band sends a track that has no points. */
+        boolean isEmptyTrack() {
+            return detail == GPS && bytes <= 16;
+        }
+
+        @NonNull
+        @Override
+        public String toString() {
+            final String name = switch (detail) {
+                case VALUES -> "values over time";
+                case SUMMARY -> "summary";
+                case GPS -> "GPS track";
+                default -> "file " + detail;
+            };
+            return name + " v" + version + " (" + bytes + " bytes)";
+        }
+    }
+
+    private synchronized List<WorkoutFile> takeWorkoutFiles() {
+        final List<WorkoutFile> files = new ArrayList<>(workoutFiles);
+        workoutFiles.clear();
+        return files;
+    }
+
+    private void testWorkouts() throws InterruptedException, PartEndedException {
+        final Part part = Part.WORKOUT;
+        boolean another = true;
+        while (another) {
+            final long start = System.currentTimeMillis();
+            if (ui.ask(part.title, "On the band, start any workout and move for at least 2 minutes. The most useful are sports "
+                    + "that you have not recorded yet, such as running, walking or cycling.\n\n"
+                    + "End it on the band, so that it is saved. Then tap Done.", "Done", "Skip") != 0) {
+                throw new PartEndedException("skipped");
+            }
+            if (!ensureConnected()) {
+                throw new PartEndedException("the band did not connect again");
+            }
+            takeWorkoutFiles();
+            syncOrEnd();
+            checkWorkouts(part, start);
+            another = ui.ask(part.title, "Do you want to record another sport?", "No", "Yes") == 1;
+        }
+    }
+
+    private void checkWorkouts(final Part part, final long since) {
+        final Map<Long, List<WorkoutFile>> workouts = new TreeMap<>();
+        for (final WorkoutFile file : takeWorkoutFiles()) {
+            // Up to a minute earlier, since the band may round the time
+            if (file.startMillis >= since - 60_000) {
+                workouts.computeIfAbsent(file.startMillis, key -> new ArrayList<>()).add(file);
+            }
+        }
+        if (workouts.isEmpty()) {
+            check(part, false, "", "The workout did not arrive. The band doesn't save very short ones.");
+        }
+        for (final Map.Entry<Long, List<WorkoutFile>> workout : workouts.entrySet()) {
+            final List<String> read = new ArrayList<>();
+            final List<String> problems = new ArrayList<>();
+            boolean hasSummary = false;
+            boolean hasValues = false;
+            for (final WorkoutFile file : workout.getValue()) {
+                hasSummary |= file.detail == WorkoutFile.SUMMARY;
+                hasValues |= file.detail == WorkoutFile.VALUES;
+                if (file.success) {
+                    read.add(file.toString());
+                } else if (!file.isEmptyTrack()) {
+                    problems.add("could not read the " + file);
+                }
+            }
+            if (!hasSummary) {
+                problems.add("no summary");
+            }
+            if (!hasValues) {
+                problems.add("no values over time");
+            }
+            final String name = "Workout at " + clock(workout.getKey()) + ", sport " + workout.getValue().get(0).sport + ": ";
+            check(part, problems.isEmpty(), name + "could read " + String.join(", ", read), name + String.join(", ", problems));
+        }
     }
 
     // 5
