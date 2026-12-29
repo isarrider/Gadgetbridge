@@ -701,6 +701,11 @@ public abstract class XiaomiCoordinator extends AbstractBLEDeviceCoordinator {
         }
         deviceSpecificSettings.addRootScreen(R.xml.devicesettings_phone_silent_mode);
 
+        if (supportsFetchingFilesTogether()) {
+            // It is only measured during the faster transfers
+            deviceSpecificSettings.addRootScreen(R.xml.devicesettings_signal_strength);
+        }
+
         //
         // Developer
         //

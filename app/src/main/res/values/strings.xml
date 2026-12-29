@@ -942,6 +942,21 @@
     <!-- Example: 124 kB, files: 46, days: 9 -->
     <string name="transfer_stored">%1$s, files: %2$d, days: %3$d</string>
     <string name="transfer_stored_at_least">at least %1$s, files: %2$d, days: %3$d</string>
+    <string name="signal_strength_title">"Signal strength: "</string>
+    <!-- Example: -58 dBm (good), 2026-12-22 15:25:03 -->
+    <string name="signal_strength_value">%1$d dBm (%2$s), %3$s</string>
+    <string name="signal_strength_good">good</string>
+    <string name="signal_strength_medium">medium</string>
+    <string name="signal_strength_weak">weak</string>
+    <string name="signal_strength_activity_title">Signal strength</string>
+    <string name="signal_strength_summary">Chart of the last transfers</string>
+    <string name="signal_strength_empty">There are no values yet. They come with the next transfer of activity data.</string>
+    <string name="signal_strength_chart_signal">Signal (dBm)</string>
+    <string name="signal_strength_chart_speed">Speed (kbit/s)</string>
+    <!-- Example: -58 dBm (-63 to -55) -->
+    <string name="signal_strength_chart_signal_value">%1$d dBm (%2$d to %3$d)</string>
+    <string name="signal_strength_chart_speed_value">%1$d kbit/s</string>
+    <string name="signal_strength_explanation">This is how strong the phone receives the device during a transfer. Closer to 0 is better: from -70 dBm it is good, below -85 dBm it is weak. Small transfers are always slower, whatever the signal is.</string>
     <string name="busy_task_fetch_glucose_data">Fetching glucose data</string>
     <string name="busy_task_fetch_blood_pressure_data">Fetching blood pressure data</string>
     <string name="busy_task_fetch_sports_summaries">Fetching sports summaries</string>
