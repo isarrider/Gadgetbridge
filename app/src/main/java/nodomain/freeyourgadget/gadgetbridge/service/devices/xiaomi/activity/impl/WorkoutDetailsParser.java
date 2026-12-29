@@ -64,6 +64,7 @@ public class WorkoutDetailsParser extends XiaomiActivityParser {
     private static final int CADENCE_WINDOW = 10;
 
     private static final byte[] FREESTYLE_V3_BITMAP = {(byte) 0xFF, (byte) 0xBB};
+    private static final byte[] FREESTYLE_V3_HR_BITMAP = {(byte) 0xC0, 0};
     private static final byte[] OUTDOOR_CYCLING_BITMAP = {(byte) 0xDF, (byte) 0xCF, (byte) 0xFB};
     private static final byte[] ELLIPTICAL_V3_BITMAP = {(byte) 0xFF, (byte) 0xFF};
     private static final byte[] ROWING_V4_BITMAP = {(byte) 0xFF, (byte) 0xFF};
@@ -598,6 +599,18 @@ public class WorkoutDetailsParser extends XiaomiActivityParser {
                     tsPosition = 4;
                     nrPosition = 0;
                     layoutCode = 103; // synthetic: v3-freestyle record shape
+                } else if (fileId.getSubtype() == XiaomiActivityFileId.Subtype.SPORTS_FREESTYLE
+                        && hasSameFieldGroups(bytes, FREESTYLE_V3_HR_BITMAP)) {
+                    // SPORTS_FREESTYLE v3 (Smart Band 9 Active): signature C0 00, so only the heart rate is there.
+                    //   9-byte segment header as above, then 1 byte for each second, decoded in case 117.
+                    //   Checked against the paired summaries of two workouts: the records tile the file exactly
+                    //   and are as many as the active seconds, and HR min / avg / max match.
+                    expectedSignature = Arrays.copyOfRange(bytes, 8, 8 + FREESTYLE_V3_HR_BITMAP.length);
+                    segmentHeaderSize = 9;
+                    recordSize = 1;
+                    tsPosition = 4;
+                    nrPosition = 0;
+                    layoutCode = 117; // synthetic: freestyle-v3 record with only the heart rate
                 } else if (matchesBitmap(fileId, bytes, XiaomiActivityFileId.Subtype.SPORTS_OUTDOOR_CYCLING, OUTDOOR_CYCLING_BITMAP)) {
                     // SPORTS_OUTDOOR_CYCLING (subtype 0x17) v3: signature DF CF FB.
                     //   17-byte segment header:
@@ -1099,6 +1112,10 @@ public class WorkoutDetailsParser extends XiaomiActivityParser {
                         buf.getInt();                    // reserved (4 bytes)
                         buf.getShort();                  // reserved (2 bytes)
                         buf.get();                       // reserved (1 byte)
+                        break;
+                    case 117:
+                        // SPORTS_FREESTYLE v3 with only the heart rate: 1-byte record, HR (bpm), 0 until it is known.
+                        r.hr = buf.get() & 0xFF;
                         break;
                     case 109:
                         // SPORTS_OUTDOOR_WALKING_V2 v9: 25-byte record sharing its first two
