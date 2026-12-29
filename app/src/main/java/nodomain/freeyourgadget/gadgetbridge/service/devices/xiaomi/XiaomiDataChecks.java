@@ -111,6 +111,7 @@ final class XiaomiDataChecks {
             }
             consumer.accept(XiaomiBandChecks.INTENSITY, "last " + DAYS + " days: ", describeLevels(minutes));
             consumer.accept(XiaomiBandChecks.WALKS, "last " + DAYS + " days: ", describeWalks(minutes));
+            XiaomiTestRules.onData(device, countMissing(minutes), getWorstStepDifference(minutes, summaries), findWalks(minutes));
         } catch (final Exception e) {
             LOG.error("Failed to check the data", e);
         }
@@ -118,6 +119,42 @@ final class XiaomiDataChecks {
 
     interface Consumer {
         void accept(String check, String start, String rest);
+    }
+
+    static int countMissing(final List<XiaomiActivitySample> minutes) {
+        return (minutes.get(minutes.size() - 1).getTimestamp() - minutes.get(0).getTimestamp()) / 60 + 1 - minutes.size();
+    }
+
+    /** @return the largest difference as a part of the steps of the day, or null if no day can be compared */
+    @Nullable
+    static Double getWorstStepDifference(final List<XiaomiActivitySample> minutes, final List<XiaomiDailySummarySample> summaries) {
+        Double worst = null;
+        for (final XiaomiDailySummarySample summary : summaries) {
+            final int end = (int) (summary.getTimestamp() / 1000);
+            final int start = (int) (DateTimeUtils.dayStart(new Date((end - SUMMARY_DELAY_SECONDS) * 1000L)).getTime() / 1000);
+            final Integer sum = sumSteps(minutes, start, end, summary.getSteps());
+            if (sum != null) {
+                // The last minute is not over yet, which matters only if there are few steps
+                final int difference = Math.max(0, Math.abs(sum - summary.getSteps()) - 20);
+                worst = Math.max(worst == null ? 0 : worst, (double) difference / summary.getSteps());
+            }
+        }
+        return worst;
+    }
+
+    /** @return null if the minutes don't begin at the start of the day, or if the band did not count */
+    @Nullable
+    private static Integer sumSteps(final List<XiaomiActivitySample> minutes, final int from, final int to, @Nullable final Integer total) {
+        if (total == null || total <= 0 || minutes.isEmpty() || minutes.get(0).getTimestamp() > from) {
+            return null;
+        }
+        int sum = 0;
+        for (final XiaomiActivitySample minute : minutes) {
+            if (minute.getTimestamp() >= from && minute.getTimestamp() < to) {
+                sum += Math.max(0, minute.getSteps());
+            }
+        }
+        return sum;
     }
 
     /** The band has a value for each minute in which it is on, also if nobody wears it. So a gap means that it was off, or a bug. */
@@ -149,14 +186,9 @@ final class XiaomiDataChecks {
     /** @return null if the minutes don't begin at the start of the day, or if the band did not count */
     @Nullable
     static String describeSteps(final List<XiaomiActivitySample> minutes, final int from, final int to, @Nullable final Integer total) {
-        if (total == null || total <= 0 || minutes.isEmpty() || minutes.get(0).getTimestamp() > from) {
+        final Integer sum = sumSteps(minutes, from, to, total);
+        if (sum == null) {
             return null;
-        }
-        int sum = 0;
-        for (final XiaomiActivitySample minute : minutes) {
-            if (minute.getTimestamp() >= from && minute.getTimestamp() < to) {
-                sum += Math.max(0, minute.getSteps());
-            }
         }
         return String.format(
                 Locale.ROOT, "the minutes have %+d compared with the total of the band at %s (%+.1f %%)",
@@ -197,7 +229,7 @@ final class XiaomiDataChecks {
      * Finds brisk walks by their steps, and counts how many of their minutes are active. The first minute often isn't, since
      * the pulse has to rise first.
      */
-    static String describeWalks(final List<XiaomiActivitySample> minutes) {
+    static List<Walk> findWalks(final List<XiaomiActivitySample> minutes) {
         final List<List<XiaomiActivitySample>> walks = new ArrayList<>();
         List<XiaomiActivitySample> walk = new ArrayList<>();
         for (final XiaomiActivitySample minute : minutes) {
@@ -213,6 +245,25 @@ final class XiaomiDataChecks {
                 }
             }
         }
+        final List<Walk> result = new ArrayList<>();
+        for (final List<XiaomiActivitySample> found : walks) {
+            int active = 0;
+            for (final XiaomiActivitySample minute : found) {
+                active += minute.getRawIntensity() >= ACTIVE_LEVEL * LEVEL_STEP ? 1 : 0;
+            }
+            result.add(new Walk(found.get(0).getTimestamp(), found.size(), active));
+        }
+        return result;
+    }
+
+    record Walk(int start, int minutes, int activeMinutes) {
+        boolean counts() {
+            return activeMinutes * 2 > minutes;
+        }
+    }
+
+    static String describeWalks(final List<XiaomiActivitySample> minutes) {
+        final List<Walk> walks = findWalks(minutes);
         if (walks.isEmpty()) {
             return "no brisk walk of " + WALK_MINUTES + " minutes yet";
         }
@@ -220,14 +271,10 @@ final class XiaomiDataChecks {
         int counted = 0;
         final List<String> latest = new ArrayList<>();
         for (int i = 0; i < walks.size(); i++) {
-            int active = 0;
-            for (final XiaomiActivitySample minute : walks.get(i)) {
-                active += minute.getRawIntensity() >= ACTIVE_LEVEL * LEVEL_STEP ? 1 : 0;
-            }
-            counted += active * 2 > walks.get(i).size() ? 1 : 0;
+            counted += walks.get(i).counts() ? 1 : 0;
             if (i >= walks.size() - MAX_WALKS) {
                 latest.add(String.format(
-                        Locale.ROOT, "%s with %d of %d minutes active", formatSeconds(walks.get(i).get(0).getTimestamp()), active, walks.get(i).size()
+                        Locale.ROOT, "%s with %d of %d minutes active", formatSeconds(walks.get(i).start), walks.get(i).activeMinutes, walks.get(i).minutes
                 ));
             }
         }

@@ -25,46 +25,60 @@ import androidx.annotation.NonNull;
 import org.junit.Test;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFeatureTest.Day;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFeatureTest.Night;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFeatureTest.Outcome;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFeatureTest.Part;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFeatureTest.TestAlarm;
 
-/** Runs the guided test with a simulated band and a simulated user, at 2000 times the speed. */
+/** Runs the tests with a simulated band and a simulated user, at 2000 times the speed. */
 public class XiaomiBandFeatureTestTest {
     private static final String ADDRESS = "00:11:22:33:44:55";
     private static final String OTHER_ADDRESS = "00:11:22:33:44:66";
-    private static final long NOW_SECONDS = System.currentTimeMillis() / 1000L;
 
     /** Does everything right, unless a test changes that. */
     private static class Simulation implements XiaomiBandFeatureTest.Ui, XiaomiBandFeatureTest.Band {
         final List<String> questions = new ArrayList<>();
+        final List<Integer> steps = new ArrayList<>();
+        List<TestAlarm> alarms = new ArrayList<>();
+        List<TestAlarm> left = List.of();
+        Night night = new Night(System.currentTimeMillis() - 9 * 3_600_000L, System.currentTimeMillis() - 3_600_000L, 400, 30, true);
         boolean connected = true;
-        boolean alarmsWork = true;
-        boolean firstCommandsAnswered = true;
-        boolean newEvents = true;
+        boolean bandTakesAlarms = true;
+        boolean rings = true;
+        /** How many requests for the alarms the band answers before the connection ends */
+        int answers = 1000;
+        String stopAt = null;
+        Integer stepsOnBand = 5000;
+        Integer activeOnBand = 21;
         boolean sendSleep = false;
         boolean sleepShown = false;
-        boolean answersToSync = true;
-        boolean otherBand = false;
-        boolean bandTakesAlarms = true;
-        boolean workoutArrives = true;
-        boolean workoutValuesReadable = true;
-        int moreWorkouts = 0;
-        String stopAt = null;
-        int clockOffset = 0;
-        int syncs = 0;
-        Night night = new Night(System.currentTimeMillis() - 9 * 3_600_000L, System.currentTimeMillis() - 3_600_000L, 400, 30, true);
-        List<TestAlarm> alarms = new ArrayList<>();
+        boolean showsSleep = true;
+        int sent = 0;
+        XiaomiBandFeatureTest test;
 
         Simulation() {
             for (int i = 0; i < 10; i++) {
-                alarms.add(new TestAlarm(i, 6, 30, i == 4, i != 4, i == 4 ? 31 : 0, false));
+                alarms.add(new TestAlarm(i, 6, 30, i == 0, i > 1, i == 0 ? 31 : 0, false));
+            }
+        }
+
+        Outcome run(final Part part) {
+            test = new XiaomiBandFeatureTest(this, this, part, 2000);
+            test.run();
+            assertFalse(XiaomiBandFeatureTest.isRunning());
+            return test.getOutcome();
+        }
+
+        /** The two of the user must never change, and nothing of the test may stay. */
+        void assertOwnAlarms() {
+            assertEquals(10, alarms.size());
+            assertTrue(alarms.get(0).enabled && alarms.get(0).hour == 6 && alarms.get(0).repetition == 31);
+            assertTrue(!alarms.get(1).enabled && !alarms.get(1).unused && alarms.get(1).hour == 6);
+            for (final TestAlarm alarm : alarms.subList(2, 10)) {
+                assertTrue(alarm.unused);
             }
         }
 
@@ -73,35 +87,32 @@ public class XiaomiBandFeatureTestTest {
         }
 
         @Override
+        public void step(final int index) {
+            steps.add(index);
+        }
+
+        @Override
         public int ask(final String title, final String message, final String... buttons) throws InterruptedException {
-            questions.add(message);
-            if (stopAt != null && message.contains(stopAt)) {
-                stopAt = null;
+            questions.add(title);
+            if (stopAt != null && title.contains(stopAt)) {
                 throw new InterruptedException();
             }
-            if (message.contains("before the app sends it")) {
+            if (title.contains("ring")) {
+                return rings ? 0 : 1;
+            }
+            if (title.contains("about")) {
+                return showsSleep && sent > 0 ? 0 : 1;
+            }
+            if (title.contains("show the last night now?")) {
                 return sleepShown ? 0 : 1;
             }
-            if (message.contains("Does it show the last night, about")) {
-                sleepShown = true;
-            }
-            if (message.contains("another sport")) {
-                return moreWorkouts-- > 0 ? 1 : 0;
-            }
-            if (message.contains("Do you want to keep")) {
-                return 1;
-            }
-            return 0;
+            return 1;
         }
 
         @Override
         public Integer askNumber(final String title, final String message) {
-            return switch (title) {
-                case "Active minutes" -> 21;
-                case "Calories" -> 1200;
-                case "Steps" -> 5000;
-                default -> 72;
-            };
+            questions.add(title);
+            return title.contains("steps") ? stepsOnBand : activeOnBand;
         }
 
         @NonNull
@@ -110,58 +121,17 @@ public class XiaomiBandFeatureTestTest {
             return ADDRESS;
         }
 
-        /** Another band that does everything at the same time, and answers to everything. */
-        private void actAsOtherBand() {
-            if (!otherBand) {
-                return;
-            }
-            // It must always get the right time
-            assertEquals(0, XiaomiBandFeatureTest.getClockOffsetMinutes(OTHER_ADDRESS));
-            XiaomiBandFeatureTest.onLogin(OTHER_ADDRESS);
-            XiaomiBandFeatureTest.onCommandReceived(OTHER_ADDRESS, 8, 1);
-            XiaomiBandFeatureTest.onCommandReceived(OTHER_ADDRESS, 8, 8);
-            XiaomiBandFeatureTest.onCommandReceived(OTHER_ADDRESS, 2, 1);
-            XiaomiBandFeatureTest.onCommandReceived(OTHER_ADDRESS, 17, 0);
-            XiaomiBandFeatureTest.onCommandSent(OTHER_ADDRESS, 8, 41);
-            XiaomiBandFeatureTest.onWorkoutFile(OTHER_ADDRESS, System.currentTimeMillis(), 1, 1, 5, 100, false);
-            XiaomiBandFeatureTest.onEventLog(OTHER_ADDRESS, 10, NOW_SECONDS + 100);
-        }
-
         @Override
         public void connect() {
-            connected = true;
-            actAsOtherBand();
-            clockOffset = XiaomiBandFeatureTest.getClockOffsetMinutes(ADDRESS);
-            XiaomiBandFeatureTest.onLogin(ADDRESS);
-            if (firstCommandsAnswered) {
-                XiaomiBandFeatureTest.onCommandReceived(ADDRESS, 8, 8);
-            }
-            XiaomiBandFeatureTest.onCommandReceived(ADDRESS, 2, 1);
-        }
-
-        @Override
-        public void disconnect() {
-            connected = false;
         }
 
         @Override
         public void sync() {
-            syncs++;
-            actAsOtherBand();
-            if (!answersToSync) {
-                return;
-            }
+            // Another band must not count
+            XiaomiBandFeatureTest.onCommandSent(OTHER_ADDRESS, 8, 41);
             XiaomiBandFeatureTest.onCommandReceived(ADDRESS, 8, 1);
-            // One from yesterday, which must not count
-            XiaomiBandFeatureTest.onWorkoutFile(ADDRESS, System.currentTimeMillis() - 86_400_000L, 8, 1, 5, 100, false);
-            if (workoutArrives) {
-                final long start = System.currentTimeMillis();
-                XiaomiBandFeatureTest.onWorkoutFile(ADDRESS, start, 14, 1, 5, 100, true);
-                XiaomiBandFeatureTest.onWorkoutFile(ADDRESS, start, 14, 0, 5, 400, workoutValuesReadable);
-                XiaomiBandFeatureTest.onWorkoutFile(ADDRESS, start, 14, 2, 1, 13, false);
-            }
-            XiaomiBandFeatureTest.onEventLog(ADDRESS, 115, newEvents ? NOW_SECONDS + syncs : 1_700_000_000L);
             if (sendSleep) {
+                sent++;
                 XiaomiBandFeatureTest.onCommandSent(ADDRESS, 8, 41);
             }
         }
@@ -176,11 +146,6 @@ public class XiaomiBandFeatureTestTest {
             return false;
         }
 
-        @Override
-        public int getAlarmSlots() {
-            return alarmsWork ? 10 : 0;
-        }
-
         @NonNull
         @Override
         public List<TestAlarm> getAlarms() {
@@ -188,15 +153,20 @@ public class XiaomiBandFeatureTestTest {
         }
 
         @Override
-        public void setAlarms(final List<TestAlarm> alarms) {
-            if (bandTakesAlarms) {
-                this.alarms = new ArrayList<>(alarms);
+        public void setAlarms(final List<TestAlarm> wanted) {
+            if (bandTakesAlarms && answers > 0) {
+                for (final TestAlarm alarm : wanted) {
+                    alarms.set(alarm.position, alarm);
+                }
             }
         }
 
         @Override
         public void requestAlarms() {
-            XiaomiBandFeatureTest.onCommandReceived(ADDRESS, 17, 0);
+            XiaomiBandFeatureTest.onCommandReceived(OTHER_ADDRESS, 17, 0);
+            if (answers-- > 0) {
+                XiaomiBandFeatureTest.onCommandReceived(ADDRESS, 17, 0);
+            }
         }
 
         @Override
@@ -207,18 +177,7 @@ public class XiaomiBandFeatureTestTest {
         @NonNull
         @Override
         public Day getToday() {
-            return new Day(20, 4990, 300);
-        }
-
-        @Override
-        public Integer getHandMeasuredHeartRate(final long sinceMillis) {
-            return 72;
-        }
-
-        @NonNull
-        @Override
-        public Map<Integer, Integer> getIntensities(final long fromMillis, final long toMillis) {
-            return Map.of(20, 1, 60, 5);
+            return new Day(20, 4990);
         }
 
         @Override
@@ -231,159 +190,141 @@ public class XiaomiBandFeatureTestTest {
             sendSleep = enabled;
         }
 
-        String run(final Set<Part> parts) {
-            return new XiaomiBandFeatureTest(this, this, parts, 2000).run();
+        @NonNull
+        @Override
+        public List<TestAlarm> getLeftAlarms() {
+            return left;
         }
 
-        void assertRestored() {
-            assertEquals(10, alarms.size());
-            for (final TestAlarm alarm : alarms) {
-                assertEquals(alarm.position == 4, alarm.enabled);
-                assertEquals(6, alarm.hour);
-                assertEquals(alarm.position == 4 ? 31 : 0, alarm.repetition);
-            }
-            assertEquals(0, clockOffset);
-            assertFalse(sendSleep);
+        @Override
+        public void setLeftAlarms(final List<TestAlarm> alarms) {
+            left = alarms;
         }
-    }
-
-    @Test
-    public void everythingWorks() {
-        final Simulation simulation = new Simulation();
-        final String result = simulation.run(EnumSet.allOf(Part.class));
-        assertTrue(result, result.startsWith("No problems found"));
-        assertFalse(result, result.contains("✗"));
-        for (int number = 1; number <= 8; number++) {
-            assertTrue(result, result.contains("\n" + number + " ✓"));
-        }
-        simulation.assertRestored();
-        // It must not go on after the test
-        assertEquals(0, XiaomiBandFeatureTest.getClockOffsetMinutes(ADDRESS));
-    }
-
-    @Test
-    public void onlyTheChosenParts() {
-        final Simulation simulation = new Simulation();
-        final String result = simulation.run(EnumSet.of(Part.HAND_MEASURED));
-        assertEquals("No problems found\n5 ✓ Heart rate measured by hand: app 72, band 72", result);
-        assertEquals(1, simulation.syncs);
-    }
-
-    @Test
-    public void findsProblems() {
-        final Simulation simulation = new Simulation();
-        simulation.alarmsWork = false;
-        simulation.firstCommandsAnswered = false;
-        simulation.newEvents = false;
-        final String result = simulation.run(EnumSet.of(Part.ALARMS, Part.EVENT_LOG, Part.TIME));
-        assertTrue(result, result.contains("1 ✗ The app offers 0 alarms instead of 10"));
-        assertTrue(result, result.contains("6 ✗ The band sent only the same old events again"));
-        assertTrue(result, result.contains("2 ✗ Connect 1: no answer to the first commands"));
-        simulation.assertRestored();
-    }
-
-    @Test
-    public void workouts() {
-        final Simulation simulation = new Simulation();
-        simulation.moreWorkouts = 1;
-        String result = simulation.run(EnumSet.of(Part.WORKOUT));
-        assertTrue(result, result.startsWith("No problems found"));
-        assertEquals(result, 3, result.split("sport 14: could read summary v5 \\(100 bytes\\), values over time v5 \\(400 bytes\\)", -1).length);
-        assertEquals(2, simulation.syncs);
-
-        simulation.workoutValuesReadable = false;
-        result = simulation.run(EnumSet.of(Part.WORKOUT));
-        assertTrue(result, result.contains("sport 14: could not read the values over time v5 (400 bytes)"));
-
-        simulation.workoutArrives = false;
-        result = simulation.run(EnumSet.of(Part.WORKOUT));
-        assertTrue(result, result.contains("8 ✗ The workout did not arrive"));
     }
 
     @Test
     public void alarmsNeedOnlyOneAnswer() {
         final Simulation simulation = new Simulation();
-        final String result = simulation.run(EnumSet.of(Part.ALARMS));
-        assertTrue(result, result.startsWith("No problems found"));
-        assertTrue(result, result.contains("1 ✓ The band has your own alarms again"));
+        assertEquals(Outcome.WORKED, simulation.run(Part.ALARMS));
         assertEquals(1, simulation.questions.size());
-        simulation.assertRestored();
+        assertEquals(List.of(0, 1, 2, 3, 4, 5), simulation.steps);
+        assertEquals(6, Part.ALARMS.steps.size());
+        assertTrue(simulation.left.isEmpty());
+        simulation.assertOwnAlarms();
+    }
+
+    @Test
+    public void alarmDoesNotRing() {
+        final Simulation simulation = new Simulation();
+        simulation.rings = false;
+        assertEquals(Outcome.PROBLEM, simulation.run(Part.ALARMS));
+        assertEquals("The band did not ring", simulation.test.getProblem());
+        simulation.assertOwnAlarms();
+    }
+
+    @Test
+    public void stoppingDeletesTheAlarms() {
+        final Simulation simulation = new Simulation();
+        simulation.stopAt = "ring";
+        assertEquals(Outcome.ENDED, simulation.run(Part.ALARMS));
+        simulation.assertOwnAlarms();
+        // It is not known if the band got it
+        assertFalse(simulation.left.isEmpty());
+    }
+
+    @Test
+    public void alarmsNeedFreeSlots() {
+        final Simulation simulation = new Simulation();
+        for (int i = 2; i < 9; i++) {
+            simulation.alarms.set(i, simulation.alarms.get(0));
+        }
+        assertEquals(Outcome.ENDED, simulation.run(Part.ALARMS));
+        assertEquals(Outcome.ENDED, simulation.run(Part.ALARMS));
+        assertTrue(simulation.questions.isEmpty());
+    }
+
+    @Test
+    public void alarmSlot() {
+        final Simulation simulation = new Simulation();
+        assertEquals(Outcome.WORKED, simulation.run(Part.ALARM_SLOT));
+        assertTrue(simulation.questions.isEmpty());
+        assertTrue(simulation.left.isEmpty());
+        simulation.assertOwnAlarms();
     }
 
     @Test
     public void bandDoesNotTakeAlarms() {
         final Simulation simulation = new Simulation();
         simulation.bandTakesAlarms = false;
-        final String result = simulation.run(EnumSet.of(Part.ALARMS));
-        assertTrue(result, result.contains("1 ✗ The band doesn't have the first and the last alarm"));
-        assertTrue(result, result.contains("1 ✗ The app can't turn it on again"));
+        assertEquals(Outcome.PROBLEM, simulation.run(Part.ALARM_SLOT));
+        assertTrue(simulation.test.getProblem(), simulation.test.getProblem().contains("The band doesn't have the alarm"));
     }
 
     @Test
-    public void withoutANight() {
+    public void alarmIsDeletedAfterTheNextConnection() {
+        for (int answers = 0; answers < 4; answers++) {
+            final Simulation simulation = new Simulation();
+            simulation.answers = answers;
+            assertEquals(Outcome.ENDED, simulation.run(Part.ALARM_SLOT));
+            assertFalse(simulation.left.isEmpty());
+
+            simulation.answers = 1000;
+            assertEquals(Outcome.WORKED, simulation.run(Part.ALARM_SLOT));
+            assertTrue(simulation.left.isEmpty());
+            simulation.assertOwnAlarms();
+        }
+    }
+
+    @Test
+    public void newAlarmOfTheUserIsNotDeleted() {
         final Simulation simulation = new Simulation();
+        simulation.left = List.of(new TestAlarm(5, 12, 0, true, false, 0, false));
+        simulation.alarms.set(5, new TestAlarm(5, 7, 15, true, false, 0, false));
+        assertEquals(Outcome.WORKED, simulation.run(Part.ALARM_SLOT));
+        assertTrue(simulation.alarms.get(5).enabled);
+        assertEquals(7, simulation.alarms.get(5).hour);
+    }
+
+    @Test
+    public void numbers() {
+        final Simulation simulation = new Simulation();
+        assertEquals(Outcome.WORKED, simulation.run(Part.DAY));
+
+        simulation.stepsOnBand = null;
+        assertEquals(Outcome.WORKED, simulation.run(Part.DAY));
+        simulation.activeOnBand = null;
+        assertEquals(Outcome.ENDED, simulation.run(Part.DAY));
+
+        simulation.stepsOnBand = 6000;
+        simulation.activeOnBand = 30;
+        assertEquals(Outcome.PROBLEM, simulation.run(Part.DAY));
+        // Without the numbers of the user, since it is logged
+        assertEquals("The band shows more steps than the app. The band shows 10 more active minutes than the app", simulation.test.getProblem());
+    }
+
+    @Test
+    public void sleepOnTheBand() {
+        final Simulation simulation = new Simulation();
+        assertEquals(Outcome.WORKED, simulation.run(Part.SLEEP_ON_BAND));
+        // The user did not want to keep it
+        assertFalse(simulation.sendSleep);
+
+        simulation.showsSleep = false;
+        assertEquals(Outcome.PROBLEM, simulation.run(Part.SLEEP_ON_BAND));
+
+        simulation.showsSleep = true;
+        simulation.sleepShown = true;
+        assertEquals(Outcome.ENDED, simulation.run(Part.SLEEP_ON_BAND));
+
         simulation.night = null;
-        final String result = simulation.run(EnumSet.of(Part.SLEEP_VITALS, Part.SLEEP_ON_BAND));
-        assertTrue(result, result.startsWith("No problems found"));
-        assertTrue(result, result.contains("3 • "));
-        assertTrue(result, result.contains("7 • "));
-        simulation.assertRestored();
+        assertEquals(Outcome.ENDED, simulation.run(Part.SLEEP_ON_BAND));
     }
 
     @Test
-    public void stoppingRestoresTheAlarms() {
+    public void noConnection() {
         final Simulation simulation = new Simulation();
-        simulation.stopAt = "Did the band ring";
-        final String result = simulation.run(EnumSet.of(Part.ALARMS, Part.TIME));
-        assertTrue(result, result.contains("✗ stopped"));
-        simulation.assertRestored();
-    }
-
-    @Test
-    public void stoppingRestoresTheTime() {
-        final Simulation simulation = new Simulation();
-        simulation.stopAt = "wrong time on purpose";
-        final String result = simulation.run(EnumSet.of(Part.TIME));
-        assertTrue(result, result.contains("✗ stopped"));
-        assertTrue(result, result.contains("2 ✓ The band has the right time again"));
-        simulation.assertRestored();
-    }
-
-    @Test
-    public void stoppingRestoresTheSleepSetting() {
-        final Simulation simulation = new Simulation();
-        simulation.stopAt = "has sent your sleep";
-        simulation.run(EnumSet.of(Part.SLEEP_ON_BAND));
-        simulation.assertRestored();
-    }
-
-    @Test
-    public void withAnotherBand() {
-        final Simulation simulation = new Simulation();
-        simulation.otherBand = true;
-        final String result = simulation.run(EnumSet.allOf(Part.class));
-        assertTrue(result, result.startsWith("No problems found"));
-        simulation.assertRestored();
-    }
-
-    @Test
-    public void anotherBandDoesNotHideProblems() {
-        final Simulation simulation = new Simulation();
-        simulation.otherBand = true;
-        simulation.firstCommandsAnswered = false;
-        simulation.newEvents = false;
-        final String result = simulation.run(EnumSet.of(Part.EVENT_LOG, Part.TIME));
-        assertTrue(result, result.contains("6 ✗ The band sent only the same old events again"));
-        assertTrue(result, result.contains("2 ✗ Connect 1: no answer to the first commands"));
-        simulation.assertRestored();
-    }
-
-    @Test
-    public void anotherBandDoesNotAnswerForThisOne() {
-        final Simulation simulation = new Simulation();
-        simulation.otherBand = true;
-        simulation.answersToSync = false;
-        final String result = simulation.run(EnumSet.of(Part.HAND_MEASURED));
-        assertTrue(result, result.contains("did not answer to the request for its data"));
+        simulation.connected = false;
+        assertEquals(Outcome.ENDED, simulation.run(Part.ALARMS));
+        simulation.assertOwnAlarms();
     }
 }

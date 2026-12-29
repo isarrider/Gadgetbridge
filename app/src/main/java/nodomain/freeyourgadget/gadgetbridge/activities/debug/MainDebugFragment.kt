@@ -1,20 +1,12 @@
 package nodomain.freeyourgadget.gadgetbridge.activities.debug
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.FileProvider
-import androidx.lifecycle.lifecycleScope
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.preference.Preference
 import androidx.preference.SwitchPreferenceCompat
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.Logging
 import nodomain.freeyourgadget.gadgetbridge.R
@@ -29,13 +21,10 @@ import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.DeviceType
 import nodomain.freeyourgadget.gadgetbridge.util.FileUtils
 import nodomain.freeyourgadget.gadgetbridge.util.GB
+import nodomain.freeyourgadget.gadgetbridge.util.LogFileSharer
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
-import java.io.File
 import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlin.Any
 import kotlin.String
 import kotlin.Suppress
@@ -48,12 +37,7 @@ class MainDebugFragment : AbstractDebugFragment() {
         selection?.let { createTestDevice(it.address, it.deviceType) }
     }
 
-    // With text/plain, some devices would append .txt to the name of the file
-    private val saveLogFile = registerForActivityResult(
-        ActivityResultContracts.CreateDocument("application/octet-stream")
-    ) { uri ->
-        uri?.let { saveLog(it) }
-    }
+    private val logFileSharer = LogFileSharer(this)
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.debug_preferences_main, rootKey)
@@ -66,15 +50,8 @@ class MainDebugFragment : AbstractDebugFragment() {
             addTestDevice.launch(PickDeviceType.Input(R.string.add_test_device, null))
         }
 
-        onClick(PREF_DEBUG_SHARE_LOGS) { showLogSharingWarning() }
+        onClick(PREF_DEBUG_SHARE_LOGS) { logFileSharer.showWarning() }
         onClick(PREF_DEBUG_DEVICE_REPORT) { XiaomiDeviceReportDialog.start(requireActivity()) }
-        onClick(PREF_DEBUG_BAND_FEATURE_TEST) {
-            XiaomiBandFeatureTestDialog.start(requireActivity()) {
-                if (isAdded) {
-                    showLogSharingWarning()
-                }
-            }
-        }
         val logToFilePreference = findPreference<SwitchPreferenceCompat>(LOG_TO_FILE)
         logToFilePreference?.let {
             it.setOnPreferenceChangeListener { _: Preference?, newVal: Any? ->
@@ -146,83 +123,6 @@ class MainDebugFragment : AbstractDebugFragment() {
         }
     }
 
-    private fun showLogSharingWarning() {
-        MaterialAlertDialogBuilder(requireContext())
-            .setCancelable(true)
-            .setTitle(R.string.warning)
-            .setMessage(R.string.share_log_warning)
-            .setPositiveButton(R.string.share) { _, _ -> shareLog() }
-            .setNeutralButton(R.string.save) { _, _ ->
-                val date = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())
-                saveLogFile.launch("gadgetbridge-$date.log")
-            }
-            .setNegativeButton(R.string.cancel) { _, _ -> }
-            .show()
-    }
-
-    /** The current log file with all lines written to it, or null if there is none. */
-    private fun getFlushedLogFile(): File? {
-        val fileName = Logging.getInstance().logPath
-        if (fileName == null || fileName.isEmpty()) {
-            return null
-        }
-
-        // Flush the logs, so that we ensure latest lines are also there
-        Logging.getInstance().flush()
-
-        val logFile = File(fileName)
-        if (!logFile.exists()) {
-            GB.toast("File does not exist", Toast.LENGTH_LONG, GB.INFO)
-            return null
-        }
-        return logFile
-    }
-
-    /** Not every device has an app that accepts a shared file and stores it. */
-    private fun saveLog(uri: Uri) {
-        val logFile = getFlushedLogFile() ?: return
-        val context = requireContext().applicationContext
-
-        lifecycleScope.launch {
-            // The log can have many MB, and the target can be a cloud storage
-            val saved = withContext(Dispatchers.IO) {
-                try {
-                    // Truncate, since an existing file can be selected too
-                    val output = context.contentResolver.openOutputStream(uri, "wt")
-                        ?: throw IOException("Unable to open output stream for $uri")
-                    output.use { FileUtils.copyFileToStream(logFile, it) }
-                    true
-                } catch (e: Exception) {
-                    LOG.error("Failed to save the log file", e)
-                    false
-                }
-            }
-
-            if (saved) {
-                GB.toast(context, context.getString(R.string.log_saved), Toast.LENGTH_LONG, GB.INFO)
-            } else {
-                GB.toast(context, context.getString(R.string.log_save_failed), Toast.LENGTH_LONG, GB.ERROR)
-            }
-        }
-    }
-
-    private fun shareLog() {
-        val logFile = getFlushedLogFile() ?: return
-
-        val providerUri = FileProvider.getUriForFile(
-            requireContext(),
-            requireContext().applicationContext.packageName + ".screenshot_provider",
-            logFile
-        )
-
-        val emailIntent = Intent(Intent.ACTION_SEND)
-        emailIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        emailIntent.setType("text/plain")
-        emailIntent.putExtra(Intent.EXTRA_SUBJECT, "Gadgetbridge log file")
-        emailIntent.putExtra(Intent.EXTRA_STREAM, providerUri)
-        startActivity(Intent.createChooser(emailIntent, "Share File"))
-    }
-
     private fun createTestDevice(address: String, deviceType: DeviceType) {
         val context = requireContext()
         val deviceNameResource = deviceType.deviceCoordinator.deviceNameResource
@@ -259,7 +159,6 @@ class MainDebugFragment : AbstractDebugFragment() {
         private const val LOG_RESTART = "log_restart"
         private const val PREF_DEBUG_SHARE_LOGS = "pref_debug_share_logs"
         private const val PREF_DEBUG_DEVICE_REPORT = "pref_debug_device_report"
-        private const val PREF_DEBUG_BAND_FEATURE_TEST = "pref_debug_band_feature_test"
         private const val PREF_HEADER_DEBUG = "pref_header_debug"
         private const val PREF_DEBUG_NOTIFICATIONS = "pref_debug_notifications"
         private const val PREF_DEBUG_CALLS = "pref_debug_calls"

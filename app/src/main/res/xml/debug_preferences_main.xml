@@ -45,13 +45,6 @@
             android:summary="@string/device_report_summary"
             android:title="@string/device_report_title" />
 
-        <Preference
-            android:icon="@drawable/ic_checklist"
-            android:key="pref_debug_band_feature_test"
-            android:persistent="false"
-            android:summary="Guided test of the new features, for the Xiaomi Smart Band 9 Active"
-            android:title="Band test" />
-
     </PreferenceCategory>
 
     <PreferenceCategory

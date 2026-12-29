@@ -258,6 +258,14 @@
                 android:summaryOn="@string/pref_summary_bottom_navigation_bar_on"
                 android:title="@string/pref_title_bottom_navigation_bar" />
 
+            <SwitchPreferenceCompat
+                android:defaultValue="true"
+                android:icon="@drawable/ic_checklist"
+                android:key="display_tests_tab"
+                android:layout="@layout/preference_checkbox"
+                android:summary="@string/pref_display_tests_tab_summary"
+                android:title="@string/pref_display_tests_tab_title" />
+
             <com.mobeta.android.dslv.DragSortListPreference
                 android:defaultValue="@array/pref_main_screens_items_values"
                 android:dialogTitle="@string/pref_main_screens_title"

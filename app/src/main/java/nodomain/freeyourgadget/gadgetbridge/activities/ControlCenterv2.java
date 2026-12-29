@@ -82,12 +82,14 @@ import nodomain.freeyourgadget.gadgetbridge.activities.debug.DebugActivityV2;
 import nodomain.freeyourgadget.gadgetbridge.activities.discovery.DiscoveryActivityV2;
 import nodomain.freeyourgadget.gadgetbridge.activities.welcome.WelcomeActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.WorkoutListFragment;
+import nodomain.freeyourgadget.gadgetbridge.activities.xiaomi.XiaomiTestsFragment;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceManager;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.model.DeviceService;
 import nodomain.freeyourgadget.gadgetbridge.model.HeartRateSample;
 import nodomain.freeyourgadget.gadgetbridge.model.RecordedDataTypes;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiTests;
 import nodomain.freeyourgadget.gadgetbridge.util.AndroidUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.BarShade;
 import nodomain.freeyourgadget.gadgetbridge.util.DeviceHelper;
@@ -117,7 +119,9 @@ public class ControlCenterv2 extends AppCompatActivity
     enum NavTab {
         DASHBOARD("dashboard", R.id.bottom_nav_dashboard, R.string.bottom_nav_dashboard, R.drawable.ic_dashboard),
         WORKOUTS("workouts",   R.id.bottom_nav_workouts,  R.string.bottom_nav_workouts,  R.drawable.ic_activity_running),
-        DEVICES("devices",     R.id.bottom_nav_devices,   R.string.bottom_nav_devices,   R.drawable.ic_devices_other);
+        DEVICES("devices",     R.id.bottom_nav_devices,   R.string.bottom_nav_devices,   R.drawable.ic_devices_other),
+        /** For this fork only, shown last if there is a device with tests */
+        TESTS("tests",         R.id.bottom_nav_tests,     R.string.bottom_nav_tests,     R.drawable.ic_checklist);
 
         final String key; final int itemId, titleRes, iconRes;
         NavTab(String key, int itemId, int titleRes, int iconRes) {
@@ -136,7 +140,7 @@ public class ControlCenterv2 extends AppCompatActivity
     private boolean rebuildingNav = false;
 
     private final SharedPreferences.OnSharedPreferenceChangeListener prefListener = (p, key) -> {
-        if ("main_screens".equals(key)) {
+        if ("main_screens".equals(key) || "display_tests_tab".equals(key)) {
             if (rebuildBottomNav()) {
                 updateBottomNavigationVisibility();
             }
@@ -226,6 +230,7 @@ public class ControlCenterv2 extends AppCompatActivity
     private boolean rebuildBottomNav() {
         boolean supportsActivityTracking = false;
         boolean supportsRecordedActivities = false;
+        boolean hasTests = false;
 
         // Determine availability of device with activity tracking and/or recording functionality
         List<GBDevice> devices = GBApplication.app().getDeviceManager().getDevices();
@@ -236,7 +241,7 @@ public class ControlCenterv2 extends AppCompatActivity
             if (dev.getDeviceCoordinator().supportsRecordedActivities(dev)) {
                 supportsRecordedActivities = true;
             }
-            if (supportsActivityTracking && supportsRecordedActivities) break;
+            hasTests |= XiaomiTests.isSupported(dev);
         }
 
         GBPrefs prefs = GBApplication.getPrefs();
@@ -254,6 +259,11 @@ public class ControlCenterv2 extends AppCompatActivity
         // Fallback: Devices is always available, so the bar is never empty
         if (tabs.isEmpty()) {
             tabs.add(NavTab.DEVICES);
+        }
+
+        // Not one of the main screens in the settings, so that it also appears if they were changed before
+        if (hasTests && prefs.getBoolean("display_tests_tab", true)) {
+            tabs.add(NavTab.TESTS);
         }
 
         if (tabs.equals(visibleTabs)) {
@@ -695,6 +705,7 @@ public class ControlCenterv2 extends AppCompatActivity
             return switch (visibleTabs.get(position)) {
                 case DASHBOARD -> new DashboardFragment();
                 case WORKOUTS -> new WorkoutListFragment();
+                case TESTS -> new XiaomiTestsFragment();
                 default -> new DevicesFragment();
             };
         }
