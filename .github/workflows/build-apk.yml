@@ -18,6 +18,9 @@
 #   NIGHTLY_KEY_ALIAS
 #   NIGHTLY_KEY_PASSWORD
 # Without them the APK is signed with a throwaway debug key that changes on every run.
+#
+# Builds of nightly-with-band-fix are also published as a pre-release "build-<version code>", unless they are signed with the
+# throwaway key. The app looks there for new builds ("Check for updates" in the menu, see the package "update").
 
 name: Build APK
 
@@ -40,6 +43,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      signed: ${{ steps.signing.outputs.present }}
+      code: ${{ steps.name.outputs.code }}
+      sha: ${{ steps.name.outputs.sha }}
+      file: ${{ steps.name.outputs.file }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
 
     steps:
       - name: Check out ${{ inputs.ref }}
@@ -118,13 +127,79 @@ jobs:
           # Exactly one file is expected. "mv" fails if there are more, because the target is no folder.
           apk="$RUNNER_TEMP/gadgetbridge-nopebble-$(echo "$REF" | tr -c 'A-Za-z0-9._\n-' '-')-$(git rev-parse --short HEAD).apk"
           mv app/build/outputs/apk/mainline/nopebble/*.apk "$apk"
-          echo "apk=$apk" >> "$GITHUB_OUTPUT"
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          code=$("$tools/aapt2" dump badging "$apk" | sed -n "s/^package:.* versionCode='\([0-9]*\)'.*/\1/p")
+          {
+            echo "apk=$apk"
+            echo "file=$(basename "$apk")"
+            echo "code=$code"
+            echo "sha=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
 
       # "archive: false" needs version 7 or newer. It uploads the plain APK, so that it can be
       # installed right after the download, without unpacking a zip on the phone.
       - name: Upload APK
+        id: upload
         uses: actions/upload-artifact@v7
         with:
           path: ${{ steps.name.outputs.apk }}
           archive: false
           if-no-files-found: error
+
+  # A job of its own, so that nothing that runs during the build can write to the repository.
+  publish:
+    needs: build
+    if: inputs.ref == 'nightly-with-band-fix' && needs.build.outputs.signed == 'true' && needs.build.outputs.code != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # to create the release
+      actions: read # to download the APK
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      CODE: ${{ needs.build.outputs.code }}
+      SHA: ${{ needs.build.outputs.sha }}
+
+    steps:
+      - name: Check out the history
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The artifact has no zip around it, so the API returns the APK itself.
+      - name: Download APK
+        env:
+          ARTIFACT: ${{ needs.build.outputs.artifact }}
+        run: |
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT/zip" > "$RUNNER_TEMP/gadgetbridge-build-$CODE.apk"
+          # An APK has its manifest at the top level. This fails if it is something else.
+          unzip -l "$RUNNER_TEMP/gadgetbridge-build-$CODE.apk" AndroidManifest.xml
+
+      - name: Publish the build
+        run: |
+          tag="build-$CODE"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "$tag was published before"
+            exit 0
+          fi
+
+          # The titles of the pull requests since the last build. The app shows the lines that start with "- ".
+          previous=$(gh api "repos/$GH_REPO/releases?per_page=30" --jq '[.[].tag_name | select(startswith("build-"))] | first // empty')
+          if [ -n "$previous" ] && git merge-base --is-ancestor "$previous" "$SHA" 2> /dev/null; then
+            range="$previous..$SHA"
+            echo "Changes since ${previous/-/ }:" > "$RUNNER_TEMP/notes.md"
+          else
+            range="$SHA"
+            echo "The latest changes:" > "$RUNNER_TEMP/notes.md"
+          fi
+          echo >> "$RUNNER_TEMP/notes.md"
+          # The title is the first line after the one of the merge
+          git log --first-parent --merges -n 15 --format='%b%x00' "$range" \
+            | tr '\n\0' '\r\n' | sed 's/^\r*//; s/\r.*//' | grep . | sed 's/^/- /' >> "$RUNNER_TEMP/notes.md" || echo "- No pull requests" >> "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+
+          gh release create "$tag" "$RUNNER_TEMP/gadgetbridge-build-$CODE.apk" \
+            --prerelease --target "$SHA" --title "Build $CODE" --notes-file "$RUNNER_TEMP/notes.md"
