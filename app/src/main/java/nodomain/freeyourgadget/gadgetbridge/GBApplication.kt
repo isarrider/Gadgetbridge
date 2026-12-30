@@ -651,7 +651,9 @@ open class GBApplication : Application() {
 
         @JvmStatic
         fun hasDirectInternetAccess(): Boolean {
-            return PermissionsUtils.checkPermission(app(), Manifest.permission.INTERNET)
+            // The nopebble build of this fork has the permission, too, but only for the check for new builds. All other features
+            // still have to use the internet helper there.
+            return BuildConfig.INTERNET_ACCESS && PermissionsUtils.checkPermission(app(), Manifest.permission.INTERNET)
         }
 
         @JvmStatic
