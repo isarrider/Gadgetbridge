@@ -25,11 +25,11 @@ Each change has its own branch, based on the official `master`.
 | [Shorter transfers](#shorter-transfers) | `reuse-finished-files`, `xiaomi-duplicate-files` | Being tested. The second one is prepared. |
 | [Faster transfers](#faster-transfers) | `xiaomi-request-files-together`, for the official project `xiaomi-faster-transfers-official` (also has the fast connection and the duplicate files) | Works with two bands. The version for the official project is ready, but not sent. |
 | [Fast connection for transfers](#fast-connection-for-transfers) | `xiaomi-fast-connection`, `xiaomi-fast-connection-again` | Works with two bands |
-| [Active minutes](#active-minutes) | `xiaomi-active-minutes` (for the official project), `xiaomi-activity-intensity`, `xiaomi-unknown-minute-value` | Prepared, being tested |
+| [Active minutes](#active-minutes) | `xiaomi-active-minutes-official` (for the official project), `xiaomi-activity-intensity`, `xiaomi-unknown-minute-value` | Works. The version for the official project is ready, but not sent. |
 | [Small fixes](#small-fixes) | `xiaomi-small-fixes`, `xiaomi-manual-heart-rate`, `xiaomi-password-not-in-log` | Partly submitted: heart rates measured by hand as [#7735](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7735), password in the log as [#7739](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7739). Hidden charts prepared in `band-9-active-empty-charts`. |
 | [Reminders](#reminders) | `xiaomi-reminders-unchanged`, `xiaomi-weekly-reminders` | Partly submitted: unchanged reminders as [#7743](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7743). The weekday needs a test on a watch with reminders first. |
 | [Event log](#event-log) | `xiaomi-event-log`, `xiaomi-event-log-request` | Not decided |
-| [Sleep on the band](#sleep-on-the-band) | `xiaomi-sleep-result`, `xiaomi-sleep-result-timezone` | Not decided |
+| Sleep on the band | `xiaomi-sleep-result`, `xiaomi-sleep-result-timezone`, removed in `remove-send-sleep` | Removed on 30 December, since the band shows its sleep without the app |
 | [Guided test](#tests) | `xiaomi-band-feature-test`, `xiaomi-band-test-choose-band` | Stays in this fork |
 | [Automatic checks](#automatic-checks) | `xiaomi-band-checks`, `xiaomi-more-checks` | Stays in this fork |
 | [Device report](#device-report) | `xiaomi-device-report`, `device-report-upstream` | Sent to the official project: [#7757](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7757) |
@@ -118,8 +118,8 @@ The app now uses this as a sign to repeat the first commands at once, instead of
 
 ### Heart rate and SpO₂ during sleep
 
-The values in the sleep files were skipped. Now they are read. The averages are only used for the
-[sleep that is sent to the band](#sleep-on-the-band).
+The values in the sleep files were skipped. Now they are read. The averages were only used for the
+sleep that was sent to the band, which was removed again.
 
 The band leaves out minutes without a heart rate and doesn't say which ones. So the heart rate of the sleep file is only
 used for single minutes in nights without gaps. In all other nights, the chart has a value every 10 minutes, as before.
@@ -201,12 +201,6 @@ the app doesn't ask if "Do not archive activity data" is on.
 
 **The CSV files say when the band was used. Don't share them publicly.**
 
-### Sleep on the band
-
-Off by default: device settings > Developer settings > "Send sleep to the device (experimental)". After each transfer,
-the app sends the sleep of today to the band, with the average heart rate and SpO₂, as the official app does. The format
-was checked with a log of the official app.
-
 ### Tests
 
 The tab "Tests" lists everything that is worth testing on a real Smart Band 9 Active, one list for each band. It replaces the
@@ -216,14 +210,12 @@ screens.
 | Group | Tests | What to do |
 |---|---|---|
 | Just do it, the app notices | Record a new sport, refresh from another room, measure the heart rate on the band | Do it at any time, then refresh |
-| Needs your answer | Alarms, steps and active minutes, sleep on the band | Tap Start and answer. The question also comes as a notification. |
+| Needs your answer | Alarms, steps and active minutes | Tap Start and answer. The question also comes as a notification. |
 | Runs by itself | Answer after connecting, alarms (set, change, delete), transfer speed, signal, lost connections, missing minutes, steps, sleep values, event log, brisk walks, workouts, battery use | Nothing, checked at each refresh |
 
 - **Worked, not needed anymore:** the first two groups have to work once, with any of the bands. What runs by itself has to
   work on 3 days, and separately for each band. The app still watches it, and shows it as a problem if it fails later.
 - **Refresh from another room:** needs one transfer with -75 dBm or less. Next to the phone, it was -22 to -63 dBm.
-- **Sleep on the band:** if the band already shows the last night without the app, the test is finished, since there is nothing to
-  send. This was so on 30 December.
 - **Test again:** tap on a test to see what it does, and to start from the beginning.
 - **Share log:** at the top of the tab. The log has the state of each test, in the lines that start with `Test`. They have no
   health values, names or addresses, but the rest of the log does, so **never publish it**.
