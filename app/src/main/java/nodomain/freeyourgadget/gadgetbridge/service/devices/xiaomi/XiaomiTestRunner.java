@@ -91,7 +91,6 @@ public final class XiaomiTestRunner implements XiaomiBandFeatureTest.Ui {
         final Part part = switch (test) {
             case ALARM_RINGS -> Part.ALARMS;
             case NUMBERS -> Part.DAY;
-            case SLEEP_SHOWN -> Part.SLEEP_ON_BAND;
             default -> throw new IllegalArgumentException(test + " can't be started");
         };
         current = new XiaomiTestRunner(context, device, test, part);

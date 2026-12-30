@@ -49,7 +49,6 @@ public final class XiaomiBandFeatureTest {
     public enum Part {
         ALARMS("Set two alarms", "Turn one off", "Change its time and days", "Let one ring", "Delete both", "Check your own alarms"),
         DAY("Get the data of the band", "Compare the numbers"),
-        SLEEP_ON_BAND("Look at the band before", "Send the last night", "Look at the band after"),
         /** Never asks anything. */
         ALARM_SLOT;
 
@@ -113,10 +112,6 @@ public final class XiaomiBandFeatureTest {
 
         @NonNull
         Day getToday();
-
-        boolean isSleepSentToBand();
-
-        void setSleepSentToBand(boolean enabled);
 
         /** @return the alarms of a test that may still be on the band */
         @NonNull
@@ -216,7 +211,6 @@ public final class XiaomiBandFeatureTest {
 
     // Types and subtypes of the commands
     private static final int ACTIVITY_FETCH_TODAY = key(8, 1);
-    private static final int SLEEP_RESULT = key(8, 41);
     private static final int ALARMS_GET = key(17, 0);
 
     /// Nearly a day, so that there is a lot of time to delete it if the connection ends
@@ -233,7 +227,6 @@ public final class XiaomiBandFeatureTest {
 
     // guarded by this
     private final Map<Integer, Integer> receivedCount = new HashMap<>();
-    private final Map<Integer, Integer> sentCount = new HashMap<>();
 
     private final List<String> passed = new ArrayList<>();
     private final List<String> problems = new ArrayList<>();
@@ -270,15 +263,6 @@ public final class XiaomiBandFeatureTest {
         return test != null && test.address.equalsIgnoreCase(address) ? test : null;
     }
 
-    static void onCommandSent(final String address, final int type, final int subtype) {
-        final XiaomiBandFeatureTest test = getRunning(address);
-        if (test != null) {
-            synchronized (test) {
-                test.sentCount.merge(key(type, subtype), 1, Integer::sum);
-            }
-        }
-    }
-
     static void onCommandReceived(final String address, final int type, final int subtype) {
         final XiaomiBandFeatureTest test = getRunning(address);
         if (test != null) {
@@ -296,10 +280,6 @@ public final class XiaomiBandFeatureTest {
 
     private synchronized int countReceived(final int key) {
         return receivedCount.getOrDefault(key, 0);
-    }
-
-    private synchronized int countSent(final int key) {
-        return sentCount.getOrDefault(key, 0);
     }
 
     private void sleep(final long millis) throws InterruptedException {
@@ -357,7 +337,6 @@ public final class XiaomiBandFeatureTest {
             switch (part) {
                 case ALARMS -> testAlarms();
                 case DAY -> testDay();
-                case SLEEP_ON_BAND -> testSleepOnBand();
                 case ALARM_SLOT -> testAlarmSlot();
             }
         } catch (final EndedException e) {
@@ -439,53 +418,6 @@ public final class XiaomiBandFeatureTest {
             check(Math.abs(activeMinutes - day.activeMinutes) <= 2, "Same active minutes",
                     "The band shows " + Math.abs(activeMinutes - day.activeMinutes) + (activeMinutes > day.activeMinutes ? " more" : " fewer")
                             + " active minutes than the app");
-        }
-    }
-
-    // Sleep on the band
-
-    private void testSleepOnBand() throws InterruptedException, EndedException {
-        final Night night = band.getLastNight();
-        if (night == null || !night.endedToday) {
-            throw new EndedException("There is no sleep that ended today. Try it again after a night with the band.");
-        }
-        final String times = clock(night.startMillis) + " to " + clock(night.endMillis);
-        final boolean wasOn = band.isSleepSentToBand();
-        ui.step(0);
-        final int shownBefore = ui.ask("Does the band show the last night now?",
-                "Open Sleep on the band. This is before the app sends it.", "Yes", "No", "Skip");
-        if (shownBefore == 2) {
-            throw new EndedException("The question was skipped");
-        }
-
-        if (shownBefore == 0 && !wasOn) {
-            // The band finds the sleep itself, so there is nothing to send
-            check(true, "The band shows the sleep without the app", "");
-            return;
-        }
-
-        boolean keep = wasOn;
-        try {
-            ui.step(1);
-            band.setSleepSentToBand(true);
-            final int sentBefore = countSent(SLEEP_RESULT);
-            sync();
-            if (!waitFor(5_000, () -> countSent(SLEEP_RESULT) > sentBefore)) {
-                check(false, "", "The app did not send the sleep");
-                return;
-            }
-            sleep(3_000);
-
-            ui.step(2);
-            final boolean shown = ui.ask("Does the band show the last night now, about " + times + "?",
-                    "The app has sent it. Open Sleep on the band again.", "Yes", "No") == 0;
-            check(shown, "The band shows the sleep", "The band doesn't show the sleep");
-            if (shown && !wasOn) {
-                keep = ui.ask("Send your sleep to the band after each refresh?",
-                        "You can change it in the settings of the band, under Developer settings.", "Yes", "No") == 0;
-            }
-        } finally {
-            band.setSleepSentToBand(keep);
         }
     }
 

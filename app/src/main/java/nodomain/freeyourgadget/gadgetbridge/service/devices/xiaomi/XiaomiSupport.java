@@ -585,7 +585,6 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
     }
 
     public void sendCommand(final String taskName, final XiaomiProto.Command command) {
-        XiaomiBandFeatureTest.onCommandSent(getDevice().getAddress(), command.getType(), command.getSubtype());
         XiaomiDeviceReport.of(getDevice()).onCommandSent(command.getType(), command.getSubtype());
         getConnectionSpecificSupport().sendCommand(taskName, command);
     }
