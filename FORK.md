@@ -40,9 +40,10 @@ Each change has its own branch, based on the official `master`.
 | Signal strength in the device details and in a chart | `signal-strength-chart` | Needs a test |
 | Recording a workout in the Band test | `band-test-workout` | Stays in this fork. Needs a test. |
 | Alarms in the Band test without questions, brisk walks as an automatic check | `alarm-check-automatic`, `walk-check` | Stay in this fork. Need a test. |
-| [Updates](#updates) | `fork-updater`, `fork-updater-built-in`, `publish-builds` | Stays in this fork. Needs a test. |
+| [Updates](#updates) | `fork-updater`, `fork-updater-built-in`, `publish-builds` | Stays in this fork. Tested on 30 December: the check at the start and the one from the menu both work. |
 | Tab with all tests of the band | `tests-tab` | Stays in this fork. Works. It replaces the Band test. |
-| Alarms if there is none on the band yet | `alarms-empty-list` | Needs a test. Belongs to `xiaomi-alarm-slots`, since without it the app offers no alarm at all on such a band. |
+| Alarms if there is none on the band yet | `alarms-empty-list` | Tested on 30 December, works. Belongs to `xiaomi-alarm-slots`, since without it the app offers no alarm at all on such a band. |
+| Turning off an alarm | `alarm-off-forms` | Needs a test, which runs by itself. The band ignores the usual message, so the app tries three others. |
 | Fixes of the tests: steps, distance, sleep, alarms | `tests-tab-fixes` | Stays in this fork |
 | A separate profile for each band | `user-profile-for-each-band`, `user-profile-year`, for the official project `user-profile-year-official` | Works on two bands. Submitted as [#7783](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7783) |
 | Curves of jump rope workouts | `xiaomi-jump-rope-v5` (also for the official project) | Works |
@@ -54,7 +55,7 @@ Each change has its own branch, based on the official `master`.
 | [Device details open by default](#device-details-open-by-default) | `device-details-default` | Stays in this fork |
 | [Workflows to build and sync](#workflows) | `master` | Stays in this fork |
 
-The changes from "Alarms" to "Sleep on the band" are **not tested on a real band yet**. The
+The changes from "Alarms" to "Sleep on the band" are **not all tested on a real band yet**, see the table. The
 [guided test](#tests) checks them.
 
 The app is built from `nightly-with-band-fix`. It contains all of the changes above, with
@@ -108,8 +109,14 @@ compare transfers of a similar size.
 ### Alarms
 
 The app showed no alarms for the Smart Band 9 Active, because the band doesn't say how many it supports, and because
-it counts them from 0 instead of 1. All 10 alarms can now be set from the phone. The band can't delete alarms, so
-a deleted one is turned off.
+it counts them from 0 instead of 1. All 10 alarms can now be set from the phone. There are two kinds of bands:
+
+- One always sends 10 alarms, with the unused ones turned off. There, the app turns off a deleted alarm.
+- One sends an empty list as long as it has no alarms. There, the app creates and deletes them. Tested on 30 December:
+  setting, ringing, changing and deleting work.
+
+**Open:** on the second kind, the band confirms the message that turns off an alarm, but leaves it on. Until this is
+solved, delete the alarm instead. The first kind probably has the same problem, not tested.
 
 ### Time right after connecting
 
@@ -238,7 +245,8 @@ screens.
 
 The tests of the alarms only use free alarms, so the own ones stay as they are. The one that runs by itself sets an alarm for the
 next day after a refresh, and deletes it about 20 seconds later. It is repeated after an update of the app or the band. If the
-connection ends in between, the alarm is deleted after the next connection.
+connection ends in between, the alarm is deleted after the next connection. If the band leaves the alarm on, the test tries
+three other ways to turn it off, and the app keeps the one that works.
 
 ### Device details as a table
 
