@@ -109,7 +109,7 @@ final class XiaomiAlarmSlotTest {
 
     @VisibleForTesting
     static String getVersion(final GBDevice device) {
-        return BuildConfig.VERSION_CODE + " " + device.getFirmwareVersion();
+        return BuildConfig.GIT_HASH_SHORT + " " + device.getFirmwareVersion();
     }
 
     // The alarm that may still be on the band

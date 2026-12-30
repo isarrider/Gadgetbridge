@@ -35,6 +35,11 @@
             android:title="@string/action_changelog"
             android:icon="@drawable/ic_history" />
         <item
+            android:id="@+id/fork_update"
+            android:icon="@drawable/ic_update"
+            android:title="@string/fork_update_check"
+            android:visible="false" />
+        <item
             android:id="@+id/about"
             android:icon="@drawable/ic_info"
             android:title="@string/about_title" />
