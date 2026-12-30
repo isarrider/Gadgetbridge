@@ -40,6 +40,7 @@ Each change has its own branch, based on the official `master`.
 | Signal strength in the device details and in a chart | `signal-strength-chart` | Needs a test |
 | Recording a workout in the Band test | `band-test-workout` | Stays in this fork. Needs a test. |
 | Alarms in the Band test without questions, brisk walks as an automatic check | `alarm-check-automatic`, `walk-check` | Stay in this fork. Need a test. |
+| [Updates](#updates) | `fork-updater`, `publish-builds` | Stays in this fork. Needs a test. |
 | Tab with all tests of the band | `tests-tab` | Stays in this fork. Works. It replaces the Band test. |
 | Alarms if there is none on the band yet | `alarms-empty-list` | Needs a test. Belongs to `xiaomi-alarm-slots`, since without it the app offers no alarm at all on such a band. |
 | Fixes of the tests: steps, distance, sleep, alarms | `tests-tab-fixes` | Stays in this fork |
@@ -206,6 +207,20 @@ the app doesn't ask if "Do not archive activity data" is on.
 Off by default: device settings > Developer settings > "Send sleep to the device (experimental)". After each transfer,
 the app sends the sleep of today to the band, with the average heart rate and SpO₂, as the official app does. The format
 was checked with a log of the official app.
+
+### Updates
+
+The app offers new builds of this fork. If there is one, a green dot is on the menu button and on "Check for updates" in the
+side menu. Tapping it shows what is new, and "Download" opens the APK in the browser. "Skip this build" hides the dot until the
+next one. It checks at most every 6 hours when the app is opened, and right away from the menu.
+
+**Gadgetbridge still has no access to the internet.** The add-on app
+[Internet Helper](https://codeberg.org/Freeyourgadget/Internethelper) of the official project asks GitHub for the list of builds.
+Nothing about you or your devices is sent. The first time, tap "Check for updates" and allow the access. Without the add-on,
+"Check for updates" only offers to open the page with the builds.
+
+"Build APK" publishes each build of `nightly-with-band-fix` as a pre-release with the tag `build-<version code>`, which
+**everybody can download**. The version code is the number of commits. What is new are the titles of the merged pull requests.
 
 ### Tests
 
