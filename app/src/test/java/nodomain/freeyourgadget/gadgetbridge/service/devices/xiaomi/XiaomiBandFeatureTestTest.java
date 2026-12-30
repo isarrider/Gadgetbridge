@@ -32,6 +32,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFea
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFeatureTest.Outcome;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFeatureTest.Part;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFeatureTest.TestAlarm;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.XiaomiScheduleService;
 
 /** Runs the tests with a simulated band and a simulated user, at 2000 times the speed. */
 public class XiaomiBandFeatureTestTest {
@@ -51,6 +52,9 @@ public class XiaomiBandFeatureTestTest {
         /** As if there never was an alarm: the band uses the first free slot. */
         boolean choosesSlot = false;
         boolean canDelete = true;
+        /** In which form the band turns off an alarm, or null for all of them */
+        Integer offForm = null;
+        int usedOffForm = 0;
         /** How many requests for the alarms the band answers before the connection ends */
         int answers = 1000;
         String stopAt = null;
@@ -150,6 +154,9 @@ public class XiaomiBandFeatureTestTest {
                             position++;
                         }
                     }
+                    if (!alarm.enabled && !alarm.unused && offForm != null && offForm != usedOffForm) {
+                        continue;
+                    }
                     if (canDelete || !alarm.unused) {
                         alarms.set(position, new TestAlarm(position, alarm.hour, alarm.minute, alarm.enabled, alarm.unused, alarm.repetition, false));
                     }
@@ -176,6 +183,16 @@ public class XiaomiBandFeatureTestTest {
             return new Day(20, 4990);
         }
 
+        @Override
+        public int getAlarmOffForm() {
+            return usedOffForm;
+        }
+
+        @Override
+        public void setAlarmOffForm(final int form) {
+            usedOffForm = form;
+        }
+
         @NonNull
         @Override
         public List<TestAlarm> getLeftAlarms() {
@@ -193,8 +210,8 @@ public class XiaomiBandFeatureTestTest {
         final Simulation simulation = new Simulation();
         assertEquals(Outcome.WORKED, simulation.run(Part.ALARMS));
         assertEquals(1, simulation.questions.size());
-        assertEquals(List.of(0, 1, 2, 3, 4, 5), simulation.steps);
-        assertEquals(6, Part.ALARMS.steps.size());
+        assertEquals(List.of(0, 1, 2, 3), simulation.steps);
+        assertEquals(4, Part.ALARMS.steps.size());
         assertTrue(simulation.left.isEmpty());
         simulation.assertOwnAlarms();
     }
@@ -221,7 +238,7 @@ public class XiaomiBandFeatureTestTest {
     @Test
     public void alarmsNeedFreeSlots() {
         final Simulation simulation = new Simulation();
-        for (int i = 2; i < 9; i++) {
+        for (int i = 2; i < 10; i++) {
             simulation.alarms.set(i, simulation.alarms.get(0));
         }
         assertEquals(Outcome.ENDED, simulation.run(Part.ALARMS));
@@ -287,6 +304,28 @@ public class XiaomiBandFeatureTestTest {
         simulation.canDelete = false;
         assertEquals(Outcome.PROBLEM, simulation.run(Part.ALARM_SLOT));
         assertFalse(simulation.alarms.get(2).enabled);
+    }
+
+    /** The band confirmed the usual message, but the alarm stayed on. */
+    @Test
+    public void findsHowToTurnOffAnAlarm() {
+        for (int form = 0; form < XiaomiScheduleService.OFF_FORMS; form++) {
+            final Simulation simulation = new Simulation();
+            simulation.offForm = form;
+            assertEquals(Outcome.WORKED, simulation.run(Part.ALARM_SLOT));
+            assertEquals(form, simulation.usedOffForm);
+            simulation.assertOwnAlarms();
+        }
+    }
+
+    @Test
+    public void noWayToTurnOffAnAlarm() {
+        final Simulation simulation = new Simulation();
+        simulation.offForm = 99;
+        assertEquals(Outcome.PROBLEM, simulation.run(Part.ALARM_SLOT));
+        assertEquals("The app can't turn off an alarm. The app can't turn off a weekly alarm", simulation.test.getProblem());
+        assertEquals(0, simulation.usedOffForm);
+        simulation.assertOwnAlarms();
     }
 
     @Test

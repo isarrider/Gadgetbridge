@@ -119,6 +119,12 @@ public final class XiaomiTestRules {
                     + (repeated == 0 ? "no file repeated" : "files repeated: " + repeated));
         }
 
+        // Until 30 December, this test also turned off an alarm. If only that failed, it did ring.
+        final XiaomiTests.Result rings = XiaomiTests.get(device, Test.ALARM_RINGS);
+        if (rings.state() == XiaomiTests.State.PROBLEM && rings.detail().equals("The app can't turn off an alarm")) {
+            XiaomiTests.worked(device, Test.ALARM_RINGS, "Confirmed by you");
+        }
+
         checkSignal(device, SignalHistory.load(device));
         checkWorkouts(device, workoutFiles);
         try {

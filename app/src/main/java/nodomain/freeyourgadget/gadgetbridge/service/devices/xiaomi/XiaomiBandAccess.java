@@ -200,6 +200,17 @@ final class XiaomiBandAccess implements XiaomiBandFeatureTest.Band {
         return new XiaomiBandFeatureTest.Day(activeMinutes, steps);
     }
 
+    @Override
+    public int getAlarmOffForm() {
+        return XiaomiPreferences.getAlarmOffForm(device());
+    }
+
+    @Override
+    public void setAlarmOffForm(final int form) {
+        // At once, since the next alarm is sent on another thread
+        GBApplication.getDeviceSpecificSharedPrefs(address).edit().putInt(XiaomiPreferences.PREF_ALARM_OFF_FORM, form).commit();
+    }
+
     @NonNull
     @Override
     public List<XiaomiBandFeatureTest.TestAlarm> getLeftAlarms() {

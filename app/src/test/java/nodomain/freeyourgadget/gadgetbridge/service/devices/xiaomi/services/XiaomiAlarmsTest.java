@@ -45,6 +45,7 @@ public class XiaomiAlarmsTest {
 
     private final List<XiaomiProto.Command> sent = new ArrayList<>();
     private XiaomiScheduleService service;
+    private int offForm = XiaomiScheduleService.OFF_USUAL;
 
     @Before
     public void setUp() {
@@ -53,7 +54,12 @@ public class XiaomiAlarmsTest {
             sent.add(invocation.getArgument(1));
             return null;
         }).when(support).sendCommand(anyString(), any(XiaomiProto.Command.class));
-        service = new XiaomiScheduleService(support);
+        service = new XiaomiScheduleService(support) {
+            @Override
+            int getOffForm() {
+                return offForm;
+            }
+        };
     }
 
     /** What a real Smart Band 9 Active sends: ten alarms that are turned off, with the IDs 0 to 9, and no maximum. */
@@ -168,6 +174,23 @@ public class XiaomiAlarmsTest {
         assertEquals(10, sent.get(1).getSchedule().getCreateAlarm().getTime().getHour());
         assertEquals(DELETE, sent.get(2).getSubtype());
         assertEquals(3, sent.get(2).getSchedule().getDeleteAlarm().getId(0));
+    }
+
+    @Test
+    public void formsToTurnOff() {
+        final Alarm off = alarm(0, 7, false, false);
+        for (int form = 0; form < XiaomiScheduleService.OFF_FORMS; form++) {
+            offForm = form;
+            service.readAlarms(Alarms.newBuilder().addAlarm(watchAlarm(0, 7, 26, true)).build());
+            sent.clear();
+            service.onSetAlarms(new ArrayList<>(List.of(off)));
+            assertEquals(form == XiaomiScheduleService.OFF_TWO_STEPS ? 2 : 1, sent.size());
+            final var details = sent.get(sent.size() - 1).getSchedule().getEditAlarm().getAlarmDetails();
+            assertFalse(details.getEnabled());
+            assertEquals(off.getMinute(), details.getTime().getMinute());
+            assertEquals(form != XiaomiScheduleService.OFF_WITHOUT_ENABLED, details.hasEnabled());
+            assertEquals(form == XiaomiScheduleService.OFF_WITH_DAYS, details.hasRepeatFlags());
+        }
     }
 
     /** The answer of a band on which no alarm was ever set. */

@@ -63,6 +63,8 @@ public final class XiaomiPreferences {
     public static final String FEAT_WIDGETS = "feat_widgets";
     public static final String FEAT_MULTIPLE_WEATHER_LOCATIONS = "feat_multiple_weather_locations";
 
+    /** How to turn off an alarm, one of the OFF_ constants of XiaomiScheduleService. Found out by the test of the alarms. */
+    public static final String PREF_ALARM_OFF_FORM = "xiaomi_alarm_off_form";
     public static final String PREF_LOG_PASSWORD = "xiaomi_log_password";
     public static final String PREF_REUSE_FINISHED_FILES = "xiaomi_reuse_finished_files";
     public static final String PREF_FETCH_FILES_TOGETHER = "xiaomi_fetch_files_together";
@@ -120,5 +122,9 @@ public final class XiaomiPreferences {
     public static boolean logPassword(final GBDevice gbDevice) {
         final Prefs prefs = new Prefs(GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()));
         return prefs.getBoolean(PREF_LOG_PASSWORD, false);
+    }
+
+    public static int getAlarmOffForm(final GBDevice gbDevice) {
+        return GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()).getInt(PREF_ALARM_OFF_FORM, 0);
     }
 }

@@ -74,7 +74,7 @@ public final class XiaomiTests {
                 "Open the heart rate on the band, and wait for the result. Then refresh. The app checks if the value has arrived."),
 
         ALARM_RINGS(Group.ASK, "Alarms", "Does the band ring?", "3 min",
-                "The app sets an alarm that rings after 1 to 2 minutes, and asks you if it did. It only uses free alarms."),
+                "The app sets an alarm that rings after 1 to 2 minutes, and asks you if it did. It only uses a free alarm."),
         NUMBERS(Group.ASK, "Steps and active minutes", "Type in what the band shows", "1 min",
                 "The app asks for two numbers that the band shows for today, and compares them with its own."),
 
