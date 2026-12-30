@@ -487,8 +487,8 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
 
     public void onSetAlarms(final ArrayList<? extends Alarm> alarms) {
         final List<Integer> alarmsToDelete = new ArrayList<>();
-        // Sent after the others are deleted, since the watch only has a limited number of alarms
-        final List<Alarm> alarmsToCreate = new ArrayList<>();
+        // Must be deleted first
+        final List<Alarm> alarmsToCreateAgain = new ArrayList<>();
         final int offForm = getOffForm();
 
         pendingAlarmAcks = 0;
@@ -533,7 +533,7 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
                     watchAlarms.remove(alarm.getPosition());
                 }
                 if (offForm == OFF_CREATED_AGAIN) {
-                    alarmsToCreate.add(alarm);
+                    alarmsToCreateAgain.add(alarm);
                 }
                 continue;
             }
@@ -544,7 +544,7 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
                 watchAlarms.put(alarm.getPosition(), alarm);
                 sendAlarm(alarm, false);
             } else {
-                alarmsToCreate.add(alarm);
+                createAlarm(alarm);
             }
         }
 
@@ -567,12 +567,16 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
             );
         }
 
-        for (final Alarm alarm : alarmsToCreate) {
-            LOG.debug("Create alarm {}", alarm.getPosition());
-            // watchAlarms will be updated later, since we don't know the correct ID here
-            pendingAlarmAcks++;
-            sendAlarm(alarm, true);
+        for (final Alarm alarm : alarmsToCreateAgain) {
+            createAlarm(alarm);
         }
+    }
+
+    private void createAlarm(final Alarm alarm) {
+        LOG.debug("Create alarm {}", alarm.getPosition());
+        // watchAlarms will be updated later, since we don't know the correct ID here
+        pendingAlarmAcks++;
+        sendAlarm(alarm, true);
     }
 
     @VisibleForTesting
