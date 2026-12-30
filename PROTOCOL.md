@@ -78,7 +78,7 @@ The messages are described in `xiaomi.proto`.
 | `8/52` | To band | Writes the best results of workouts to the band | 🟡 Not in Gadgetbridge | Mi Fitness, Others |
 | `10/…` | Both | Weather. With `10/3`, the band asks for it. | ✅ | Seen, Code |
 | `12/1` | To band | Calendar | ✅ | Code |
-| `17/0` to `17/4` | Both | Alarms, numbered 0 to 9 | 🟡 In `xiaomi-alarm-slots`, not tested | Seen, Code |
+| `17/0` to `17/4` | Both | Alarms, numbered 0 to 9. A band on which no alarm was ever set sends an empty list with only field 4 = 1 (seen in 15 logs). Another one always sent all 10, with the unused ones turned off. | 🟡 In `xiaomi-alarm-slots` and `alarms-empty-list`, not tested | Seen, Code |
 | `17/7` | From band | Always empty. Comes right after the app set the time and the user info, or asked for the SpO₂ settings. **The alarms were the same before and after** in all 4 cases where the app compared them. So it probably only says that the band looked at its schedule again. | 🟡 Likely | Seen, Mi Fitness |
 | `17/8`, `17/9` | Both | Sleep mode | ✅ | Seen, Code |
 | `17/10`, `17/14` | To band | World clocks, reminders | ⛔ Never answered | Seen |

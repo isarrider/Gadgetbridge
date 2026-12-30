@@ -40,7 +40,9 @@ Each change has its own branch, based on the official `master`.
 | Signal strength in the device details and in a chart | `signal-strength-chart` | Needs a test |
 | Recording a workout in the Band test | `band-test-workout` | Stays in this fork. Needs a test. |
 | Alarms in the Band test without questions, brisk walks as an automatic check | `alarm-check-automatic`, `walk-check` | Stay in this fork. Need a test. |
-| Tab with all tests of the band | `tests-tab` | Stays in this fork. Needs a test. It replaces the Band test. |
+| Tab with all tests of the band | `tests-tab` | Stays in this fork. Works. It replaces the Band test. |
+| Alarms if there is none on the band yet | `alarms-empty-list` | Needs a test. Belongs to `xiaomi-alarm-slots`, since without it the app offers no alarm at all on such a band. |
+| Fixes of the tests: steps, distance, sleep, alarms | `tests-tab-fixes` | Stays in this fork |
 | A separate profile for each band | `user-profile-for-each-band`, `user-profile-year`, for the official project `user-profile-year-official` | Works on two bands. Submitted as [#7783](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7783) |
 | Curves of jump rope workouts | `xiaomi-jump-rope-v5` (also for the official project) | Works |
 | Pulse curve of freestyle workouts | `xiaomi-freestyle-v3-heart-rate` (also for the official project) | Works |
@@ -219,6 +221,9 @@ screens.
 
 - **Worked, not needed anymore:** the first two groups have to work once, with any of the bands. What runs by itself has to
   work on 3 days, and separately for each band. The app still watches it, and shows it as a problem if it fails later.
+- **Refresh from another room:** needs one transfer with -75 dBm or less. Next to the phone, it was -22 to -63 dBm.
+- **Sleep on the band:** if the band already shows the last night without the app, the test is finished, since there is nothing to
+  send. This was so on 30 December.
 - **Test again:** tap on a test to see what it does, and to start from the beginning.
 - **Share log:** at the top of the tab. The log has the state of each test, in the lines that start with `Test`. They have no
   health values, names or addresses, but the rest of the log does, so **never publish it**.
