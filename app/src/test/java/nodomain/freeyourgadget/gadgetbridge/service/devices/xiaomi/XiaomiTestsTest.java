@@ -174,14 +174,17 @@ public class XiaomiTestsTest extends TestBase {
         final SignalHistory.Entry far = new SignalHistory.Entry(2000, -82, -90, -80, 40);
         XiaomiTestRules.checkSignal(band, List.of(near));
         assertEquals("-58 dBm, good", text(XiaomiTests.Test.SIGNAL));
-        assertEquals("Only -58 to -58 dBm so far, go further away", text(XiaomiTests.Test.FAR_AWAY));
+        assertEquals("The weakest was -58 dBm, it needs -75 dBm or less", text(XiaomiTests.Test.FAR_ROOM));
+        // Both were next to the phone
+        XiaomiTestRules.checkSignal(band, List.of(near, new SignalHistory.Entry(1500, -22, -24, -21, 101)));
+        assertEquals(State.OPEN, state(XiaomiTests.Test.FAR_ROOM));
         XiaomiTestRules.checkSignal(band, List.of(near, far));
-        assertEquals("Near -58 dBm and 126 kbit/s, far -82 dBm and 40 kbit/s", text(XiaomiTests.Test.FAR_AWAY));
+        assertEquals("Near -58 dBm and 126 kbit/s, far -82 dBm and 40 kbit/s", text(XiaomiTests.Test.FAR_ROOM));
 
         // The same data must not count again
-        XiaomiTests.reset(band, List.of(band), XiaomiTests.Test.FAR_AWAY);
+        XiaomiTests.reset(band, List.of(band), XiaomiTests.Test.FAR_ROOM);
         XiaomiTestRules.checkSignal(band, List.of(near, far));
-        assertEquals(State.OPEN, state(XiaomiTests.Test.FAR_AWAY));
+        assertEquals(State.OPEN, state(XiaomiTests.Test.FAR_ROOM));
     }
 
     @Test
@@ -200,9 +203,9 @@ public class XiaomiTestsTest extends TestBase {
     @Test
     public void alarmSlotOncePerVersion() {
         final String version = XiaomiAlarmSlotTest.getVersion(band);
-        XiaomiAlarmSlotTest.onFinished(band, Outcome.ENDED, "", version);
+        XiaomiAlarmSlotTest.onFinished(band, Outcome.ENDED, "", "All in use", version);
         assertEquals(State.OPEN, state(XiaomiTests.Test.ALARM_SLOT));
-        XiaomiAlarmSlotTest.onFinished(band, Outcome.WORKED, "", version);
+        XiaomiAlarmSlotTest.onFinished(band, Outcome.WORKED, "", "", version);
         assertTrue(XiaomiTests.get(band, XiaomiTests.Test.ALARM_SLOT).isFinished());
 
         XiaomiAlarmSlotTest.setLeftAlarms(band, List.of(new TestAlarm(9, 12, 30, true, false, 0, false)));

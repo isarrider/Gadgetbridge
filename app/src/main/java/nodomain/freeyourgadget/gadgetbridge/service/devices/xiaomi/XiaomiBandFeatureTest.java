@@ -163,9 +163,18 @@ public final class XiaomiBandFeatureTest {
 
         /** Later, and on three days of the week. */
         TestAlarm changed() {
-            final int minutes = hour * 60 + minute + 7;
-            return new TestAlarm(position, minutes / 60 % 24, minutes % 60, true, false,
+            final TestAlarm later = later(7);
+            return new TestAlarm(position, later.hour, later.minute, true, false,
                     Alarm.ALARM_TUE | Alarm.ALARM_THU | Alarm.ALARM_SAT, false);
+        }
+
+        TestAlarm later(final int byMinutes) {
+            final int minutes = hour * 60 + minute + byMinutes;
+            return new TestAlarm(position, minutes / 60 % 24, minutes % 60, enabled, false, repetition, false);
+        }
+
+        boolean hasTimeOf(final TestAlarm other) {
+            return hour == other.hour && minute == other.minute;
         }
 
         /** Whether it would ring at the time of the other one. */
@@ -229,6 +238,7 @@ public final class XiaomiBandFeatureTest {
     private final List<String> passed = new ArrayList<>();
     private final List<String> problems = new ArrayList<>();
     private boolean ended = false;
+    private String endReason = "";
 
     XiaomiBandFeatureTest(final Ui ui, final Band band, final Part part) {
         this(ui, band, part, 1);
@@ -352,6 +362,7 @@ public final class XiaomiBandFeatureTest {
             }
         } catch (final EndedException e) {
             ended = true;
+            endReason = e.getMessage();
             note("ended: " + e.getMessage());
             ui.status(e.getMessage());
         } catch (final InterruptedException e) {
@@ -372,6 +383,11 @@ public final class XiaomiBandFeatureTest {
             return Outcome.PROBLEM;
         }
         return ended || passed.isEmpty() ? Outcome.ENDED : Outcome.WORKED;
+    }
+
+    /** @return why there is no result, or an empty text */
+    public String getEndReason() {
+        return endReason;
     }
 
     /** @return all problems in one line, or an empty text */
@@ -442,6 +458,12 @@ public final class XiaomiBandFeatureTest {
             throw new EndedException("The question was skipped");
         }
 
+        if (shownBefore == 0 && !wasOn) {
+            // The band finds the sleep itself, so there is nothing to send
+            check(true, "The band shows the sleep without the app", "");
+            return;
+        }
+
         boolean keep = wasOn;
         try {
             ui.step(1);
@@ -457,9 +479,6 @@ public final class XiaomiBandFeatureTest {
             ui.step(2);
             final boolean shown = ui.ask("Does the band show the last night now, about " + times + "?",
                     "The app has sent it. Open Sleep on the band again.", "Yes", "No") == 0;
-            if (shown && shownBefore == 0 && !wasOn) {
-                throw new EndedException("The band has shown it before already, so this proves nothing");
-            }
             check(shown, "The band shows the sleep", "The band doesn't show the sleep");
             if (shown && !wasOn) {
                 keep = ui.ask("Send your sleep to the band after each refresh?",
@@ -477,30 +496,32 @@ public final class XiaomiBandFeatureTest {
         ui.status("Preparing");
         deleteLeftAlarms();
         final List<TestAlarm> own = new ArrayList<>(band.getAlarms());
-        final int[] slots = getFreeSlots();
-        if (slots.length < 2) {
-            throw new EndedException("This needs two free alarms. Please delete one, and try it again.");
-        }
+        final int[] slots = getFreeSlots(2);
         // Between one and two minutes, enough for the checks before it rings
         final long ringMillis = (System.currentTimeMillis() / 60_000L + 2) * 60_000L;
-        final long lastMillis = ringMillis + 3 * 60 * 60_000L;
-        final TestAlarm first = TestAlarm.once(slots[0], ringMillis, true);
-        final TestAlarm second = TestAlarm.once(slots[slots.length - 1], lastMillis, true);
-        final TestAlarm changed = second.changed();
+        TestAlarm first = TestAlarm.once(slots[0], ringMillis, true);
+        TestAlarm second = unlike(own, TestAlarm.once(slots[1], ringMillis + 3 * 60 * 60_000L, true));
         final String firstTime = clock(ringMillis);
 
         ui.status("The band rings at " + firstTime + ". Then stop the alarm on the band.");
         try {
             ui.step(0);
-            band.setLeftAlarms(List.of(first, second, changed));
+            band.setLeftAlarms(List.of(first, second, second.changed()));
             set(first, second);
-            check(find(first).ringsLike(first) && find(second).ringsLike(second), "The band has both alarms", "The band doesn't have both alarms");
+            first = findNew(own, first);
+            second = findNew(own, second);
+            if (first == null || second == null) {
+                check(false, "", "The band did not take the new alarms");
+                return;
+            }
+            check(true, "The band has both alarms", "");
+            band.setLeftAlarms(List.of(first, second, second.changed()));
 
             ui.step(1);
             turnOff(second);
 
             ui.step(2);
-            change(changed);
+            change(second.changed());
 
             ui.step(3);
             final long wait = ringMillis + 25_000 - System.currentTimeMillis();
@@ -513,12 +534,9 @@ public final class XiaomiBandFeatureTest {
             note("The band " + (find(first).isOff() ? "turned" : "did not turn") + " off the alarm by itself after it rang");
 
             ui.step(4);
-            delete(first, changed);
+            delete(first, second.changed());
         } finally {
-            // Again if it was stopped. If this doesn't arrive either, they are deleted after the next connection.
-            if (!band.getLeftAlarms().isEmpty()) {
-                band.setAlarms(List.of(first.deleted(), second.deleted()));
-            }
+            deleteAtTheEnd();
         }
 
         ui.step(5);
@@ -533,24 +551,85 @@ public final class XiaomiBandFeatureTest {
     /** The same with a single alarm that never rings, and without any question. */
     private void testAlarmSlot() throws InterruptedException, EndedException {
         deleteLeftAlarms();
-        final int[] slots = getFreeSlots();
-        if (slots.length == 0) {
-            throw new EndedException("All alarms are in use");
-        }
-        final TestAlarm alarm = TestAlarm.once(slots[slots.length - 1], System.currentTimeMillis() + SLOT_ALARM_MILLIS, true);
-        final TestAlarm changed = alarm.changed();
+        final List<TestAlarm> own = new ArrayList<>(band.getAlarms());
+        TestAlarm alarm = unlike(own, TestAlarm.once(getFreeSlots(1)[0], System.currentTimeMillis() + SLOT_ALARM_MILLIS, true));
         try {
-            band.setLeftAlarms(List.of(alarm, changed));
+            band.setLeftAlarms(List.of(alarm, alarm.changed()));
             set(alarm);
-            check(find(alarm).ringsLike(alarm), "The band has the alarm", "The band doesn't have the alarm");
+            alarm = findNew(own, alarm);
+            if (alarm == null) {
+                check(false, "", "The band did not take a new alarm");
+                return;
+            }
+            check(true, "The band has the alarm", "");
+            band.setLeftAlarms(List.of(alarm, alarm.changed()));
             turnOff(alarm);
-            change(changed);
-            delete(changed);
+            change(alarm.changed());
+            delete(alarm.changed());
         } finally {
-            if (!band.getLeftAlarms().isEmpty()) {
-                band.setAlarms(List.of(alarm.deleted()));
+            deleteAtTheEnd();
+        }
+    }
+
+    /** If the test was stopped. If this doesn't arrive either, they are deleted after the next connection. */
+    private void deleteAtTheEnd() {
+        final Map<Integer, TestAlarm> deleted = new HashMap<>();
+        for (final TestAlarm onBand : getLeftAlarmsOnBand()) {
+            deleted.put(onBand.position, onBand.deleted());
+        }
+        if (!deleted.isEmpty()) {
+            band.setAlarms(new ArrayList<>(deleted.values()));
+        }
+    }
+
+    /**
+     * Finds them by their time, since the band may have stored them in other slots than the app wanted. With another time, an
+     * alarm belongs to the user.
+     */
+    private List<TestAlarm> getLeftAlarmsOnBand() {
+        final List<TestAlarm> found = new ArrayList<>();
+        final List<TestAlarm> left = band.getLeftAlarms();
+        for (final TestAlarm onBand : band.getAlarms()) {
+            if (!onBand.unused && left.stream().anyMatch(onBand::hasTimeOf)) {
+                found.add(onBand);
             }
         }
+        return found;
+    }
+
+    /** @return the same alarm, or a later one if the user has one at this time, or at its changed time */
+    private static TestAlarm unlike(final List<TestAlarm> own, final TestAlarm wanted) {
+        TestAlarm alarm = wanted;
+        // Each alarm of the user can be in the way twice
+        for (int i = 0; i < own.size() * 2; i++) {
+            final TestAlarm current = alarm;
+            final TestAlarm changed = alarm.changed();
+            if (own.stream().noneMatch(other -> !other.unused && (other.hasTimeOf(current) || other.hasTimeOf(changed)))) {
+                break;
+            }
+            alarm = alarm.later(1);
+        }
+        return alarm;
+    }
+
+    /**
+     * A band with an empty list may decide itself where it stores a new alarm.
+     *
+     * @param own the alarms before the test
+     * @return the alarm with the slot that it really has, or null if it isn't there
+     */
+    @Nullable
+    private TestAlarm findNew(final List<TestAlarm> own, final TestAlarm wanted) {
+        for (final TestAlarm alarm : band.getAlarms()) {
+            final boolean wasFree = own.stream().noneMatch(before -> before.position == alarm.position && !before.unused);
+            if (wasFree && alarm.ringsLike(wanted)) {
+                if (alarm.position != wanted.position) {
+                    note("The band stored alarm " + wanted.position + " as " + alarm.position);
+                }
+                return new TestAlarm(alarm.position, wanted.hour, wanted.minute, true, false, wanted.repetition, false);
+            }
+        }
+        return null;
     }
 
     private void set(final TestAlarm... alarms) throws InterruptedException, EndedException {
@@ -580,6 +659,14 @@ public final class XiaomiBandFeatureTest {
             off &= find(alarm).isOff();
         }
         check(off, "Deleted alarms are off on the band", "Deleted alarms are still on");
+        if (!off) {
+            // They must not ring, so try at least this
+            final TestAlarm[] turnedOff = new TestAlarm[alarms.length];
+            for (int i = 0; i < alarms.length; i++) {
+                turnedOff[i] = alarms[i].off();
+            }
+            set(turnedOff);
+        }
         if (off) {
             band.setLeftAlarms(List.of());
         }
@@ -587,25 +674,16 @@ public final class XiaomiBandFeatureTest {
 
     /** The connection ended before the last test could delete its alarms. */
     private void deleteLeftAlarms() throws InterruptedException, EndedException {
-        final List<TestAlarm> left = band.getLeftAlarms();
-        if (left.isEmpty()) {
+        if (band.getLeftAlarms().isEmpty()) {
             return;
         }
         readBack();
-        final List<TestAlarm> deleted = new ArrayList<>();
-        for (final TestAlarm alarm : left) {
-            // If the time is another one, it belongs to the user
-            final TestAlarm onBand = find(alarm);
-            if (!onBand.unused && onBand.hour == alarm.hour && onBand.minute == alarm.minute) {
-                deleted.add(alarm.deleted());
-            }
-        }
-        if (!deleted.isEmpty()) {
+        if (!getLeftAlarmsOnBand().isEmpty()) {
             note("Deleting the alarm of the last test");
-            band.setAlarms(deleted);
+            deleteAtTheEnd();
             readBack();
-            for (final TestAlarm alarm : deleted) {
-                if (!find(alarm).isOff()) {
+            for (final TestAlarm alarm : getLeftAlarmsOnBand()) {
+                if (!alarm.isOff()) {
                     throw new EndedException("The alarm of the last test is still on the band");
                 }
             }
@@ -613,8 +691,16 @@ public final class XiaomiBandFeatureTest {
         band.setLeftAlarms(List.of());
     }
 
-    private int[] getFreeSlots() {
-        return band.getAlarms().stream().filter(alarm -> alarm.unused).mapToInt(alarm -> alarm.position).sorted().toArray();
+    private int[] getFreeSlots(final int needed) throws EndedException {
+        final List<TestAlarm> alarms = band.getAlarms();
+        if (alarms.isEmpty()) {
+            throw new EndedException("The app has no alarms for this band");
+        }
+        final int[] slots = alarms.stream().filter(alarm -> alarm.unused).mapToInt(alarm -> alarm.position).sorted().toArray();
+        if (slots.length < needed) {
+            throw new EndedException("This needs " + needed + (needed == 1 ? " free alarm" : " free alarms") + ". Please delete one, and try it again.");
+        }
+        return slots;
     }
 
     /** Asks the band for its alarms. The answer replaces the ones of the app. */

@@ -47,6 +47,8 @@ public final class XiaomiTestRules {
     private static final int MAX_LOSSES = 3;
     private static final double MAX_STEP_DIFFERENCE = 0.01;
     private static final int MIN_FAR_DIFFERENCE_DB = 12;
+    /** Next to the phone, it was -22 to -63 dBm. */
+    private static final int MAX_FAR_DBM = -75;
     private static final int MIN_BATTERY_HOURS = 24;
 
     // Sports that are known already
@@ -156,7 +158,7 @@ public final class XiaomiTestRules {
         final int last = entries.get(entries.size() - 1).average();
         XiaomiTests.worked(device, Test.SIGNAL, last + " dBm, " + (last >= -70 ? "good" : last >= -85 ? "medium" : "weak"));
 
-        final long since = XiaomiTests.getSince(device, Test.FAR_AWAY);
+        final long since = XiaomiTests.getSince(device, Test.FAR_ROOM);
         SignalHistory.Entry near = null;
         SignalHistory.Entry far = null;
         for (final SignalHistory.Entry entry : entries) {
@@ -169,13 +171,13 @@ public final class XiaomiTestRules {
         if (near == null) {
             return;
         }
-        if (near.average() - far.average() >= MIN_FAR_DIFFERENCE_DB) {
-            keep(device, Test.FAR_AWAY, String.format(
+        if (far.average() <= MAX_FAR_DBM && near.average() - far.average() >= MIN_FAR_DIFFERENCE_DB) {
+            keep(device, Test.FAR_ROOM, String.format(
                     Locale.ROOT, "Near %d dBm and %d kbit/s, far %d dBm and %d kbit/s",
                     near.average(), near.kbitPerSecond(), far.average(), far.kbitPerSecond()
             ));
         } else {
-            XiaomiTests.open(device, Test.FAR_AWAY, "Only " + far.average() + " to " + near.average() + " dBm so far, go further away");
+            XiaomiTests.open(device, Test.FAR_ROOM, "The weakest was " + far.average() + " dBm, it needs " + MAX_FAR_DBM + " dBm or less");
         }
     }
 
