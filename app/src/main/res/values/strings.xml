@@ -5402,10 +5402,6 @@ The result is the average of all the measurements.</string>
     <string name="fork_update_checking">Checking for updates</string>
     <string name="fork_update_newest">You have the newest build (%1$d)</string>
     <string name="fork_update_failed">The check for updates failed. Is the phone online?</string>
-    <string name="fork_update_allow">Allow the access to the Internet Helper, then check again</string>
-    <string name="fork_update_no_helper">You have build %1$d.\n\nGadgetbridge has no access to the internet. With the add-on app Internet Helper, it can check by itself. Without it, you can open the page with all builds.</string>
-    <string name="fork_update_open_page">Open the page</string>
-    <string name="fork_update_get_helper">Get the add-on</string>
     <string name="fork_update_no_browser">There is no browser on this phone</string>
     <string name="pref_display_tests_tab_title">Show the tab Tests</string>
     <string name="pref_display_tests_tab_summary">Only if a Xiaomi Smart Band 9 Active was added</string>

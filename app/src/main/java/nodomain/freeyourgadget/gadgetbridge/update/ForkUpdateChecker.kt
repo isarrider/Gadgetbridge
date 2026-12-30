@@ -21,45 +21,38 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
 import androidx.core.content.edit
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runInterruptible
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withContext
 import nodomain.freeyourgadget.gadgetbridge.BuildConfig
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.R
-import nodomain.freeyourgadget.gadgetbridge.util.AndroidUtils
 import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils
-import nodomain.freeyourgadget.gadgetbridge.util.InternetHelperSingleton
-import nodomain.freeyourgadget.gadgetbridge.util.PermissionsUtils
-import nodomain.freeyourgadget.internethelper.aidl.http.HttpRequest
 import org.json.JSONException
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import java.time.Instant
 import java.time.format.DateTimeParseException
 
 /**
  * FOR THIS FORK ONLY: checks if there is a newer build in [ForkReleases].
  *
- * Gadgetbridge has no access to the internet, and this doesn't change it. The add-on app "Internet Helper" asks GitHub for the
- * list of builds, and nothing about the user or the devices is sent. Without the add-on, the page with the builds can be opened
- * in the browser instead. The browser also downloads the APK, so the app needs no permission to install it.
+ * The official Gadgetbridge has no access to the internet. The build of this fork has it only for this check: its network
+ * security config allows no other server, and [GBApplication.hasDirectInternetAccess] keeps the other features as they are.
+ * Nothing about the user or the devices is sent. The browser downloads the APK, so the app needs no permission to install it.
  */
 object ForkUpdateChecker {
     private val LOG: Logger = LoggerFactory.getLogger(ForkUpdateChecker::class.java)
 
-    private const val HELPER_URL = "https://codeberg.org/Freeyourgadget/Internethelper"
-    private const val TIMEOUT_MILLIS = 20_000L
-    private const val MAX_RESPONSE_CHARS = 2_000_000
+    private const val TIMEOUT_MILLIS = 10_000
 
     private const val PREF_LAST_CHECK = "fork_update_last_check"
     private const val PREF_AVAILABLE = "fork_update_available"
@@ -81,18 +74,11 @@ object ForkUpdateChecker {
         return if (available > getInstalled(context) && available > prefs.getLong(PREF_SKIPPED, 0)) available else 0
     }
 
-    private fun isHelperInstalled(): Boolean = AndroidUtils.isPackageInstalled(PermissionsUtils.PACKAGE_INTERNET_HELPER)
-
-    private fun isHelperAllowed(context: Context): Boolean =
-        PermissionsUtils.checkPermission(context, PermissionsUtils.CUSTOM_PERM_INTERNET_HELPER)
-
     /** Silent, and at most every few hours. */
     @JvmStatic
     fun checkOnStart(activity: AppCompatActivity, onChanged: Runnable) {
         val lastCheck = GBApplication.getPrefs().preferences.getLong(PREF_LAST_CHECK, 0)
-        if (isSupported() && isHelperInstalled() && isHelperAllowed(activity)
-            && ForkReleases.isCheckDue(System.currentTimeMillis(), lastCheck)
-        ) {
+        if (isSupported() && ForkReleases.isCheckDue(System.currentTimeMillis(), lastCheck)) {
             check(activity, onChanged, false)
         }
     }
@@ -100,15 +86,8 @@ object ForkUpdateChecker {
     /** Asks right away and shows the result. */
     @JvmStatic
     fun checkFromMenu(activity: AppCompatActivity, onChanged: Runnable) {
-        if (!isHelperInstalled()) {
-            showWithoutHelper(activity)
-        } else if (!isHelperAllowed(activity)) {
-            ActivityCompat.requestPermissions(activity, arrayOf(PermissionsUtils.CUSTOM_PERM_INTERNET_HELPER), 0)
-            Toast.makeText(activity, R.string.fork_update_allow, Toast.LENGTH_LONG).show()
-        } else {
-            Toast.makeText(activity, R.string.fork_update_checking, Toast.LENGTH_SHORT).show()
-            check(activity, onChanged, true)
-        }
+        Toast.makeText(activity, R.string.fork_update_checking, Toast.LENGTH_SHORT).show()
+        check(activity, onChanged, true)
     }
 
     private fun check(activity: AppCompatActivity, onChanged: Runnable, isFromMenu: Boolean) {
@@ -117,11 +96,7 @@ object ForkUpdateChecker {
         prefs.edit { putLong(PREF_LAST_CHECK, System.currentTimeMillis()) }
         activity.lifecycleScope.launch {
             val newest = try {
-                ForkReleases.findNewest(withTimeout(TIMEOUT_MILLIS) { runInterruptible(Dispatchers.IO) { download() } })
-            } catch (e: TimeoutCancellationException) {
-                LOG.warn("The check for updates took too long")
-                onFailed(activity, isFromMenu)
-                return@launch
+                ForkReleases.findNewest(withContext(Dispatchers.IO) { download() })
             } catch (e: IOException) {
                 LOG.warn("The check for updates failed: {}", e.message)
                 onFailed(activity, isFromMenu)
@@ -153,21 +128,19 @@ object ForkUpdateChecker {
     }
 
     private fun download(): String {
-        val response = InternetHelperSingleton.send(
-            ForkReleases.API_URL.toUri(),
-            HttpRequest.Method.GET,
-            mapOf("Accept" to "application/vnd.github+json", "User-Agent" to "Gadgetbridge-fork"),
-            null,
-        ) ?: throw IOException("No answer from the internet helper")
-        response.data.bufferedReader().use { reader ->
-            if (response.statusCode != 200) {
-                throw IOException("HTTP ${response.statusCode}")
+        val connection = URL(ForkReleases.API_URL).openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = TIMEOUT_MILLIS
+            connection.readTimeout = TIMEOUT_MILLIS
+            connection.setRequestProperty("Accept", "application/vnd.github+json")
+            // GitHub refuses requests without it. The default one has the model of the phone.
+            connection.setRequestProperty("User-Agent", "Gadgetbridge-fork")
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                throw IOException("HTTP ${connection.responseCode}")
             }
-            val text = reader.readText()
-            if (text.length > MAX_RESPONSE_CHARS) {
-                throw IOException("Too long")
-            }
-            return text
+            return connection.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            connection.disconnect()
         }
     }
 
@@ -191,16 +164,6 @@ object ForkUpdateChecker {
                 GBApplication.getPrefs().preferences.edit { putLong(PREF_SKIPPED, build.number) }
                 onChanged.run()
             }
-            .show()
-    }
-
-    private fun showWithoutHelper(activity: AppCompatActivity) {
-        MaterialAlertDialogBuilder(activity)
-            .setTitle(R.string.fork_update_check)
-            .setMessage(activity.getString(R.string.fork_update_no_helper, getInstalled(activity)))
-            .setPositiveButton(R.string.fork_update_open_page) { _, _ -> openInBrowser(activity, ForkReleases.PAGE_URL) }
-            .setNeutralButton(R.string.fork_update_get_helper) { _, _ -> openInBrowser(activity, HELPER_URL) }
-            .setNegativeButton(R.string.fork_update_later, null)
             .show()
     }
 
