@@ -1,0 +1,38 @@
+# Throwaway branch, not for merging: runs the Xiaomi unit tests with the real Android toolchain,
+# because the "Build APK" workflow doesn't run any tests.
+name: Check Xiaomi tests
+
+on:
+  push:
+    branches: [check-updater-built-in]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the build derives the version from the number of commits
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run the tests
+        run: ./gradlew :app:testMainDebugUnitTest --tests '*devices.xiaomi*' --tests '*gadgetbridge.update*' --tests '*gadgetbridge.util*' --tests '*harts*' --tests '*Hrv*' --tests '*oordinator*' --stacktrace
+      - name: Show the results
+        if: always()
+        run: grep -ho '<testsuite [^>]*' app/build/test-results/*/*.xml | sed 's/timestamp.*//'
+
+      - name: Permissions of the builds
+        if: always()
+        run: |
+          ./gradlew :app:processMainlineNopebbleManifest :app:processMainlineNightlyManifest :app:compileMainlineNopebbleKotlin -q || true
+          for v in mainlineNopebble mainlineNightly; do
+            f=$(find app/build/intermediates/merged_manifest* -path "*$v/*" -name AndroidManifest.xml | head -1)
+            echo "PERM $v $f: $(grep -c 'android.permission.INTERNET"' "$f") $(grep -o 'networkSecurityConfig="[^"]*"' "$f")"
+          done
