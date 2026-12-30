@@ -176,21 +176,119 @@ public class XiaomiAlarmsTest {
         assertEquals(3, sent.get(2).getSchedule().getDeleteAlarm().getId(0));
     }
 
-    @Test
-    public void formsToTurnOff() {
-        final Alarm off = alarm(0, 7, false, false);
-        for (int form = 0; form < XiaomiScheduleService.OFF_FORMS; form++) {
-            offForm = form;
-            service.readAlarms(Alarms.newBuilder().addAlarm(watchAlarm(0, 7, 26, true)).build());
-            sent.clear();
-            service.onSetAlarms(new ArrayList<>(List.of(off)));
-            assertEquals(form == XiaomiScheduleService.OFF_TWO_STEPS ? 2 : 1, sent.size());
-            final var details = sent.get(sent.size() - 1).getSchedule().getEditAlarm().getAlarmDetails();
-            assertFalse(details.getEnabled());
-            assertEquals(off.getMinute(), details.getTime().getMinute());
-            assertEquals(form != XiaomiScheduleService.OFF_WITHOUT_ENABLED, details.hasEnabled());
-            assertEquals(form == XiaomiScheduleService.OFF_WITH_DAYS, details.hasRepeatFlags());
+    private static Alarm off(final int position, final int hour) {
+        final Alarm alarm = alarm(position, hour, false);
+        alarm.setEnabled(false);
+        return alarm;
+    }
+
+    private List<Integer> subtypes() {
+        final List<Integer> subtypes = new ArrayList<>();
+        for (final XiaomiProto.Command command : sent) {
+            subtypes.add(command.getSubtype());
         }
+        return subtypes;
+    }
+
+    private void readOne(final int hour) {
+        service.readAlarms(Alarms.newBuilder().addAlarm(watchAlarm(0, hour, 26, true)).setUnknown4(1).build());
+        sent.clear();
+    }
+
+    @Test
+    public void turnOff_usual() {
+        readOne(7);
+        set(off(0, 7));
+        assertEquals(List.of(EDIT), subtypes());
+        assertFalse(sent.get(0).getSchedule().getEditAlarm().getAlarmDetails().getEnabled());
+    }
+
+    @Test
+    public void turnOff_otherCommand() {
+        offForm = XiaomiScheduleService.OFF_OTHER_COMMAND;
+        readOne(7);
+        set(off(0, 7));
+        assertEquals(List.of(3), subtypes());
+        assertFalse(sent.get(0).getSchedule().getEditAlarm().getAlarmDetails().getEnabled());
+
+        // Everything else stays as usual
+        sent.clear();
+        set(alarm(0, 8, false));
+        assertEquals(List.of(EDIT), subtypes());
+    }
+
+    @Test
+    public void turnOff_createdAgain() {
+        offForm = XiaomiScheduleService.OFF_CREATED_AGAIN;
+        readOne(7);
+        set(off(0, 7));
+        assertEquals(List.of(DELETE, CREATE), subtypes());
+        assertEquals(List.of(0), sent.get(0).getSchedule().getDeleteAlarm().getIdList());
+        assertFalse(sent.get(1).getSchedule().getCreateAlarm().getEnabled());
+    }
+
+    @Test
+    public void turnOff_onlyInApp() {
+        offForm = XiaomiScheduleService.OFF_ONLY_IN_APP;
+        readOne(7);
+        set(off(0, 7));
+        assertEquals(List.of(DELETE), subtypes());
+
+        // The band has none now, but the app keeps it
+        assertFalse(service.needsUpdate(off(0, 7), null));
+        assertTrue(service.needsUpdate(alarm(0, 7, false), null));
+        sent.clear();
+        set(off(0, 7));
+        assertTrue(sent.isEmpty());
+
+        set(alarm(0, 7, false));
+        assertEquals(List.of(CREATE), subtypes());
+        assertTrue(sent.get(0).getSchedule().getCreateAlarm().getEnabled());
+    }
+
+    @Test
+    public void turnOff_onlyInApp_deletesFixedOnes() {
+        offForm = XiaomiScheduleService.OFF_ONLY_IN_APP;
+        service.readAlarms(band9Active(3));
+        sent.clear();
+        final ArrayList<Alarm> alarms = new ArrayList<>();
+        alarms.add(alarm(3, 7, true));
+        service.onSetAlarms(alarms);
+        assertEquals(List.of(DELETE), subtypes());
+        assertEquals(List.of(3), sent.get(0).getSchedule().getDeleteAlarm().getIdList());
+    }
+
+    /** The alarm at 7 is only in the app. The one at 9 is new, and the band gives it the number of the other one. */
+    @Test
+    public void onlyInApp_isNotLostIfTheBandTakesItsNumber() {
+        offForm = XiaomiScheduleService.OFF_ONLY_IN_APP;
+        readOne(9);
+        final Alarm kept = off(0, 7);
+        final Alarm created = alarm(1, 9, false);
+        final Alarm unused = alarm(2, 6, true);
+
+        assertEquals(List.of(created), service.moveAlarmsOnlyInApp(List.of(kept, created, unused)));
+        assertEquals(7, created.getHour());
+        assertFalse(created.getEnabled());
+        assertFalse(created.getUnused());
+        // The first one gets the values of the band after this
+        assertTrue(service.needsUpdate(kept, alarm(0, 9, false)));
+        assertFalse(service.needsUpdate(created, null));
+        assertTrue(unused.getUnused());
+    }
+
+    @Test
+    public void onlyInApp_doesNotMoveIfItIsTurnedOnOnTheBand() {
+        offForm = XiaomiScheduleService.OFF_ONLY_IN_APP;
+        readOne(7);
+        assertTrue(service.moveAlarmsOnlyInApp(List.of(off(0, 7), alarm(1, 6, true))).isEmpty());
+    }
+
+    @Test
+    public void usual_neverMovesAlarms() {
+        readOne(9);
+        assertTrue(service.moveAlarmsOnlyInApp(List.of(off(0, 7), alarm(1, 6, true))).isEmpty());
+        assertTrue(service.needsUpdate(off(0, 7), null));
     }
 
     /** The answer of a band on which no alarm was ever set. */

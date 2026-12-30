@@ -450,7 +450,7 @@ public final class XiaomiBandFeatureTest {
             ui.step(0);
             band.setLeftAlarms(List.of(alarm));
             set(alarm);
-            alarm = findNew(own, alarm);
+            alarm = findNew(alarm);
             if (alarm == null) {
                 check(false, "", "The band did not take the new alarm");
                 return;
@@ -489,7 +489,7 @@ public final class XiaomiBandFeatureTest {
         try {
             band.setLeftAlarms(List.of(alarm, alarm.changed()));
             set(alarm);
-            alarm = findNew(own, alarm);
+            alarm = findNew(alarm);
             if (alarm == null) {
                 check(false, "", "The band did not take a new alarm");
                 return;
@@ -497,12 +497,15 @@ public final class XiaomiBandFeatureTest {
             check(true, "The band has the alarm", "");
             band.setLeftAlarms(List.of(alarm, alarm.changed()));
             turnOff(alarm, "an alarm");
+            // The band may give it another number each time it is created again
             change(alarm.changed());
-            turnOff(alarm.changed(), "a weekly alarm");
+            alarm = locate(alarm.changed());
+            turnOff(alarm, "a weekly alarm");
             // On again, or it would look deleted
-            set(alarm.changed());
+            set(alarm);
+            alarm = locate(alarm);
             check(!find(alarm).isOff(), "The app can turn it on again", "The app can't turn it on again");
-            delete(alarm.changed());
+            delete(alarm);
         } finally {
             deleteAtTheEnd();
         }
@@ -552,14 +555,13 @@ public final class XiaomiBandFeatureTest {
     /**
      * A band with an empty list may decide itself where it stores a new alarm.
      *
-     * @param own the alarms before the test
      * @return the alarm with the slot that it really has, or null if it isn't there
      */
     @Nullable
-    private TestAlarm findNew(final List<TestAlarm> own, final TestAlarm wanted) {
+    private TestAlarm findNew(final TestAlarm wanted) {
         for (final TestAlarm alarm : band.getAlarms()) {
-            final boolean wasFree = own.stream().noneMatch(before -> before.position == alarm.position && !before.unused);
-            if (wasFree && alarm.ringsLike(wanted)) {
+            // None of the user has this time. The band can take the number of one that is only in the app, which then moves.
+            if (alarm.ringsLike(wanted)) {
                 if (alarm.position != wanted.position) {
                     note("The band stored alarm " + wanted.position + " as " + alarm.position);
                 }
@@ -576,10 +578,27 @@ public final class XiaomiBandFeatureTest {
 
     private void turnOff(final TestAlarm alarm, final String name) throws InterruptedException, EndedException {
         set(alarm.off());
-        if (!find(alarm).isOff()) {
+        if (!isTurnedOff(alarm)) {
             findOffForm(alarm);
         }
-        check(find(alarm).isOff(), "The app can turn off " + name, "The app can't turn off " + name);
+        check(isTurnedOff(alarm), "The app can turn off " + name, "The app can't turn off " + name);
+    }
+
+    /** Whether it is still there, but turned off. It must not ring under another number either. */
+    private boolean isTurnedOff(final TestAlarm wanted) {
+        final TestAlarm alarm = find(wanted);
+        return !alarm.unused && !alarm.enabled && alarm.hasTimeOf(wanted)
+                && band.getAlarms().stream().noneMatch(other -> !other.isOff() && other.hasTimeOf(wanted));
+    }
+
+    /** @return the same alarm with the position that it has now. No other alarm has its time. */
+    private TestAlarm locate(final TestAlarm wanted) {
+        for (final TestAlarm alarm : band.getAlarms()) {
+            if (!alarm.unused && alarm.hasTimeOf(wanted)) {
+                return new TestAlarm(alarm.position, wanted.hour, wanted.minute, wanted.enabled, false, wanted.repetition, wanted.smartWakeup);
+            }
+        }
+        return wanted;
     }
 
     /** Tries the other ways to turn off an alarm. If one works, the app uses it from now on. */
@@ -593,7 +612,7 @@ public final class XiaomiBandFeatureTest {
                 }
                 band.setAlarmOffForm(form);
                 set(alarm.off());
-                found = find(alarm).isOff();
+                found = isTurnedOff(alarm);
                 note("Turning it off in form " + form + " instead of " + before + (found ? " works" : " doesn't work"));
             }
         } finally {
@@ -605,7 +624,8 @@ public final class XiaomiBandFeatureTest {
 
     private void change(final TestAlarm changed) throws InterruptedException, EndedException {
         set(changed);
-        check(find(changed).ringsLike(changed) && find(changed).repetition == changed.repetition,
+        final TestAlarm onBand = find(locate(changed));
+        check(onBand.ringsLike(changed) && onBand.repetition == changed.repetition,
                 "The app can change the time and the days", "The app can't change the time and the days");
     }
 
