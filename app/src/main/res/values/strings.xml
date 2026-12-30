@@ -1408,8 +1408,6 @@
     <string name="user_feedback_all_alarms_disabled">All alarms disabled</string>
     <string name="pref_title_do_not_archive_activity_data">Do not archive activity data</string>
     <string name="pref_summary_do_not_archive_activity_data">Do not mark activities as synced on the device. Useful if Gadgetbridge is used together with other apps. This may cause the watch to run out of space and/or stop syncing properly.</string>
-    <string name="xiaomi_send_sleep_result_title">Send sleep to the device (experimental)</string>
-    <string name="xiaomi_send_sleep_result_summary">After each transfer of activity data, send the sleep of today back to the device, so that it can show it</string>
     <string name="xiaomi_reuse_finished_files_title">Shorter transfers</string>
     <string name="xiaomi_reuse_finished_files_summary">Don\'t transfer data again that is already on the phone and doesn\'t change any more. For devices that keep their data after a transfer.</string>
     <string name="xiaomi_fetch_files_together_title">Faster transfers</string>

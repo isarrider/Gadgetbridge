@@ -235,7 +235,7 @@ public class XiaomiTestsTest extends TestBase {
         activity.getSupportFragmentManager().beginTransaction().add(android.R.id.content, fragment).commitNow();
         assertNotNull(fragment.requireView().findViewById(R.id.tests_title));
         fragment.show(List.of(band, other), band);
-        assertEquals("5 tests left for you", ((TextView) fragment.requireView().findViewById(R.id.tests_title)).getText().toString());
+        assertEquals("4 tests left for you", ((TextView) fragment.requireView().findViewById(R.id.tests_title)).getText().toString());
         assertEquals(View.VISIBLE, fragment.requireView().findViewById(R.id.tests_problems).getVisibility());
         fragment.requireView().findViewById(R.id.tests_finished_header).performClick();
     }

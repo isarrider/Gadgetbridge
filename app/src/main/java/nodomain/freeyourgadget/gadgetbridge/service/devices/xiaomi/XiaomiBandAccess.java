@@ -200,18 +200,6 @@ final class XiaomiBandAccess implements XiaomiBandFeatureTest.Band {
         return new XiaomiBandFeatureTest.Day(activeMinutes, steps);
     }
 
-    @Override
-    public boolean isSleepSentToBand() {
-        return XiaomiPreferences.sendSleepResult(device());
-    }
-
-    @Override
-    public void setSleepSentToBand(final boolean enabled) {
-        GBApplication.getDeviceSpecificSharedPrefs(device().getAddress()).edit()
-                .putBoolean(XiaomiPreferences.PREF_SEND_SLEEP_RESULT, enabled)
-                .apply();
-    }
-
     @NonNull
     @Override
     public List<XiaomiBandFeatureTest.TestAlarm> getLeftAlarms() {

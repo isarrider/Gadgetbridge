@@ -401,7 +401,6 @@ public class XiaomiActivityFileFetcher {
             finishNotification();
             showTransfer();
             mHealthService.getSupport().getDevice().sendDeviceUpdateIntent(mHealthService.getSupport().getContext());
-            mHealthService.sendSleepResult();
             mHealthService.getSupport().requestEventLog();
         }
     }

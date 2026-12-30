@@ -74,11 +74,9 @@ public final class XiaomiTests {
                 "Open the heart rate on the band, and wait for the result. Then refresh. The app checks if the value has arrived."),
 
         ALARM_RINGS(Group.ASK, "Alarms", "Does the band ring?", "3 min",
-                "The app sets an alarm that rings after 1 to 2 minutes, and asks you if it did. Your own alarms are restored at the end."),
+                "The app sets an alarm that rings after 1 to 2 minutes, and asks you if it did. It only uses free alarms."),
         NUMBERS(Group.ASK, "Steps and active minutes", "Type in what the band shows", "1 min",
                 "The app asks for two numbers that the band shows for today, and compares them with its own."),
-        SLEEP_SHOWN(Group.ASK, "Sleep on the band", "Does it show the last night?", "2 min",
-                "The app sends the last night to the band and asks you if the band shows it. It needs a night that ended today."),
 
         CONNECTING(Group.BY_ITSELF, "Time and battery after connecting", "Waits for the next connection", null,
                 "How long it takes after connecting until the band answers. The app sets the time and asks for the battery at this moment."),

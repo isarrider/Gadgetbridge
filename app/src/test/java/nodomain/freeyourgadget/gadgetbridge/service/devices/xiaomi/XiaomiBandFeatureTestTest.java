@@ -56,10 +56,6 @@ public class XiaomiBandFeatureTestTest {
         String stopAt = null;
         Integer stepsOnBand = 5000;
         Integer activeOnBand = 21;
-        boolean sendSleep = false;
-        boolean sleepShown = false;
-        boolean showsSleep = true;
-        int sent = 0;
         XiaomiBandFeatureTest test;
 
         Simulation() {
@@ -103,12 +99,6 @@ public class XiaomiBandFeatureTestTest {
             if (title.contains("ring")) {
                 return rings ? 0 : 1;
             }
-            if (title.contains("about")) {
-                return showsSleep && sent > 0 ? 0 : 1;
-            }
-            if (title.contains("show the last night now?")) {
-                return sleepShown ? 0 : 1;
-            }
             return 1;
         }
 
@@ -130,13 +120,7 @@ public class XiaomiBandFeatureTestTest {
 
         @Override
         public void sync() {
-            // Another band must not count
-            XiaomiBandFeatureTest.onCommandSent(OTHER_ADDRESS, 8, 41);
             XiaomiBandFeatureTest.onCommandReceived(ADDRESS, 8, 1);
-            if (sendSleep) {
-                sent++;
-                XiaomiBandFeatureTest.onCommandSent(ADDRESS, 8, 41);
-            }
         }
 
         @Override
@@ -190,16 +174,6 @@ public class XiaomiBandFeatureTestTest {
         @Override
         public Day getToday() {
             return new Day(20, 4990);
-        }
-
-        @Override
-        public boolean isSleepSentToBand() {
-            return sendSleep;
-        }
-
-        @Override
-        public void setSleepSentToBand(final boolean enabled) {
-            sendSleep = enabled;
         }
 
         @NonNull
@@ -348,27 +322,6 @@ public class XiaomiBandFeatureTestTest {
         assertEquals(Outcome.PROBLEM, simulation.run(Part.DAY));
         // Without the numbers of the user, since it is logged
         assertEquals("The band shows more steps than the app. The band shows 10 more active minutes than the app", simulation.test.getProblem());
-    }
-
-    @Test
-    public void sleepOnTheBand() {
-        final Simulation simulation = new Simulation();
-        assertEquals(Outcome.WORKED, simulation.run(Part.SLEEP_ON_BAND));
-        // The user did not want to keep it
-        assertFalse(simulation.sendSleep);
-
-        simulation.showsSleep = false;
-        assertEquals(Outcome.PROBLEM, simulation.run(Part.SLEEP_ON_BAND));
-
-        // The band finds the sleep itself, so nothing is sent
-        simulation.showsSleep = true;
-        simulation.sleepShown = true;
-        final int sent = simulation.sent;
-        assertEquals(Outcome.WORKED, simulation.run(Part.SLEEP_ON_BAND));
-        assertEquals(sent, simulation.sent);
-
-        simulation.night = null;
-        assertEquals(Outcome.ENDED, simulation.run(Part.SLEEP_ON_BAND));
     }
 
     @Test
