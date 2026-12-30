@@ -245,7 +245,8 @@ screens.
   health values, names or addresses, but the rest of the log does, so **never publish it**.
 
 The tests of the alarms only use free alarms, so the own ones stay as they are. The one that runs by itself sets an alarm for the
-next day after a refresh, and deletes it about 20 seconds later. It is repeated after an update of the app or the band. If the
+next day after a refresh, and deletes it about 15 seconds later. A message shows when it starts and when it is finished, so
+leave Bluetooth on until then. Two bands are tested one after the other. It is repeated after an update of the app or the band. If the
 connection ends in between, the alarm is deleted after the next connection. If the band leaves the alarm on, the test tries
 three other ways to turn it off, and the app keeps the one that works.
 
