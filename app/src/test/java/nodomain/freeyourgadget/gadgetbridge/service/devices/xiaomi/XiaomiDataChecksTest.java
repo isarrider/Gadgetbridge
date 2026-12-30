@@ -111,6 +111,20 @@ public class XiaomiDataChecksTest extends TestBase {
         );
     }
 
+    /** From a real log: the minute of the total went on, which was a lot compared with the 302 steps of the morning. */
+    @Test
+    public void totalInTheMiddleOfAMinute() {
+        final List<XiaomiActivitySample> minutes = new ArrayList<>();
+        minutes.add(minute(0, 1, 302, 80));
+        minutes.add(minute(1, 1, 0, 80));
+        minutes.add(minute(2, 1, 0, 80));
+        minutes.add(minute(3, 1, 42, 80));
+        assertEquals(0, XiaomiDataChecks.getWorstStepDifference(minutes, List.of(summary(3 * 60 + 14, 302))), 0);
+        assertEquals(0, XiaomiDataChecks.getWorstStepDifference(minutes, List.of(summary(3 * 60 + 14, 344))), 0);
+        assertEquals(0.5, XiaomiDataChecks.getWorstStepDifference(minutes, List.of(summary(3 * 60 + 14, 688))), 0);
+        assertEquals(0.51, XiaomiDataChecks.getWorstStepDifference(minutes, List.of(summary(3 * 60 + 14, 200))), 0.001);
+    }
+
     @Test
     public void walks() {
         final List<XiaomiActivitySample> minutes = minutes(0, 5, 0);

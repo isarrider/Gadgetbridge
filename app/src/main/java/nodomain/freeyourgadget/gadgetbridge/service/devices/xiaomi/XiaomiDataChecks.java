@@ -133,9 +133,10 @@ final class XiaomiDataChecks {
             final int end = (int) (summary.getTimestamp() / 1000);
             final int start = (int) (DateTimeUtils.dayStart(new Date((end - SUMMARY_DELAY_SECONDS) * 1000L)).getTime() / 1000);
             final Integer sum = sumSteps(minutes, start, end, summary.getSteps());
-            if (sum != null) {
-                // The last minute is not over yet, which matters only if there are few steps
-                final int difference = Math.max(0, Math.abs(sum - summary.getSteps()) - 20);
+            // The minute of the total was not over yet, so it can have got more steps later
+            final Integer sumBefore = sumSteps(minutes, start, end - end % 60, summary.getSteps());
+            if (sum != null && sumBefore != null) {
+                final int difference = Math.max(0, Math.max(summary.getSteps() - sum, sumBefore - summary.getSteps()));
                 worst = Math.max(worst == null ? 0 : worst, (double) difference / summary.getSteps());
             }
         }
