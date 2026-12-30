@@ -47,6 +47,8 @@ public class XiaomiBandFeatureTestTest {
         List<TestAlarm> left = List.of();
         Night night = new Night(System.currentTimeMillis() - 9 * 3_600_000L, System.currentTimeMillis() - 3_600_000L, 400, 30, true);
         boolean connected = true;
+        /** How often the app is still busy with a transfer when it is asked */
+        int busy = 0;
         boolean bandTakesAlarms = true;
         boolean rings = true;
         /** As if there never was an alarm: the band uses the first free slot. */
@@ -134,7 +136,7 @@ public class XiaomiBandFeatureTestTest {
 
         @Override
         public boolean isBusy() {
-            return false;
+            return busy > 0 && busy-- > 0;
         }
 
         @NonNull
@@ -145,7 +147,8 @@ public class XiaomiBandFeatureTestTest {
 
         @Override
         public void setAlarms(final List<TestAlarm> wanted) {
-            if (bandTakesAlarms && answers > 0) {
+            // The app ignores it during a transfer
+            if (bandTakesAlarms && answers > 0 && busy == 0) {
                 for (final TestAlarm alarm : wanted) {
                     int position = alarm.position;
                     if (choosesSlot && !alarm.unused && alarms.get(position).unused) {
@@ -304,6 +307,26 @@ public class XiaomiBandFeatureTestTest {
         simulation.canDelete = false;
         assertEquals(Outcome.PROBLEM, simulation.run(Part.ALARM_SLOT));
         assertFalse(simulation.alarms.get(2).enabled);
+    }
+
+    /** On 30 December, the app ignored the change during a transfer, so the test could not delete the alarm of the last one. */
+    @Test
+    public void waitsForTheTransfer() {
+        final Simulation simulation = new Simulation();
+        simulation.alarms.set(4, new TestAlarm(4, 23, 5, true, false, 0, false));
+        simulation.left = List.of(simulation.alarms.get(4));
+        simulation.busy = 5;
+        assertEquals(Outcome.WORKED, simulation.run(Part.ALARM_SLOT));
+        assertTrue(simulation.left.isEmpty());
+        simulation.assertOwnAlarms();
+    }
+
+    @Test
+    public void bluetoothIsTurnedOff() {
+        final Simulation simulation = new Simulation();
+        simulation.connected = false;
+        assertEquals(Outcome.ENDED, simulation.run(Part.ALARM_SLOT));
+        assertTrue(simulation.test.getEndReason(), simulation.test.getEndReason().contains("connection ended"));
     }
 
     /** The band confirmed the usual message, but the alarm stayed on. */

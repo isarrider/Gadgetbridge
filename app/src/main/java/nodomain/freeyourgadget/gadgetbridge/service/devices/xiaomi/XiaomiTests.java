@@ -82,7 +82,7 @@ public final class XiaomiTests {
                 "How long it takes after connecting until the band answers. The app sets the time and asks for the battery at this moment."),
         ALARM_SLOT(Group.BY_ITSELF, "Alarms: set, change and delete", "Waits for the next refresh", null,
                 "After a refresh, the app sets an alarm for the next day in a free slot, turns it off, changes it, and deletes it. After each "
-                        + "step it asks the band for its alarms. This takes about 20 seconds, and is repeated after an update of the app or the band."),
+                        + "step it asks the band for its alarms. This takes about 15 seconds, and is repeated after an update of the app or the band."),
         SPEED(Group.BY_ITSELF, "Transfer speed", "Waits for the next refresh", null, "If all files arrived, and how fast."),
         SIGNAL(Group.BY_ITSELF, "Signal strength", "Waits for the next refresh", null, "How strong the phone receives the band."),
         LOST(Group.BY_ITSELF, "Lost connections", "Waits for the next connection", null,
@@ -250,6 +250,10 @@ public final class XiaomiTests {
         } catch (final JSONException e) {
             LOG.error("Failed to store the result of a test", e);
         }
+        notifyChanged();
+    }
+
+    static void notifyChanged() {
         LocalBroadcastManager.getInstance(GBApplication.getContext()).sendBroadcast(new Intent(ACTION_CHANGED));
     }
 

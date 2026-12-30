@@ -19,8 +19,10 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import org.json.JSONArray;
@@ -29,13 +31,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import nodomain.freeyourgadget.gadgetbridge.BuildConfig;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFeatureTest.Part;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFeatureTest.TestAlarm;
+import nodomain.freeyourgadget.gadgetbridge.util.GB;
 
 /**
  * FOR THIS FORK ONLY: tests the alarms without the user, once for each version of the app and of the band.
@@ -43,13 +48,19 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFea
  * The connection can end at any time. So the alarms of a test are remembered before they are sent, and deleted after the next
  * connection if they are still there. This is also true for the test that rings.
  */
-final class XiaomiAlarmSlotTest {
+public final class XiaomiAlarmSlotTest {
     private static final Logger LOG = LoggerFactory.getLogger(XiaomiAlarmSlotTest.class);
 
     private static final String PREF_TESTED_VERSION = "xiaomi_tests_alarm_version";
     private static final String PREF_LEFT_ALARMS = "xiaomi_tests_alarm_left";
     /** The event log comes right after the files. */
-    private static final long DELAY_MILLIS = 3_000;
+    private static final long DELAY_MILLIS = 1_500;
+
+    /** The bands that wait for their test, since there can only be one at a time. Only used on the main thread. */
+    private static final Set<String> WAITING = new LinkedHashSet<>();
+    /** The name of the band that is tested now, or null */
+    @Nullable
+    private static volatile String testedBand = null;
 
     private XiaomiAlarmSlotTest() {
     }
@@ -59,10 +70,20 @@ final class XiaomiAlarmSlotTest {
         if (!XiaomiTests.isSupported(device)) {
             return;
         }
-        final boolean isTested = getVersion(device).equals(getPrefs(device).getString(PREF_TESTED_VERSION, null));
-        if (!isTested || !getLeftAlarms(device).isEmpty()) {
+        if (isNeeded(device)) {
             startLater(device);
         }
+    }
+
+    private static boolean isNeeded(final GBDevice device) {
+        final boolean isTested = getVersion(device).equals(getPrefs(device).getString(PREF_TESTED_VERSION, null));
+        return !isTested || !getLeftAlarms(device).isEmpty();
+    }
+
+    /** @return the name of the band that is tested now, or null */
+    @Nullable
+    public static String getTestedBand() {
+        return testedBand;
     }
 
     /** Called each time the band has sent its alarms. */
@@ -77,19 +98,46 @@ final class XiaomiAlarmSlotTest {
     }
 
     private static void startLater(final GBDevice device) {
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            // It is not worth to start a connection, it comes again after the next transfer
-            if (!device.isInitialized() || XiaomiBandFeatureTest.isRunning()) {
-                return;
+        final Handler handler = new Handler(Looper.getMainLooper());
+        handler.post(() -> {
+            if (WAITING.add(device.getAddress())) {
+                handler.postDelayed(() -> startOrWait(handler, device), DELAY_MILLIS);
             }
-            final XiaomiBandAccess band = new XiaomiBandAccess(device);
-            final XiaomiBandFeatureTest test = new XiaomiBandFeatureTest(new NoUi(), band, Part.ALARM_SLOT);
-            final String version = getVersion(device);
-            new Thread(() -> {
+        });
+    }
+
+    private static void startOrWait(final Handler handler, final GBDevice device) {
+        // It is not worth to start a connection, it comes again after the next transfer
+        if (!device.isInitialized() || !isNeeded(device)) {
+            WAITING.remove(device.getAddress());
+            return;
+        }
+        if (XiaomiBandFeatureTest.isRunning() || testedBand != null) {
+            // Another band, or a test that the user has started
+            handler.postDelayed(() -> startOrWait(handler, device), DELAY_MILLIS);
+            return;
+        }
+        WAITING.remove(device.getAddress());
+        final String name = device.getAliasOrName();
+        testedBand = name;
+        XiaomiTests.notifyChanged();
+        GB.toast("Testing the alarms of " + name + ". Please leave Bluetooth on until it is finished.", Toast.LENGTH_LONG, GB.INFO);
+
+        final XiaomiBandFeatureTest test = new XiaomiBandFeatureTest(new NoUi(), new XiaomiBandAccess(device), Part.ALARM_SLOT);
+        final String version = getVersion(device);
+        new Thread(() -> {
+            try {
                 test.run();
                 onFinished(device, test.getOutcome(), test.getProblem(), test.getEndReason(), version);
-            }, "alarm-slot-test").start();
-        }, DELAY_MILLIS);
+            } finally {
+                handler.post(() -> {
+                    testedBand = null;
+                    XiaomiTests.notifyChanged();
+                    final String result = test.getOutcome() == XiaomiBandFeatureTest.Outcome.ENDED ? " ended too early" : " is finished";
+                    GB.toast("The alarm test of " + name + result + (WAITING.isEmpty() ? "." : ". The next band follows."), Toast.LENGTH_LONG, GB.INFO);
+                });
+            }
+        }, "alarm-slot-test").start();
     }
 
     @VisibleForTesting

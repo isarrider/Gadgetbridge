@@ -57,12 +57,14 @@ import nodomain.freeyourgadget.gadgetbridge.databinding.ItemXiaomiTestBinding;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceManager;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.RecordedDataTypes;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiAlarmSlotTest;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiTestRunner;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiTests;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiTests.Group;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiTests.Result;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiTests.State;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiTests.Test;
+import nodomain.freeyourgadget.gadgetbridge.update.ForkUpdateChecker;
 import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.LogFileSharer;
@@ -237,7 +239,8 @@ public class XiaomiTestsFragment extends Fragment {
         binding.testsProgress.setMax(Test.values().length);
         binding.testsProgress.setProgress(worked);
         binding.testsSummary.setText(worked + " of " + Test.values().length + " worked. "
-                + (finished.isEmpty() ? "" : finished.size() + (finished.size() == 1 ? " is" : " are") + " not needed anymore."));
+                + (finished.isEmpty() ? "" : finished.size() + (finished.size() == 1 ? " is" : " are") + " not needed anymore.")
+                + getStatus());
 
         showList(binding.testsProblemsHeader, binding.testsProblems, problems, bands, device);
         showList(binding.testsDoHeader, binding.testsDo, open.get(Group.DO), bands, device);
@@ -252,6 +255,15 @@ public class XiaomiTestsFragment extends Fragment {
         showOpen(binding.testsFinishedHeader, finishedOpen);
         showList(binding.testsFinishedHeader, binding.testsFinished, finished, bands, device);
         binding.testsFinished.setVisibility(finishedOpen && !finished.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    /** What the user should know before sharing the log: which build runs, and whether a test still needs the connection. */
+    private String getStatus() {
+        final long newer = ForkUpdateChecker.getAvailable(requireContext());
+        final String testedBand = XiaomiAlarmSlotTest.getTestedBand();
+        return "\nBuild " + ForkUpdateChecker.INSTANCE.getInstalled(requireContext()) + "."
+                + (newer == 0 ? "" : " Build " + newer + " is available, please install it before testing.")
+                + (testedBand == null ? "" : "\nTesting the alarms of " + testedBand + " now, please leave Bluetooth on.");
     }
 
     private static void showOpen(final MaterialButton header, final boolean isOpen) {
