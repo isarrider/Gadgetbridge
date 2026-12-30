@@ -572,8 +572,17 @@ public final class XiaomiBandFeatureTest {
     }
 
     private void set(final TestAlarm... alarms) throws InterruptedException, EndedException {
+        waitForTransfer();
         band.setAlarms(List.of(alarms));
         readBack();
+    }
+
+    /** The app ignores all changes of the alarms while it gets data. */
+    private void waitForTransfer() throws InterruptedException {
+        if (band.isBusy()) {
+            note("Waiting until the transfer is finished");
+            waitFor(180_000, () -> !band.isBusy());
+        }
     }
 
     private void turnOff(final TestAlarm alarm, final String name) throws InterruptedException, EndedException {
@@ -661,6 +670,7 @@ public final class XiaomiBandFeatureTest {
         readBack();
         if (!getLeftAlarmsOnBand().isEmpty()) {
             note("Deleting the alarm of the last test");
+            waitForTransfer();
             deleteAtTheEnd();
             readBack();
             for (final TestAlarm alarm : getLeftAlarmsOnBand()) {
@@ -686,14 +696,24 @@ public final class XiaomiBandFeatureTest {
 
     /** Asks the band for its alarms. The answer replaces the ones of the app. */
     private void readBack() throws InterruptedException, EndedException {
-        sleep(2_000);
+        // The band answers in the order of the requests, so this only needs to be sent after the change. Short, since the user may
+        // turn off Bluetooth soon after a refresh.
+        sleep(300);
         final int before = countReceived(ALARMS_GET);
         band.requestAlarms();
-        if (!waitFor(10_000, () -> countReceived(ALARMS_GET) > before)) {
+        if (!waitFor(10_000, () -> countReceived(ALARMS_GET) > before || !band.isConnected())) {
             throw new EndedException("The band did not answer to the request for its alarms");
         }
-        // The answer is stored right after it was received
-        sleep(1_500);
+        // The answer is stored right after it was received. After a new alarm, the app also asks by itself, so there can be two
+        // answers. The second one must not count as the answer for the next change.
+        int received;
+        do {
+            received = countReceived(ALARMS_GET);
+            sleep(700);
+        } while (countReceived(ALARMS_GET) > received);
+        if (!band.isConnected()) {
+            throw new EndedException("The connection ended too early. It starts again after the next refresh.");
+        }
     }
 
     /** @return the current alarm in the slot of this one */
