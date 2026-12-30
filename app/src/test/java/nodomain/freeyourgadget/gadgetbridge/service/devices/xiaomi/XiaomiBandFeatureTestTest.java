@@ -48,6 +48,9 @@ public class XiaomiBandFeatureTestTest {
         boolean connected = true;
         boolean bandTakesAlarms = true;
         boolean rings = true;
+        /** As if there never was an alarm: the band uses the first free slot. */
+        boolean choosesSlot = false;
+        boolean canDelete = true;
         /** How many requests for the alarms the band answers before the connection ends */
         int answers = 1000;
         String stopAt = null;
@@ -156,7 +159,16 @@ public class XiaomiBandFeatureTestTest {
         public void setAlarms(final List<TestAlarm> wanted) {
             if (bandTakesAlarms && answers > 0) {
                 for (final TestAlarm alarm : wanted) {
-                    alarms.set(alarm.position, alarm);
+                    int position = alarm.position;
+                    if (choosesSlot && !alarm.unused && alarms.get(position).unused) {
+                        position = 0;
+                        while (!alarms.get(position).unused) {
+                            position++;
+                        }
+                    }
+                    if (canDelete || !alarm.unused) {
+                        alarms.set(position, new TestAlarm(position, alarm.hour, alarm.minute, alarm.enabled, alarm.unused, alarm.repetition, false));
+                    }
                 }
             }
         }
@@ -257,7 +269,7 @@ public class XiaomiBandFeatureTestTest {
         final Simulation simulation = new Simulation();
         simulation.bandTakesAlarms = false;
         assertEquals(Outcome.PROBLEM, simulation.run(Part.ALARM_SLOT));
-        assertTrue(simulation.test.getProblem(), simulation.test.getProblem().contains("The band doesn't have the alarm"));
+        assertTrue(simulation.test.getProblem(), simulation.test.getProblem().contains("The band did not take a new alarm"));
     }
 
     @Test
@@ -273,6 +285,42 @@ public class XiaomiBandFeatureTestTest {
             assertTrue(simulation.left.isEmpty());
             simulation.assertOwnAlarms();
         }
+    }
+
+    /** The connection can end after each answer, and the next test has to clean up. */
+    @Test
+    public void bandWithoutAnyAlarm() {
+        for (final Part part : new Part[]{Part.ALARMS, Part.ALARM_SLOT}) {
+            for (int answers = 0; answers < 9; answers++) {
+                final Simulation simulation = new Simulation();
+                simulation.alarms.replaceAll(alarm -> new TestAlarm(alarm.position, 6, 30, false, alarm.position != 1, 0, false));
+                simulation.choosesSlot = true;
+                simulation.answers = answers;
+                simulation.run(part);
+                simulation.answers = 1000;
+                assertEquals(Outcome.WORKED, simulation.run(part));
+                assertTrue(simulation.left.isEmpty());
+                for (final TestAlarm alarm : simulation.alarms) {
+                    assertEquals(alarm.position != 1, alarm.unused);
+                }
+            }
+        }
+    }
+
+    @Test
+    public void alarmIsAtLeastTurnedOff() {
+        final Simulation simulation = new Simulation();
+        simulation.canDelete = false;
+        assertEquals(Outcome.PROBLEM, simulation.run(Part.ALARM_SLOT));
+        assertFalse(simulation.alarms.get(2).enabled);
+    }
+
+    @Test
+    public void noAlarmsInTheApp() {
+        final Simulation simulation = new Simulation();
+        simulation.alarms.clear();
+        assertEquals(Outcome.ENDED, simulation.run(Part.ALARMS));
+        assertEquals("The app has no alarms for this band", simulation.test.getEndReason());
     }
 
     @Test
@@ -312,9 +360,12 @@ public class XiaomiBandFeatureTestTest {
         simulation.showsSleep = false;
         assertEquals(Outcome.PROBLEM, simulation.run(Part.SLEEP_ON_BAND));
 
+        // The band finds the sleep itself, so nothing is sent
         simulation.showsSleep = true;
         simulation.sleepShown = true;
-        assertEquals(Outcome.ENDED, simulation.run(Part.SLEEP_ON_BAND));
+        final int sent = simulation.sent;
+        assertEquals(Outcome.WORKED, simulation.run(Part.SLEEP_ON_BAND));
+        assertEquals(sent, simulation.sent);
 
         simulation.night = null;
         assertEquals(Outcome.ENDED, simulation.run(Part.SLEEP_ON_BAND));

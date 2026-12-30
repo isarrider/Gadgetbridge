@@ -63,12 +63,12 @@ public final class XiaomiTests {
         BY_ITSELF
     }
 
-    /** The order is the one on the screen. Never rename them, the names are stored. */
+    /** The order is the one on the screen. The names are stored, so with a new name, the old result doesn't count anymore. */
     public enum Test {
         NEW_SPORT(Group.DO, "Record a new sport", "Walk, run or cycle. Jump rope and freestyle are known.", "2 min",
                 "Start any sport on the band except for jump rope and freestyle, move for at least 2 minutes and end it on the band. "
                         + "Then refresh. The app checks if it can read the workout."),
-        FAR_AWAY(Group.DO, "Refresh from another room", "To compare near and far", "1 min",
+        FAR_ROOM(Group.DO, "Refresh from another room", "To compare near and far", "1 min",
                 "Refresh once with the band next to the phone, and once from another room. The app compares the signal and the speed."),
         HAND_MEASURED(Group.DO, "Measure your heart rate on the band", "The app looks for it at the next refresh", "1 min",
                 "Open the heart rate on the band, and wait for the result. Then refresh. The app checks if the value has arrived."),

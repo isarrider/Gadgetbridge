@@ -87,19 +87,20 @@ final class XiaomiAlarmSlotTest {
             final String version = getVersion(device);
             new Thread(() -> {
                 test.run();
-                onFinished(device, test.getOutcome(), test.getProblem(), version);
+                onFinished(device, test.getOutcome(), test.getProblem(), test.getEndReason(), version);
             }, "alarm-slot-test").start();
         }, DELAY_MILLIS);
     }
 
     @VisibleForTesting
-    static void onFinished(final GBDevice device, final XiaomiBandFeatureTest.Outcome outcome, final String problem, final String version) {
+    static void onFinished(final GBDevice device, final XiaomiBandFeatureTest.Outcome outcome, final String problem, final String reason,
+                           final String version) {
         switch (outcome) {
             case WORKED -> XiaomiTests.worked(device, XiaomiTests.Test.ALARM_SLOT, "Read back from the band");
             case PROBLEM -> XiaomiTests.problem(device, XiaomiTests.Test.ALARM_SLOT, problem);
             case ENDED -> {
                 // For example since the connection ended
-                XiaomiTests.open(device, XiaomiTests.Test.ALARM_SLOT, "Ended early, again after the next refresh");
+                XiaomiTests.open(device, XiaomiTests.Test.ALARM_SLOT, reason.isEmpty() ? "Ended early, again after the next refresh" : reason);
                 return;
             }
         }
