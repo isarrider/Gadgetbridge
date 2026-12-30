@@ -170,6 +170,19 @@ public class XiaomiAlarmsTest {
         assertEquals(3, sent.get(2).getSchedule().getDeleteAlarm().getId(0));
     }
 
+    /** The answer of a band on which no alarm was ever set. */
+    @Test
+    public void band9Active_firstAlarmIsCreated() throws Exception {
+        assertEquals(10, service.readAlarms(Alarms.parseFrom(new byte[]{0x20, 0x01})));
+
+        final ArrayList<Alarm> alarms = new ArrayList<>();
+        alarms.add(alarm(0, 8, false));
+        alarms.add(alarm(1, 9, true));
+        service.onSetAlarms(alarms);
+        assertEquals(1, sent.size());
+        assertEquals(CREATE, sent.get(0).getSubtype());
+    }
+
     @Test
     public void unknownWithoutMaximumAndAlarms() {
         assertEquals(0, service.readAlarms(Alarms.getDefaultInstance()));

@@ -693,8 +693,10 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
         if (alarms.getMaxAlarms() > 0) {
             return alarms.getMaxAlarms();
         }
-        // Without any alarm, there is no way to tell whether the watch supports them at all
-        return alarms.getAlarmCount() > 0 ? Math.max(DEFAULT_ALARM_SLOTS, alarms.getAlarmCount()) : 0;
+        // A Smart Band 9 Active on which no alarm was ever set sends an empty list, and only this field. Without the slots, the
+        // app would not offer any alarm, so there would be no way to set the first one.
+        // Without the field too, there is no way to tell whether the watch supports alarms at all.
+        return alarms.getAlarmCount() > 0 || alarms.hasUnknown4() ? Math.max(DEFAULT_ALARM_SLOTS, alarms.getAlarmCount()) : 0;
     }
 
     private boolean alarmsEqual(final Alarm alarm1, final Alarm alarm2) {
