@@ -72,7 +72,7 @@ The messages are described in `xiaomi.proto`.
 | `8/14`, `8/35` | To band | Settings for stress and vitality score | ⛔ Never answered | Seen |
 | `8/21`, `8/22`, `8/42`, `8/43` | Both | Goals and their notifications | ✅ | Seen, Code |
 | `8/26`, `8/30`, `8/48`, `8/49` | Both | Workout on the band: state, start, position from the phone, values | ✅ Not tested here | Code |
-| `8/41` | To band | Writes the sleep result to the band, so that it can show it. Mi Fitness does this after each sync, for all nights that were just received. The time zone is without the daylight saving time. | 🟡 In `xiaomi-sleep-result`, off by default | Mi Fitness |
+| `8/41` | To band | Writes the sleep result to the band, so that it can show it. Mi Fitness does this after each sync, for all nights that were just received. The time zone is without the daylight saving time. | ⚪ Removed again. The Smart Band 9 Active shows its sleep without it. | Mi Fitness |
 | `8/45`, `8/46`, `8/47` | Both | Live values | ✅ | Code |
 | `8/51` | To band | Writes the totals of today to the band. For each kind (1 steps, 2 calories, 3 probably active minutes, 4 probably standing): the sum, the length of an interval in minutes (30, or 60 for standing) and the value of each interval. Mi Fitness does this after each transfer. | 🟡 Not in Gadgetbridge | Mi Fitness, Others |
 | `8/52` | To band | Writes the best results of workouts to the band | 🟡 Not in Gadgetbridge | Mi Fitness, Others |
@@ -165,6 +165,7 @@ Fitness from May 2026, with 10,320 minutes of this band:
 
 - **Active minutes:** Mi Fitness counts a minute as active if its intensity is 3 or more. All 20 files with active
   minutes have the same number of them in Mi Fitness. Only the levels 0 to 3 occurred.
+  On 30 December, steps and active minutes in the app were the same as on the band.
 - **Brisk walks count:** in the logs from December, there was one walk with at least 100 steps in each of 5 minutes. It had
   115 steps a minute, and 4 of its 5 minutes were active. The first one was not.
 - **Calories:** the calories in Mi Fitness are the sum of byte 2.
