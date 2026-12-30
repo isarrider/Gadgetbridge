@@ -19,6 +19,7 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services;
 import android.content.Intent;
 
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
 import org.slf4j.Logger;
@@ -69,6 +70,17 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
     public static final int COMMAND_TYPE = 17;
 
     private static final int CMD_ALARMS_GET = 0;
+    // The Smart Band 9 Active confirms the usual message that turns off an alarm, but the alarm stays on. These are other ways to
+    // say the same. The band itself always sends the days, also if there are none.
+    public static final int OFF_USUAL = 0;
+    /** With the field of the days, which is 0. */
+    public static final int OFF_WITH_DAYS = 1;
+    /** Without the field that says if the alarm is on. */
+    public static final int OFF_WITHOUT_ENABLED = 2;
+    /** First with another time, in case the band only looks at a message if more than this field has changed. */
+    public static final int OFF_TWO_STEPS = 3;
+    public static final int OFF_FORMS = 4;
+
     private static final int CMD_ALARMS_CREATE = 1;
     private static final int CMD_ALARMS_EDIT = 2;
     private static final int CMD_ALARMS_DELETE = 4;
@@ -146,6 +158,11 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
                     LOG.debug("Requesting alarms after all acks");
                     requestAlarms();
                 }
+                return;
+            case CMD_ALARMS_EDIT:
+            case CMD_ALARMS_DELETE:
+                // The Smart Band 9 Active also confirms a change that it ignores
+                LOG.debug("Got alarms edit or delete ack");
                 return;
             case CMD_SLEEP_MODE_SET:
                 LOG.debug("Got sleep mode set ack, status={}", cmd.getStatus());
@@ -534,7 +551,22 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
         }
     }
 
+    @VisibleForTesting
+    int getOffForm() {
+        return XiaomiPreferences.getAlarmOffForm(getSupport().getDevice());
+    }
+
     private void sendAlarm(final Alarm alarm, final boolean create) {
+        final int offForm = alarm.getEnabled() ? OFF_USUAL : getOffForm();
+        if (offForm == OFF_TWO_STEPS && !create) {
+            final nodomain.freeyourgadget.gadgetbridge.entities.Alarm other = copyOf(alarm);
+            other.setMinute((alarm.getMinute() + 1) % 60);
+            sendAlarm(other, false, offForm);
+        }
+        sendAlarm(alarm, create, offForm);
+    }
+
+    private void sendAlarm(final Alarm alarm, final boolean create, final int offForm) {
         final var hourMinute = WearCommon.HourMinute.newBuilder()
                 .setHour(alarm.getHour())
                 .setMinute(alarm.getMinute())
@@ -542,8 +574,13 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
 
         final var alarmDetails = AlarmDetails.newBuilder()
                 .setTime(hourMinute)
-                .setEnabled(alarm.getEnabled())
                 .setSmart(alarm.getSmartWakeup() ? ALARM_SMART : ALARM_NORMAL);
+        if (offForm != OFF_WITHOUT_ENABLED) {
+            alarmDetails.setEnabled(alarm.getEnabled());
+        }
+        if (offForm == OFF_WITH_DAYS) {
+            alarmDetails.setRepeatFlags(0); // replaced below if there are some
+        }
 
         switch (alarm.getRepetition()) {
             case Alarm.ALARM_ONCE:

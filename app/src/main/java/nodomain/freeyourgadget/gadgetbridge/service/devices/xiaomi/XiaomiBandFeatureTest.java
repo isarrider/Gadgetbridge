@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import nodomain.freeyourgadget.gadgetbridge.model.Alarm;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.XiaomiScheduleService;
 
 /**
  * FOR THIS FORK ONLY, not meant for the official project.
@@ -47,7 +48,7 @@ public final class XiaomiBandFeatureTest {
     private static final Logger LOG = LoggerFactory.getLogger(XiaomiBandFeatureTest.class);
 
     public enum Part {
-        ALARMS("Set two alarms", "Turn one off", "Change its time and days", "Let one ring", "Delete both", "Check your own alarms"),
+        ALARMS("Set an alarm", "Let it ring", "Delete it", "Check your own alarms"),
         DAY("Get the data of the band", "Compare the numbers"),
         /** Never asks anything. */
         ALARM_SLOT;
@@ -112,6 +113,11 @@ public final class XiaomiBandFeatureTest {
 
         @NonNull
         Day getToday();
+
+        /** @return how an alarm is turned off, one of the OFF_ constants of XiaomiScheduleService */
+        int getAlarmOffForm();
+
+        void setAlarmOffForm(int form);
 
         /** @return the alarms of a test that may still be on the band */
         @NonNull
@@ -423,64 +429,59 @@ public final class XiaomiBandFeatureTest {
 
     // Alarms. They only use free slots, so that the alarms of the user are safe whatever happens.
 
-    /** Only the ringing needs a person. Everything else is sent to the band and read back. */
+    /** Only checks if an alarm rings, since that needs a person. {@link #testAlarmSlot()} checks everything else. */
     private void testAlarms() throws InterruptedException, EndedException {
         ui.status("Preparing");
         deleteLeftAlarms();
         final List<TestAlarm> own = new ArrayList<>(band.getAlarms());
-        final int[] slots = getFreeSlots(2);
-        // Between one and two minutes, enough for the checks before it rings
-        final long ringMillis = (System.currentTimeMillis() / 60_000L + 2) * 60_000L;
-        TestAlarm first = TestAlarm.once(slots[0], ringMillis, true);
-        TestAlarm second = unlike(own, TestAlarm.once(slots[1], ringMillis + 3 * 60 * 60_000L, true));
-        final String firstTime = clock(ringMillis);
+        // Between one and two minutes, enough to set it
+        long millis = (System.currentTimeMillis() / 60_000L + 2) * 60_000L;
+        TestAlarm alarm = TestAlarm.once(getFreeSlots(1)[0], millis, true);
+        // Not at the same time as one of the user, since the test deletes its alarm by the time
+        for (int i = 0; i < own.size() && own.stream().filter(other -> !other.unused).anyMatch(alarm::hasTimeOf); i++) {
+            millis += 60_000;
+            alarm = TestAlarm.once(alarm.position, millis, true);
+        }
+        final long ringMillis = millis;
+        final String time = clock(ringMillis);
 
-        ui.status("The band rings at " + firstTime + ". Then stop the alarm on the band.");
+        ui.status("The band rings at " + time + ". Then stop the alarm on the band.");
         try {
             ui.step(0);
-            band.setLeftAlarms(List.of(first, second, second.changed()));
-            set(first, second);
-            first = findNew(own, first);
-            second = findNew(own, second);
-            if (first == null || second == null) {
-                check(false, "", "The band did not take the new alarms");
+            band.setLeftAlarms(List.of(alarm));
+            set(alarm);
+            alarm = findNew(own, alarm);
+            if (alarm == null) {
+                check(false, "", "The band did not take the new alarm");
                 return;
             }
-            check(true, "The band has both alarms", "");
-            band.setLeftAlarms(List.of(first, second, second.changed()));
+            check(true, "The band has the alarm", "");
 
             ui.step(1);
-            turnOff(second);
-
-            ui.step(2);
-            change(second.changed());
-
-            ui.step(3);
             final long wait = ringMillis + 25_000 - System.currentTimeMillis();
             if (wait > 0) {
                 sleep(wait);
             }
-            check(ui.ask("Did the band ring at " + firstTime + "?", "", "Yes", "No") == 0, "It rang", "The band did not ring");
+            check(ui.ask("Did the band ring at " + time + "?", "", "Yes", "No") == 0, "It rang", "The band did not ring");
             readBack();
-            // If it does, this could replace the question
-            note("The band " + (find(first).isOff() ? "turned" : "did not turn") + " off the alarm by itself after it rang");
+            note("The band " + (find(alarm).isOff() ? "turned" : "did not turn") + " off the alarm by itself after it rang");
 
-            ui.step(4);
-            delete(first, second.changed());
+            ui.step(2);
+            delete(alarm);
         } finally {
             deleteAtTheEnd();
         }
 
-        ui.step(5);
+        ui.step(3);
         boolean same = true;
-        for (final TestAlarm alarm : own) {
-            final TestAlarm onBand = find(alarm);
-            same &= alarm.isOff() ? onBand.isOff() : onBand.ringsLike(alarm) && onBand.repetition == alarm.repetition;
+        for (final TestAlarm before : own) {
+            final TestAlarm onBand = find(before);
+            same &= before.isOff() ? onBand.isOff() : onBand.ringsLike(before) && onBand.repetition == before.repetition;
         }
         check(same, "Your own alarms are the same", "Your own alarms have changed, please check them");
     }
 
-    /** The same with a single alarm that never rings, and without any question. */
+    /** Sets, changes and deletes an alarm that never rings, and reads it back after each step. Without any question. */
     private void testAlarmSlot() throws InterruptedException, EndedException {
         deleteLeftAlarms();
         final List<TestAlarm> own = new ArrayList<>(band.getAlarms());
@@ -495,8 +496,12 @@ public final class XiaomiBandFeatureTest {
             }
             check(true, "The band has the alarm", "");
             band.setLeftAlarms(List.of(alarm, alarm.changed()));
-            turnOff(alarm);
+            turnOff(alarm, "an alarm");
             change(alarm.changed());
+            turnOff(alarm.changed(), "a weekly alarm");
+            // On again, or it would look deleted
+            set(alarm.changed());
+            check(!find(alarm).isOff(), "The app can turn it on again", "The app can't turn it on again");
             delete(alarm.changed());
         } finally {
             deleteAtTheEnd();
@@ -569,9 +574,33 @@ public final class XiaomiBandFeatureTest {
         readBack();
     }
 
-    private void turnOff(final TestAlarm alarm) throws InterruptedException, EndedException {
+    private void turnOff(final TestAlarm alarm, final String name) throws InterruptedException, EndedException {
         set(alarm.off());
-        check(find(alarm).isOff(), "The app can turn off an alarm", "The app can't turn off an alarm");
+        if (!find(alarm).isOff()) {
+            findOffForm(alarm);
+        }
+        check(find(alarm).isOff(), "The app can turn off " + name, "The app can't turn off " + name);
+    }
+
+    /** Tries the other ways to turn off an alarm. If one works, the app uses it from now on. */
+    private void findOffForm(final TestAlarm alarm) throws InterruptedException, EndedException {
+        final int before = band.getAlarmOffForm();
+        boolean found = false;
+        try {
+            for (int form = 0; form < XiaomiScheduleService.OFF_FORMS && !found; form++) {
+                if (form == before) {
+                    continue;
+                }
+                band.setAlarmOffForm(form);
+                set(alarm.off());
+                found = find(alarm).isOff();
+                note("Turning it off in form " + form + " instead of " + before + (found ? " works" : " doesn't work"));
+            }
+        } finally {
+            if (!found) {
+                band.setAlarmOffForm(before);
+            }
+        }
     }
 
     private void change(final TestAlarm changed) throws InterruptedException, EndedException {
