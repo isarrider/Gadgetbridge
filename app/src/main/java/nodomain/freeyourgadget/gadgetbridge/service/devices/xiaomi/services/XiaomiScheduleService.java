@@ -70,20 +70,23 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
     public static final int COMMAND_TYPE = 17;
 
     private static final int CMD_ALARMS_GET = 0;
-    // The Smart Band 9 Active confirms the usual message that turns off an alarm, but the alarm stays on. These are other ways to
-    // say the same. The band itself always sends the days, also if there are none.
+    // The Smart Band 9 Active confirms the usual message that turns off an alarm, but the alarm stays on. It ignores it with the
+    // field of the days too, and also if the time changes at once. It doesn't answer at all without the field that says if the
+    // alarm is on. These are other ways to turn it off.
     public static final int OFF_USUAL = 0;
-    /** With the field of the days, which is 0. */
-    public static final int OFF_WITH_DAYS = 1;
-    /** Without the field that says if the alarm is on. */
-    public static final int OFF_WITHOUT_ENABLED = 2;
-    /** First with another time, in case the band only looks at a message if more than this field has changed. */
-    public static final int OFF_TWO_STEPS = 3;
+    /** The same message, but as the command 3, which nothing else uses. */
+    public static final int OFF_OTHER_COMMAND = 1;
+    /** Deletes the alarm, and creates it again turned off. */
+    public static final int OFF_CREATED_AGAIN = 2;
+    /** Deletes the alarm on the band. Only the app still has it, and creates it again once it is turned on. */
+    public static final int OFF_ONLY_IN_APP = 3;
     public static final int OFF_FORMS = 4;
 
     private static final int CMD_ALARMS_CREATE = 1;
     private static final int CMD_ALARMS_EDIT = 2;
+    private static final int CMD_ALARMS_EDIT_OTHER = 3;
     private static final int CMD_ALARMS_DELETE = 4;
+    private static final int CMD_ALARMS_EDIT_OTHER_ACK = 5;
     private static final int CMD_SCHEDULE_CHANGED = 7;
     private static final int CMD_SLEEP_MODE_GET = 8;
     private static final int CMD_SLEEP_MODE_SET = 9;
@@ -160,9 +163,11 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
                 }
                 return;
             case CMD_ALARMS_EDIT:
+            case CMD_ALARMS_EDIT_OTHER:
             case CMD_ALARMS_DELETE:
+            case CMD_ALARMS_EDIT_OTHER_ACK:
                 // The Smart Band 9 Active also confirms a change that it ignores
-                LOG.debug("Got alarms edit or delete ack");
+                LOG.debug("Got alarms edit or delete ack {}", cmd.getSubtype());
                 return;
             case CMD_SLEEP_MODE_SET:
                 LOG.debug("Got sleep mode set ack, status={}", cmd.getStatus());
@@ -482,6 +487,9 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
 
     public void onSetAlarms(final ArrayList<? extends Alarm> alarms) {
         final List<Integer> alarmsToDelete = new ArrayList<>();
+        // Sent after the others are deleted, since the watch only has a limited number of alarms
+        final List<Alarm> alarmsToCreate = new ArrayList<>();
+        final int offForm = getOffForm();
 
         pendingAlarmAcks = 0;
 
@@ -494,7 +502,7 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
                 continue;
             }
 
-            if (alarm.getUnused() && fixedAlarmSlots) {
+            if (alarm.getUnused() && fixedAlarmSlots && offForm < OFF_CREATED_AGAIN) {
                 if (watchAlarm.getEnabled()) {
                     LOG.debug("Turn off alarm {} on watch", alarm.getPosition());
                     final nodomain.freeyourgadget.gadgetbridge.entities.Alarm turnedOff = copyOf(watchAlarm);
@@ -518,16 +526,25 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
                 continue;
             }
 
+            if (!alarm.getEnabled() && (offForm == OFF_ONLY_IN_APP || offForm == OFF_CREATED_AGAIN && watchAlarm != null)) {
+                if (watchAlarm != null) {
+                    LOG.debug("Delete alarm {} from watch, since it is turned off", alarm.getPosition());
+                    alarmsToDelete.add(watchAlarm.getPosition() + firstAlarmId);
+                    watchAlarms.remove(alarm.getPosition());
+                }
+                if (offForm == OFF_CREATED_AGAIN) {
+                    alarmsToCreate.add(alarm);
+                }
+                continue;
+            }
+
             if (watchAlarm != null) {
                 // update existing alarm
                 LOG.debug("Update alarm {}", alarm.getPosition());
                 watchAlarms.put(alarm.getPosition(), alarm);
                 sendAlarm(alarm, false);
             } else {
-                LOG.debug("Create alarm {}", alarm.getPosition());
-                // watchAlarms will be updated later, since we don't know the correct ID here
-                pendingAlarmAcks++;
-                sendAlarm(alarm, true);
+                alarmsToCreate.add(alarm);
             }
         }
 
@@ -549,6 +566,13 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
                             .build()
             );
         }
+
+        for (final Alarm alarm : alarmsToCreate) {
+            LOG.debug("Create alarm {}", alarm.getPosition());
+            // watchAlarms will be updated later, since we don't know the correct ID here
+            pendingAlarmAcks++;
+            sendAlarm(alarm, true);
+        }
     }
 
     @VisibleForTesting
@@ -557,16 +581,7 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
     }
 
     private void sendAlarm(final Alarm alarm, final boolean create) {
-        final int offForm = alarm.getEnabled() ? OFF_USUAL : getOffForm();
-        if (offForm == OFF_TWO_STEPS && !create) {
-            final nodomain.freeyourgadget.gadgetbridge.entities.Alarm other = copyOf(alarm);
-            other.setMinute((alarm.getMinute() + 1) % 60);
-            sendAlarm(other, false, offForm);
-        }
-        sendAlarm(alarm, create, offForm);
-    }
-
-    private void sendAlarm(final Alarm alarm, final boolean create, final int offForm) {
+        final boolean otherCommand = !alarm.getEnabled() && getOffForm() == OFF_OTHER_COMMAND;
         final var hourMinute = WearCommon.HourMinute.newBuilder()
                 .setHour(alarm.getHour())
                 .setMinute(alarm.getMinute())
@@ -574,13 +589,8 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
 
         final var alarmDetails = AlarmDetails.newBuilder()
                 .setTime(hourMinute)
+                .setEnabled(alarm.getEnabled())
                 .setSmart(alarm.getSmartWakeup() ? ALARM_SMART : ALARM_NORMAL);
-        if (offForm != OFF_WITHOUT_ENABLED) {
-            alarmDetails.setEnabled(alarm.getEnabled());
-        }
-        if (offForm == OFF_WITH_DAYS) {
-            alarmDetails.setRepeatFlags(0); // replaced below if there are some
-        }
 
         switch (alarm.getRepetition()) {
             case Alarm.ALARM_ONCE:
@@ -611,7 +621,7 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
                 (create ? "create" : "update") + " alarm " + alarm.getPosition(),
                 XiaomiProto.Command.newBuilder()
                         .setType(COMMAND_TYPE)
-                        .setSubtype(create ? CMD_ALARMS_CREATE : CMD_ALARMS_EDIT)
+                        .setSubtype(create ? CMD_ALARMS_CREATE : otherCommand ? CMD_ALARMS_EDIT_OTHER : CMD_ALARMS_EDIT)
                         .setSchedule(schedule)
                         .build()
         );
@@ -647,6 +657,11 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
         final List<nodomain.freeyourgadget.gadgetbridge.entities.Alarm> dbAlarms = DBHelper.getAlarmsWithDefaults(getSupport().getDevice());
         int numUpdatedAlarms = 0;
 
+        for (final nodomain.freeyourgadget.gadgetbridge.entities.Alarm moved : moveAlarmsOnlyInApp(dbAlarms)) {
+            numUpdatedAlarms++;
+            DBHelper.store(moved);
+        }
+
         for (nodomain.freeyourgadget.gadgetbridge.entities.Alarm alarm : dbAlarms) {
             final int pos = alarm.getPosition();
             final Alarm updatedAlarm = watchAlarms.get(pos);
@@ -673,9 +688,53 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
     }
 
     /** Whether the alarm of the app has to be changed to the one of the watch, which is null if there is none. */
+    /** Whether the watch doesn't have this alarm because it is turned off. */
+    private boolean isOnlyInApp(final Alarm alarm) {
+        return getOffForm() == OFF_ONLY_IN_APP && !alarm.getUnused() && !alarm.getEnabled();
+    }
+
+    /**
+     * The watch chooses the number of a new alarm. It doesn't know the ones that are only in the app, so it can take the number of
+     * one of them. Such an alarm then moves to another position, so that it isn't lost.
+     *
+     * @param dbAlarms all alarms of the app, before they get the values of the watch
+     * @return the ones that were changed
+     */
+    List<nodomain.freeyourgadget.gadgetbridge.entities.Alarm> moveAlarmsOnlyInApp(
+            final List<nodomain.freeyourgadget.gadgetbridge.entities.Alarm> dbAlarms) {
+        final List<nodomain.freeyourgadget.gadgetbridge.entities.Alarm> moved = new ArrayList<>();
+        for (final nodomain.freeyourgadget.gadgetbridge.entities.Alarm alarm : dbAlarms) {
+            final Alarm watchAlarm = watchAlarms.get(alarm.getPosition());
+            if (watchAlarm == null || !isOnlyInApp(alarm) || isSameTime(alarm, watchAlarm)) {
+                continue;
+            }
+            for (final nodomain.freeyourgadget.gadgetbridge.entities.Alarm other : dbAlarms) {
+                // Nothing is lost there: it is unused, or it is the new alarm, which now has the number of this one
+                if (!watchAlarms.containsKey(other.getPosition()) && !moved.contains(other) && !isOnlyInApp(other)) {
+                    LOG.debug("Move alarm {}, which is only in the app, to {}", alarm.getPosition(), other.getPosition());
+                    other.setUnused(false);
+                    other.setEnabled(false);
+                    other.setHour(alarm.getHour());
+                    other.setMinute(alarm.getMinute());
+                    other.setRepetition(alarm.getRepetition());
+                    other.setSmartWakeup(alarm.getSmartWakeup());
+                    other.setTitle(alarm.getTitle());
+                    other.setDescription(alarm.getDescription());
+                    moved.add(other);
+                    break;
+                }
+            }
+        }
+        return moved;
+    }
+
+    private static boolean isSameTime(final Alarm alarm1, final Alarm alarm2) {
+        return alarm1.getHour() == alarm2.getHour() && alarm1.getMinute() == alarm2.getMinute() && alarm1.getRepetition() == alarm2.getRepetition();
+    }
+
     boolean needsUpdate(final Alarm alarm, @Nullable final Alarm watchAlarm) {
         if (watchAlarm == null) {
-            return !alarm.getUnused();
+            return !alarm.getUnused() && !isOnlyInApp(alarm);
         }
         if (fixedAlarmSlots && alarm.getUnused() && !watchAlarm.getEnabled()) {
             // Both mean that there is no alarm
