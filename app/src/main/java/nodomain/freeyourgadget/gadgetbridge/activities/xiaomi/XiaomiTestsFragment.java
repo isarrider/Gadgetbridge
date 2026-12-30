@@ -75,7 +75,7 @@ public class XiaomiTestsFragment extends Fragment {
 
     private LogFileSharer logFileSharer;
     private FragmentXiaomiTestsBinding binding;
-    /** Of the selected band, or null for the first one */
+    /** Of the band that the user selected, or null for the first one */
     @Nullable
     private String selectedAddress;
     private boolean byItselfOpen;
@@ -194,8 +194,7 @@ public class XiaomiTestsFragment extends Fragment {
         if (bands.isEmpty()) {
             return null;
         }
-        // Keep it, also if another band connects later
-        selectedAddress = bands.get(0).getAddress();
+        // A connected one, as long as the user has not selected another one
         return bands.get(0);
     }
 
