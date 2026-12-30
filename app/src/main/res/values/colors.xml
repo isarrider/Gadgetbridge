@@ -8,6 +8,8 @@
 
     <color name="accent" type="color">#0091ea</color>
 
+    <color name="fork_update_dot" type="color">#2E9E4B</color>
+
     <color name="xiaomi_test_worked_light" type="color">#1B6E2F</color>
     <color name="xiaomi_test_worked_dark" type="color">#7FD690</color>
 

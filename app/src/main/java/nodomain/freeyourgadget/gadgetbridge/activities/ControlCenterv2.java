@@ -90,6 +90,8 @@ import nodomain.freeyourgadget.gadgetbridge.model.DeviceService;
 import nodomain.freeyourgadget.gadgetbridge.model.HeartRateSample;
 import nodomain.freeyourgadget.gadgetbridge.model.RecordedDataTypes;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiTests;
+import nodomain.freeyourgadget.gadgetbridge.update.BadgedDrawerArrowDrawable;
+import nodomain.freeyourgadget.gadgetbridge.update.ForkUpdateChecker;
 import nodomain.freeyourgadget.gadgetbridge.util.AndroidUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.BarShade;
 import nodomain.freeyourgadget.gadgetbridge.util.DeviceHelper;
@@ -113,6 +115,7 @@ public class ControlCenterv2 extends AppCompatActivity
     private View toolbarShade;
     private View mainContent;
     private BottomNavigationView navigationView;
+    private BadgedDrawerArrowDrawable menuButton;
     private boolean bottomNavigationEnabled;
     private boolean pageBottomBarShown;
 
@@ -395,6 +398,10 @@ public class ControlCenterv2 extends AppCompatActivity
         DrawerLayout drawer = findViewById(R.id.drawer_layout);
         ActionBarDrawerToggle toggle = new ActionBarDrawerToggle(
                 this, drawer, toolbar, R.string.controlcenter_navigation_drawer_open, R.string.controlcenter_navigation_drawer_close);
+        menuButton = new BadgedDrawerArrowDrawable(this);
+        // The same color as before
+        menuButton.setColor(toggle.getDrawerArrowDrawable().getColor());
+        toggle.setDrawerArrowDrawable(menuButton);
         drawer.setDrawerListener(toggle);
         toggle.syncState();
         toolbar.setNavigationOnClickListener(v -> {
@@ -591,9 +598,25 @@ public class ControlCenterv2 extends AppCompatActivity
         super.onSaveInstanceState(outState);
     }
 
+    /** Shows whether there is a newer build of this fork, on the menu button and in the menu. */
+    private void showForkUpdate() {
+        final long available = ForkUpdateChecker.isSupported() ? ForkUpdateChecker.getAvailable(this) : 0;
+        menuButton.setShowsDot(available > 0);
+        final MenuItem item = this.<NavigationView>findViewById(R.id.nav_view).getMenu().findItem(R.id.fork_update);
+        item.setVisible(ForkUpdateChecker.isSupported());
+        item.setTitle(available > 0 ? getString(R.string.fork_update_available, available) : getString(R.string.fork_update_check));
+        if (available > 0) {
+            item.setActionView(R.layout.fork_update_dot);
+        } else {
+            item.setActionView(null);
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        showForkUpdate();
+        ForkUpdateChecker.checkOnStart(this, this::showForkUpdate);
         handleShortcut(getIntent());
         if (new DashboardPreferences().hasStartEditingRequest()) {
             // onResume only runs for the current page, DashboardFragment consumes this
@@ -655,6 +678,9 @@ public class ControlCenterv2 extends AppCompatActivity
             } catch (Exception ex) {
                 GB.toast(getBaseContext(), getString(R.string.error_showing_changelog), Toast.LENGTH_LONG, GB.ERROR, ex);
             }
+            return false;
+        } else if (itemId == R.id.fork_update) {
+            ForkUpdateChecker.checkFromMenu(this, this::showForkUpdate);
             return false;
         } else if (itemId == R.id.about) {
             final Intent aboutIntent = new Intent(this, AboutActivity.class);
