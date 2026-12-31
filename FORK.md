@@ -16,7 +16,7 @@ Each change has its own branch, based on the official `master`.
 | [Battery level and time after connecting](#battery-level-and-time-after-connecting) | `xiaomi-ble-v2-tx-window` | Submitted as [#7718](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7718) |
 | [Size, speed and remaining time of transfers](#size-speed-and-remaining-time-of-transfers) | `transfer-details`, `general-battery-transfer-details` | Submitted as [#7746](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7746) |
 | [Last charge and remaining battery time](#last-charge-and-remaining-battery-time) | `battery-last-charge`, `general-battery-transfer-details` | Submitted as [#7745](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7745) |
-| [Alarms](#alarms) | `xiaomi-alarm-slots` | Planned |
+| [Alarms](#alarms) | `xiaomi-alarm-slots` | [#7809](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7809), open |
 | [Time right after connecting](#time-right-after-connecting) | `xiaomi-first-commands` | Planned, as part of #7718 |
 | [Heart rate and SpO₂ during sleep](#heart-rate-and-spo-during-sleep) | `xiaomi-sleep-heart-rate-spo2` (for the official project), `xiaomi-sleep-vitals`, `xiaomi-sleep-value-times` | Prepared, but probably not worth it, see below |
 | [Breathing rate and heart rate variability during sleep](#breathing-rate-and-heart-rate-variability-during-sleep) | `xiaomi-sleep-breathing-rate`, `xiaomi-sleep-hrv`, together in `sleep-heartbeats` | Prepared, needs a test |
