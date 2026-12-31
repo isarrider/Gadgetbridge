@@ -43,7 +43,7 @@ Each change has its own branch, based on the official `master`.
 | [Updates](#updates) | `fork-updater`, `fork-updater-built-in`, `publish-builds` | Stays in this fork. Tested on 30 December: the check at the start and the one from the menu both work. |
 | Tab with all tests of the band | `tests-tab` | Stays in this fork. Works. It replaces the Band test. |
 | Alarms if there is none on the band yet | `alarms-empty-list` | Tested on 30 December, works. Belongs to `xiaomi-alarm-slots`, since without it the app offers no alarm at all on such a band. |
-| Turning off an alarm | `alarm-off-forms`, `alarm-off-delete` | Needs a test, which runs by itself. The band ignores the usual message in all forms, so the app tries the command `17/3`, then creating the alarm again turned off, then keeping it only in the app. |
+| Turning off an alarm | `alarm-off-forms`, `alarm-off-delete`, `alarm-off-default` | Tested on 31 December, works on both bands. The band ignores the usual message, so the app deletes the alarm and creates it again turned off. Belongs to `xiaomi-alarm-slots`. |
 | Fixes of the tests: steps, distance, sleep, alarms | `tests-tab-fixes` | Stays in this fork |
 | A separate profile for each band | `user-profile-for-each-band`, `user-profile-year`, for the official project `user-profile-year-official` | Works on two bands. Submitted as [#7783](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7783) |
 | Curves of jump rope workouts | `xiaomi-jump-rope-v5` (also for the official project) | Works |
@@ -115,9 +115,9 @@ it counts them from 0 instead of 1. All 10 alarms can now be set from the phone.
 - One sends an empty list as long as it has no alarms. There, the app creates and deletes them. Tested on 30 December:
   setting, ringing, changing and deleting work.
 
-**Open:** on the second kind, the band confirms the message that turns off an alarm, but leaves it on. With
-`alarm-off-delete`, the test finds another way. If nothing else works, the app deletes the alarm on the band and keeps it
-turned off in the app. Until this is tested, delete the alarm instead. The first kind probably has the same problem, not tested.
+**Turning off:** the band confirms the usual message, but leaves the alarm on. So the app deletes the alarm and creates it
+again turned off. Tested on 31 December on two bands of the second kind, for one-time and weekly alarms. The first kind is
+handled the same way, not tested.
 
 ### Time right after connecting
 
@@ -247,8 +247,7 @@ screens.
 The tests of the alarms only use free alarms, so the own ones stay as they are. The one that runs by itself sets an alarm for the
 next day after a refresh, and deletes it about 15 seconds later. A message shows when it starts and when it is finished, so
 leave Bluetooth on until then. Two bands are tested one after the other. It is repeated after an update of the app or the band. If the
-connection ends in between, the alarm is deleted after the next connection. If the band leaves the alarm on, the test tries
-three other ways to turn it off, and the app keeps the one that works.
+connection ends in between, the alarm is deleted after the next connection.
 
 ### Device details as a table
 
