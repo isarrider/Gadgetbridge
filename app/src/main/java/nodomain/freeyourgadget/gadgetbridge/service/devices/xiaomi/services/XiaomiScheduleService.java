@@ -110,6 +110,9 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
     // Whether the watch always reports all of its alarms, also those that were never set, instead of
     // only the ones that exist. Such an alarm is turned off instead of deleted.
     private boolean fixedAlarmSlots = false;
+    // The Smart Band 9 Active confirms an edit that turns off an alarm, but the alarm stays on. It does take a new alarm that is
+    // turned off, so such an alarm is deleted and created again.
+    private boolean ignoresTurningOff = false;
     private final Map<String, Reminder> watchReminders = new HashMap<>();
 
     private int pendingAlarmAcks = 0;
@@ -134,6 +137,10 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
                     LOG.debug("Requesting alarms after all acks");
                     requestAlarms();
                 }
+                return;
+            case CMD_ALARMS_EDIT:
+            case CMD_ALARMS_DELETE:
+                LOG.debug("Got alarms edit or delete ack {}", cmd.getSubtype());
                 return;
             case CMD_SLEEP_MODE_SET:
                 LOG.debug("Got sleep mode set ack, status={}", cmd.getStatus());
@@ -447,6 +454,8 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
 
     public void onSetAlarms(final ArrayList<? extends Alarm> alarms) {
         final List<Integer> alarmsToDelete = new ArrayList<>();
+        // Must be deleted first
+        final List<Alarm> alarmsToCreateAgain = new ArrayList<>();
 
         pendingAlarmAcks = 0;
 
@@ -464,8 +473,9 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
                     LOG.debug("Turn off alarm {} on watch", alarm.getPosition());
                     final nodomain.freeyourgadget.gadgetbridge.entities.Alarm turnedOff = copyOf(watchAlarm);
                     turnedOff.setEnabled(false);
-                    watchAlarms.put(alarm.getPosition(), turnedOff);
-                    sendAlarm(turnedOff, false);
+                    alarmsToDelete.add(alarm.getPosition() + firstAlarmId);
+                    alarmsToCreateAgain.add(turnedOff);
+                    watchAlarms.remove(alarm.getPosition());
                 }
                 continue;
             }
@@ -483,16 +493,21 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
                 continue;
             }
 
+            if (watchAlarm != null && !alarm.getEnabled() && ignoresTurningOff) {
+                LOG.debug("Delete alarm {} from watch, and create it again turned off", alarm.getPosition());
+                alarmsToDelete.add(alarm.getPosition() + firstAlarmId);
+                alarmsToCreateAgain.add(alarm);
+                watchAlarms.remove(alarm.getPosition());
+                continue;
+            }
+
             if (watchAlarm != null) {
                 // update existing alarm
                 LOG.debug("Update alarm {}", alarm.getPosition());
                 watchAlarms.put(alarm.getPosition(), alarm);
                 sendAlarm(alarm, false);
             } else {
-                LOG.debug("Create alarm {}", alarm.getPosition());
-                // watchAlarms will be updated later, since we don't know the correct ID here
-                pendingAlarmAcks++;
-                sendAlarm(alarm, true);
+                createAlarm(alarm);
             }
         }
 
@@ -514,6 +529,17 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
                             .build()
             );
         }
+
+        for (final Alarm alarm : alarmsToCreateAgain) {
+            createAlarm(alarm);
+        }
+    }
+
+    private void createAlarm(final Alarm alarm) {
+        LOG.debug("Create alarm {}", alarm.getPosition());
+        // watchAlarms will be updated later, since we don't know the correct ID here
+        pendingAlarmAcks++;
+        sendAlarm(alarm, true);
     }
 
     private void sendAlarm(final Alarm alarm, final boolean create) {
@@ -637,6 +663,7 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
     int readAlarms(final nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.Alarms alarms) {
         // The Smart Band 9 Active leaves out the maximum, but always sends all of its 10 alarms. The
         // ones that were never set are turned off. It numbers them from 0 to 9.
+        ignoresTurningOff = alarms.getMaxAlarms() == 0;
         fixedAlarmSlots = alarms.getMaxAlarms() == 0 && alarms.getAlarmCount() >= DEFAULT_ALARM_SLOTS;
         if (alarms.getAlarmCount() > 0) {
             firstAlarmId = 1;
@@ -675,8 +702,10 @@ public class XiaomiScheduleService extends AbstractXiaomiService {
         if (alarms.getMaxAlarms() > 0) {
             return alarms.getMaxAlarms();
         }
-        // Without any alarm, there is no way to tell whether the watch supports them at all
-        return alarms.getAlarmCount() > 0 ? Math.max(DEFAULT_ALARM_SLOTS, alarms.getAlarmCount()) : 0;
+        // A Smart Band 9 Active on which no alarm was ever set sends an empty list, and only this field. Without the slots, the
+        // app would not offer any alarm, so there would be no way to set the first one.
+        // Without the field too, there is no way to tell whether the watch supports alarms at all.
+        return alarms.getAlarmCount() > 0 || alarms.hasUnknown4() ? Math.max(DEFAULT_ALARM_SLOTS, alarms.getAlarmCount()) : 0;
     }
 
     private boolean alarmsEqual(final Alarm alarm1, final Alarm alarm2) {

@@ -121,13 +121,12 @@ public class XiaomiAlarmsTest {
         service.readAlarms(band9Active(3));
         set(alarm(3, 7, true));
 
-        assertEquals(1, sent.size());
-        assertEquals(EDIT, sent.get(0).getSubtype());
-        final AlarmInfo edited = sent.get(0).getSchedule().getEditAlarm();
-        assertEquals(3, edited.getId());
-        assertFalse(edited.getAlarmDetails().getEnabled());
+        assertEquals(List.of(DELETE, CREATE), subtypes());
+        assertEquals(List.of(3), sent.get(0).getSchedule().getDeleteAlarm().getIdList());
+        assertFalse(sent.get(1).getSchedule().getCreateAlarm().getEnabled());
 
-        // Already off now
+        // Already off after the band has sent its alarms again
+        service.readAlarms(band9Active(-1));
         sent.clear();
         set(alarm(3, 7, true));
         assertTrue(sent.isEmpty());
@@ -168,6 +167,67 @@ public class XiaomiAlarmsTest {
         assertEquals(10, sent.get(1).getSchedule().getCreateAlarm().getTime().getHour());
         assertEquals(DELETE, sent.get(2).getSubtype());
         assertEquals(3, sent.get(2).getSchedule().getDeleteAlarm().getId(0));
+    }
+
+    private static Alarm off(final int position, final int hour) {
+        final Alarm alarm = alarm(position, hour, false);
+        alarm.setEnabled(false);
+        return alarm;
+    }
+
+    private List<Integer> subtypes() {
+        final List<Integer> subtypes = new ArrayList<>();
+        for (final XiaomiProto.Command command : sent) {
+            subtypes.add(command.getSubtype());
+        }
+        return subtypes;
+    }
+
+    private void readOne(final int hour) {
+        service.readAlarms(Alarms.newBuilder().addAlarm(watchAlarm(0, hour, 26, true)).setUnknown4(1).build());
+        sent.clear();
+    }
+
+    @Test
+    public void turnOff_deletesAndCreatesAgain() {
+        readOne(7);
+        set(off(0, 7));
+        assertEquals(List.of(DELETE, CREATE), subtypes());
+        assertEquals(List.of(0), sent.get(0).getSchedule().getDeleteAlarm().getIdList());
+        assertTrue(sent.get(1).getSchedule().getCreateAlarm().hasEnabled());
+        assertFalse(sent.get(1).getSchedule().getCreateAlarm().getEnabled());
+    }
+
+    @Test
+    public void turnOn_edits() {
+        service.readAlarms(Alarms.newBuilder().addAlarm(watchAlarm(0, 7, 26, false)).setUnknown4(1).build());
+        sent.clear();
+        set(alarm(0, 7, false));
+        assertEquals(List.of(EDIT), subtypes());
+        assertTrue(sent.get(0).getSchedule().getEditAlarm().getAlarmDetails().getEnabled());
+    }
+
+    /** The ones that report a maximum take the usual message. */
+    @Test
+    public void turnOff_otherWatches() {
+        service.readAlarms(Alarms.newBuilder().addAlarm(watchAlarm(1, 7, 26, true)).setMaxAlarms(10).build());
+        sent.clear();
+        set(off(0, 7));
+        assertEquals(List.of(EDIT), subtypes());
+        assertFalse(sent.get(0).getSchedule().getEditAlarm().getAlarmDetails().getEnabled());
+    }
+
+    /** The answer of a band on which no alarm was ever set. */
+    @Test
+    public void band9Active_firstAlarmIsCreated() throws Exception {
+        assertEquals(10, service.readAlarms(Alarms.parseFrom(new byte[]{0x20, 0x01})));
+
+        final ArrayList<Alarm> alarms = new ArrayList<>();
+        alarms.add(alarm(0, 8, false));
+        alarms.add(alarm(1, 9, true));
+        service.onSetAlarms(alarms);
+        assertEquals(1, sent.size());
+        assertEquals(CREATE, sent.get(0).getSubtype());
     }
 
     @Test
