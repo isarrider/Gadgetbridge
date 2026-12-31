@@ -47,6 +47,8 @@ import nodomain.freeyourgadget.gadgetbridge.model.DeviceType;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFeatureTest.Outcome;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFeatureTest.TestAlarm;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiTestRules.WorkoutFile;
+import nodomain.freeyourgadget.gadgetbridge.util.TransferStats;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiActivityFileId;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiTests.Result;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiTests.State;
 import nodomain.freeyourgadget.gadgetbridge.test.TestBase;
@@ -166,6 +168,19 @@ public class XiaomiTestsTest extends TestBase {
         XiaomiTestRules.checkWorkouts(band, List.of(new WorkoutFile(now, 99, 1, 100, true), new WorkoutFile(now, 99, 0, 300, false)));
         assertEquals("sport 99: could not read the values over time", text(XiaomiTests.Test.NEW_SPORT));
         assertEquals(State.PROBLEM, state(XiaomiTests.Test.WORKOUTS));
+    }
+
+    /** On 31 December, the band sent a workout right after it ended, and the next refresh forgot it. */
+    @Test
+    public void workoutBeforeTheTransfer() {
+        final XiaomiBandChecks checks = new XiaomiBandChecks(() -> band);
+        final java.util.Date start = new java.util.Date();
+        checks.onFileParsed(new XiaomiActivityFileId(start, 4, 1, 8, 1, 5), new byte[79], true);
+        checks.onFileParsed(new XiaomiActivityFileId(start, 4, 1, 8, 0, 3), new byte[104], true);
+        checks.onFilesOffered(false, List.of());
+        checks.onTransferFinished(new TransferStats(), 1, 0, 0);
+        assertEquals(XiaomiTests.State.WORKED, XiaomiTests.get(band, XiaomiTests.Test.WORKOUTS).state());
+        assertEquals("Last one: freestyle", XiaomiTests.get(band, XiaomiTests.Test.WORKOUTS).detail());
     }
 
     @Test
