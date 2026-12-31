@@ -65,8 +65,8 @@ public final class XiaomiTests {
 
     /** The order is the one on the screen. The names are stored, so with a new name, the old result doesn't count anymore. */
     public enum Test {
-        NEW_SPORT(Group.DO, "Record a new sport", "Walk, run or cycle. Jump rope and freestyle are known.", "2 min",
-                "Start any sport on the band except for jump rope and freestyle, move for at least 2 minutes and end it on the band. "
+        NEW_SPORT(Group.DO, "Record a new sport", "Walk, run or cycle. Others often use a format that is known.", "2 min",
+                "Start walking, running or cycling on the band, move for at least 2 minutes and end it on the band. "
                         + "Then refresh. The app checks if it can read the workout."),
         FAR_ROOM(Group.DO, "Refresh from another room", "To compare near and far", "1 min",
                 "Refresh once with the band next to the phone, and once from another room. The app compares the signal and the speed."),

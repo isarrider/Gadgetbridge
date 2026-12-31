@@ -111,7 +111,10 @@ public class XiaomiBandChecks {
     private final Set<String> confirmed = new HashSet<>();
     private int parsed;
     private final List<String> notParsed = new ArrayList<>();
-    /** Of the current transfer */
+    /**
+     * Since the last transfer. The band sends a workout as soon as it ends if there is a connection, so these can come before the
+     * next transfer starts.
+     */
     private final List<XiaomiTestRules.WorkoutFile> workoutFiles = new ArrayList<>();
 
     /** Or 0 if the phone did not report it */
@@ -148,7 +151,6 @@ public class XiaomiBandChecks {
             offered.clear();
             confirmed.clear();
             notParsed.clear();
-            workoutFiles.clear();
             parsed = 0;
             intervals.clear();
             signal = new IntSummaryStatistics();
@@ -213,6 +215,7 @@ public class XiaomiBandChecks {
 
         XiaomiDataChecks.run(deviceSupplier.get(), (check, start, rest) -> addLine(deviceSupplier.get(), check, start, rest));
         XiaomiTestRules.onTransferFinished(deviceSupplier.get(), stats, repeated, workoutFiles);
+        workoutFiles.clear();
         XiaomiAlarmSlotTest.onTransferFinished(deviceSupplier.get());
         watchConnection();
         writeToLog();
