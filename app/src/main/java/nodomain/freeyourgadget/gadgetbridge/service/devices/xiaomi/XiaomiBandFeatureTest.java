@@ -31,7 +31,6 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import nodomain.freeyourgadget.gadgetbridge.model.Alarm;
-import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.XiaomiScheduleService;
 
 /**
  * FOR THIS FORK ONLY, not meant for the official project.
@@ -113,11 +112,6 @@ public final class XiaomiBandFeatureTest {
 
         @NonNull
         Day getToday();
-
-        /** @return how an alarm is turned off, one of the OFF_ constants of XiaomiScheduleService */
-        int getAlarmOffForm();
-
-        void setAlarmOffForm(int form);
 
         /** @return the alarms of a test that may still be on the band */
         @NonNull
@@ -587,9 +581,6 @@ public final class XiaomiBandFeatureTest {
 
     private void turnOff(final TestAlarm alarm, final String name) throws InterruptedException, EndedException {
         set(alarm.off());
-        if (!isTurnedOff(alarm)) {
-            findOffForm(alarm);
-        }
         check(isTurnedOff(alarm), "The app can turn off " + name, "The app can't turn off " + name);
     }
 
@@ -608,27 +599,6 @@ public final class XiaomiBandFeatureTest {
             }
         }
         return wanted;
-    }
-
-    /** Tries the other ways to turn off an alarm. If one works, the app uses it from now on. */
-    private void findOffForm(final TestAlarm alarm) throws InterruptedException, EndedException {
-        final int before = band.getAlarmOffForm();
-        boolean found = false;
-        try {
-            for (int form = 0; form < XiaomiScheduleService.OFF_FORMS && !found; form++) {
-                if (form == before) {
-                    continue;
-                }
-                band.setAlarmOffForm(form);
-                set(alarm.off());
-                found = isTurnedOff(alarm);
-                note("Turning it off in form " + form + " instead of " + before + (found ? " works" : " doesn't work"));
-            }
-        } finally {
-            if (!found) {
-                band.setAlarmOffForm(before);
-            }
-        }
     }
 
     private void change(final TestAlarm changed) throws InterruptedException, EndedException {

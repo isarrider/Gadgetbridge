@@ -32,7 +32,6 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFea
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFeatureTest.Outcome;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFeatureTest.Part;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFeatureTest.TestAlarm;
-import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.XiaomiScheduleService;
 
 /** Runs the tests with a simulated band and a simulated user, at 2000 times the speed. */
 public class XiaomiBandFeatureTestTest {
@@ -54,9 +53,7 @@ public class XiaomiBandFeatureTestTest {
         /** As if there never was an alarm: the band uses the first free slot. */
         boolean choosesSlot = false;
         boolean canDelete = true;
-        /** In which form the band turns off an alarm, or null for all of them */
-        Integer offForm = null;
-        int usedOffForm = 0;
+        boolean canTurnOff = true;
         /** How many requests for the alarms the band answers before the connection ends */
         int answers = 1000;
         String stopAt = null;
@@ -157,7 +154,7 @@ public class XiaomiBandFeatureTestTest {
                             position++;
                         }
                     }
-                    if (!alarm.enabled && !alarm.unused && offForm != null && offForm != usedOffForm) {
+                    if (!alarm.enabled && !alarm.unused && !canTurnOff) {
                         continue;
                     }
                     if (canDelete || !alarm.unused) {
@@ -184,16 +181,6 @@ public class XiaomiBandFeatureTestTest {
         @Override
         public Day getToday() {
             return new Day(20, 4990);
-        }
-
-        @Override
-        public int getAlarmOffForm() {
-            return usedOffForm;
-        }
-
-        @Override
-        public void setAlarmOffForm(final int form) {
-            usedOffForm = form;
         }
 
         @NonNull
@@ -331,23 +318,11 @@ public class XiaomiBandFeatureTestTest {
 
     /** The band confirmed the usual message, but the alarm stayed on. */
     @Test
-    public void findsHowToTurnOffAnAlarm() {
-        for (int form = 0; form < XiaomiScheduleService.OFF_FORMS; form++) {
-            final Simulation simulation = new Simulation();
-            simulation.offForm = form;
-            assertEquals(Outcome.WORKED, simulation.run(Part.ALARM_SLOT));
-            assertEquals(form, simulation.usedOffForm);
-            simulation.assertOwnAlarms();
-        }
-    }
-
-    @Test
-    public void noWayToTurnOffAnAlarm() {
+    public void alarmStaysOn() {
         final Simulation simulation = new Simulation();
-        simulation.offForm = 99;
+        simulation.canTurnOff = false;
         assertEquals(Outcome.PROBLEM, simulation.run(Part.ALARM_SLOT));
         assertEquals("The app can't turn off an alarm. The app can't turn off a weekly alarm", simulation.test.getProblem());
-        assertEquals(0, simulation.usedOffForm);
         simulation.assertOwnAlarms();
     }
 
