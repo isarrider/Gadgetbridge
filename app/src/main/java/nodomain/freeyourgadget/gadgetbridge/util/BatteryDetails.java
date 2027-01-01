@@ -132,7 +132,7 @@ public final class BatteryDetails {
                 estimate.add(sample.getTimestamp() * 1000L, sample.getLevel());
             }
         }
-        final long remainingMillis = estimate.getRemainingMillis();
+        final long remainingMillis = estimate.getRemainingMillis(nowMillis);
         final String address = device.getAddress();
         LOG.debug("Battery estimate of {}: {}. {}", address.substring(Math.max(0, address.length() - 2)), estimate,
                 remainingMillis < 0 ? "Not enough to know the remaining time" : String.format(Locale.ROOT, "%.1f days left", remainingMillis / (double) DateUtils.DAY_IN_MILLIS));

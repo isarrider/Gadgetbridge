@@ -91,10 +91,11 @@ public class BatteryDetailsTest extends TestBase {
     public void estimate_usesOnlyLevelsAfterTheLastCharge() {
         // Charged from 90 to 91, which can't be seen from the levels
         storeLevel(100, 100);
+        storeLevel(60, 99);
         storeLevel(48, 90);
         storeLevel(24, 75);
         storeLevel(0, 60);
-        assertEquals(150, estimateHours(null));
+        assertEquals(92, estimateHours(null));
         assertEquals(96, estimateHours(calendar(now - 49 * HOUR)));
     }
 
