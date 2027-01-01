@@ -38,11 +38,12 @@ useful ones to the official project. It is not an official Gadgetbridge reposito
 | 🟢 merged | [#7740](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7740) | Device details as a table below the name | 🟢 120 | – | 2027-01-01 | [`device-details-table`](https://github.com/isarrider/Gadgetbridge/tree/device-details-table) |
 | 🟢 merged | [#7765](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7765) | Debug menu: save the log to a file | 🟢 60 | – | 2026-12-31 | [`save-log-to-file`](https://github.com/isarrider/Gadgetbridge/tree/save-log-to-file) |
 
-**Not offered: 8 ready, 7 could be, 10 only useful here**
+**Not offered: 9 ready, 7 could be, 10 only useful here**
 
 | | Change | What | Lines of code | Lines of tests | Can be offered | Branch |
 | --- | --- | --- | --- | --- | --- | --- |
 | 🔵 | Faster transfers | Several files requested at once, a fast Bluetooth connection during the transfer, and duplicate files recognized | 🟢 220 | 360 | after a reply on #7746 | [`xiaomi-faster-transfers-official`](https://github.com/isarrider/Gadgetbridge/tree/xiaomi-faster-transfers-official) |
+| 🔵 | Low battery warning stays | It disappeared when the device reported the same level again | 🟢 12 | 75 | yes | [`battery-low-warning-official`](https://github.com/isarrider/Gadgetbridge/tree/battery-low-warning-official) |
 | 🔵 | Curves of jump rope workouts | – | 🟢 26 | 33 | yes | [`xiaomi-jump-rope-v5`](https://github.com/isarrider/Gadgetbridge/tree/xiaomi-jump-rope-v5) |
 | 🔵 | Heart rate curve of freestyle workouts | Also for frisbee, bowling and sit-ups | 🟢 17 | 24 | yes | [`xiaomi-freestyle-v3-heart-rate`](https://github.com/isarrider/Gadgetbridge/tree/xiaomi-freestyle-v3-heart-rate) |
 | 🔵 | Heart rate variability during sleep | From the intervals between the heartbeats | 🟢 150 | 200 | after #7820 | [`xiaomi-sleep-hrv`](https://github.com/isarrider/Gadgetbridge/tree/xiaomi-sleep-hrv) |
