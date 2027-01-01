@@ -122,7 +122,8 @@ can't know if a file changed without transferring it.
 | Values measured by hand, for example the heart rate | 6 | 0 | ❓ | Seen once. It was gone after it was confirmed. |
 | Other workouts | All with bit 7 | 0 to 2 | ❓ | Never seen from this band |
 | Workout: [jump rope](#jump-rope) | 14, with bit 7 | 0 and 1 | 5 and 3 | 314 and 120 bytes for 91 seconds |
-| Workout: [freestyle](#freestyle) | 8, with bit 7 | 0 and 1 | 3 and 5 | 87 and 79 bytes for 64 seconds. Frisbee (sport 807) and bowling (sport 612) use the same files. If there is a connection when a workout ends, the band sends its files right away |
+| Workout: [freestyle](#freestyle) | 8, with bit 7 | 0 and 1 | 3 and 5 | 87 and 79 bytes for 64 seconds. Frisbee (sport 807), bowling (sport 612) and sit-ups (sport 318) use the same files. If there is a connection when a workout ends, the band sends its files right away |
+| Workout: running (sport 1) and walking (sport 2), outdoors | 22, with bit 7 | 0 and 1 | 5 and 5 | About 5 bytes for each second, and 195 bytes for the values. Gadgetbridge reads both. Checked with one of each on 1 January: time, distance, pace, speed, steps, step length and cadence fit each other. Not compared with the display of the band |
 
 Each file starts with its ID and one more byte. This is 0 in the data of each minute, `E0` in all sleep files, and different in each
 summary of the day (`10`, `D0`, `E0` and so on, always with a 0 at the end). Its meaning is unknown. After this come 1 to 3 bytes that say which values are valid. The last 4 bytes are the
@@ -312,7 +313,7 @@ The app checks some of these [by itself](FORK.md#automatic-checks) and writes th
 
 | # | Question | How to find out | Useful? |
 |---|---|---|---|
-| U1 | Workout files (jump rope and freestyle are known now): which versions, and does Gadgetbridge read them right? | Record a workout, then send the log (checked by the app: `workouts`) | 🟢 |
+| U1 | Workout files (jump rope, freestyle, running and walking are known now): which versions, and does Gadgetbridge read them right? | Record a workout, then send the log (checked by the app: `workouts`) | 🟢 |
 | U2 | ✅ **Answered:** the band goes back to the slow connection 6 to 8 seconds after a transfer ([more](BAND-9-ACTIVE.md#how-often-phone-and-band-talk)). | – | – |
 | U3 | ✅ **Mostly answered:** finished nights are gone after they are confirmed, others stay. Still open: is it always like this? | More mornings with two transfers (checked by the app: `files` and `sleep`) | 🟡 |
 | U4 | Fields of an alarm. Does the band report it when an alarm changes? `17/7` probably doesn't mean this. | Change an alarm on the band while it is connected, then the log (checked by the app: `alarms`) | 🟢 |
