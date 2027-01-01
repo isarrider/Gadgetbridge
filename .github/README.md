@@ -9,7 +9,7 @@ This is my personal copy of [Gadgetbridge](https://codeberg.org/Freeyourgadget/G
 and the account of the manufacturer. I use it to build and test changes for the **Xiaomi Smart Band 9 Active**, and offer the
 useful ones to the official project. It is not an official Gadgetbridge repository.
 
-**All changes together: about 9,600 lines of code and 6,100 lines of tests.**
+**All changes together: about 10,100 lines of code and 6,400 lines of tests.**
 
 **[Download](https://github.com/isarrider/Gadgetbridge/releases)** · **[How the changes work](https://github.com/isarrider/Gadgetbridge/blob/master/FORK.md)** · **[Notes about the band](https://github.com/isarrider/Gadgetbridge/blob/master/BAND-9-ACTIVE.md)** · **[Protocol of the band](https://github.com/isarrider/Gadgetbridge/blob/master/PROTOCOL.md)** · **[Official README](https://github.com/isarrider/Gadgetbridge/blob/master/README.md)**
 
@@ -47,7 +47,7 @@ useful ones to the official project. It is not an official Gadgetbridge reposito
 | 🔵 | Heart rate curve of freestyle workouts | Also for frisbee, bowling and sit-ups | 🟢 17 | 24 | yes | [`xiaomi-freestyle-v3-heart-rate`](https://github.com/isarrider/Gadgetbridge/tree/xiaomi-freestyle-v3-heart-rate) |
 | 🔵 | Heart rate variability during sleep | From the intervals between the heartbeats | 🟢 150 | 200 | after #7820 | [`xiaomi-sleep-hrv`](https://github.com/isarrider/Gadgetbridge/tree/xiaomi-sleep-hrv) |
 | 🔵 | Time set 0.6 seconds after connecting | Time and battery are sent before all other messages | 🟢 170 | 230 | after #7718 | [`xiaomi-first-commands-first`](https://github.com/isarrider/Gadgetbridge/tree/xiaomi-first-commands-first) |
-| 🔵 | Settings for SpO₂ and alerts | They were missing on devices without stress settings | 🟢 7 | 110 | needs a test first | [`xiaomi-settings-without-stress`](https://github.com/isarrider/Gadgetbridge/tree/xiaomi-settings-without-stress) |
+| 🔵 | Settings for SpO₂ and alerts | They were missing on devices without stress settings | 🟢 7 | 110 | after its test on a band | [`xiaomi-settings-without-stress`](https://github.com/isarrider/Gadgetbridge/tree/xiaomi-settings-without-stress) |
 | 🔵 | Right day for weekly reminders | For other Xiaomi watches, as the band has no reminders | 🟢 23 | 130 | only testable on a watch with reminders | [`xiaomi-weekly-reminders`](https://github.com/isarrider/Gadgetbridge/tree/xiaomi-weekly-reminders) |
 | 🔵 | Empty charts hidden | Body energy, vitality score and training load, which the band does not send | 🟢 16 | – | yes | [`band-9-active-empty-charts`](https://github.com/isarrider/Gadgetbridge/tree/band-9-active-empty-charts) |
 | ⚪ | Movement during sleep | In the sleep chart, with the restless moments | 🟢 240 | 210 | after #7820 | [`xiaomi-sleep-movement`](https://github.com/isarrider/Gadgetbridge/tree/xiaomi-sleep-movement) |
@@ -57,7 +57,7 @@ useful ones to the official project. It is not an official Gadgetbridge reposito
 | ⚪ | Option to write the PIN to the log | For a forgotten PIN. Off by default | 🟢 60 | 60 | not decided | [`xiaomi-log-pin-option`](https://github.com/isarrider/Gadgetbridge/tree/xiaomi-log-pin-option) |
 | ⚪ | Two fixes of the calendar | An event without a title no longer stops the others, and at most 50 events are sent instead of 51 | 🟢 20 | – | brings little | [`xiaomi-small-fixes`](https://github.com/isarrider/Gadgetbridge/tree/xiaomi-small-fixes) |
 | ⚪ | Heart rate and SpO₂ during sleep | Read from the sleep files | 🟢 260 | 240 | probably not worth it | [`xiaomi-sleep-heart-rate-spo2`](https://github.com/isarrider/Gadgetbridge/tree/xiaomi-sleep-heart-rate-spo2) |
-| 🔒 | Tests tab | All tests of the band in one place. Most run by themselves | 🔴 2,990 | 650 | – | [`tests-tab`](https://github.com/isarrider/Gadgetbridge/tree/tests-tab) |
+| 🔒 | Tests tab | All tests of the band in one place. Most run by themselves | 🔴 3,500 | 910 | – | [`tests-tab`](https://github.com/isarrider/Gadgetbridge/tree/tests-tab) |
 | 🔒 | Automatic checks | Steps, speed, missing minutes, battery and more, after each refresh | 🟢 940 | 440 | – | [`xiaomi-band-checks`](https://github.com/isarrider/Gadgetbridge/tree/xiaomi-band-checks) |
 | 🔒 | Updates from inside the app | A green dot shows a new build of this fork | 🟢 390 | 80 | – | [`fork-updater-built-in`](https://github.com/isarrider/Gadgetbridge/tree/fork-updater-built-in) |
 | 🔒 | Signal strength | In the device details, in a chart and in the log | 🟢 390 | 130 | – | [`signal-strength-chart`](https://github.com/isarrider/Gadgetbridge/tree/signal-strength-chart) |
