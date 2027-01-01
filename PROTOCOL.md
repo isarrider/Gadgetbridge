@@ -119,8 +119,8 @@ can't know if a file changed without transferring it.
 | [Data of each minute](#data-of-each-minute) | 0 | 0 | 3 | 2.9 kB for 4 hours |
 | [Summary of the day](#summary-of-the-day) | 0 | 1 | 4 | 61 bytes |
 | [Sleep](#sleep-files) | 8 | 0 | 4 | 2 to 49 kB |
-| Values measured by hand, for example the heart rate | 6 | 0 | ❓ | Seen once. It was gone after it was confirmed. |
-| Other workouts | All with bit 7 | 0 to 2 | ❓ | Never seen from this band |
+| Values measured by hand, for example the heart rate | 6 | 0 | 1 | 13 bytes, and 6 for each value. 18 files with 1 to 93 values until 1 January. It is gone after it was confirmed. |
+| Other workouts | All with bit 7 | 0 to 2 | ❓ | Not recorded yet, for example cycling |
 | Workout: [jump rope](#jump-rope) | 14, with bit 7 | 0 and 1 | 5 and 3 | 314 and 120 bytes for 91 seconds |
 | Workout: [freestyle](#freestyle) | 8, with bit 7 | 0 and 1 | 3 and 5 | 87 and 79 bytes for 64 seconds. Frisbee (sport 807), bowling (sport 612) and sit-ups (sport 318) use the same files. If there is a connection when a workout ends, the band sends its files right away |
 | Workout: running (sport 1) and walking (sport 2), outdoors | 22, with bit 7 | 0 and 1 | 5 and 5 | About 5 bytes for each second, and 195 bytes for the values. Gadgetbridge reads both. Checked with one of each on 1 January: time, distance, pace, speed, steps, step length and cadence fit each other. Not compared with the display of the band |
@@ -135,7 +135,7 @@ CRC32 of everything before. On channel 5, each packet starts with the number of 
 |---|---|---|
 | Data of each minute | **The band keeps it** and lists it again. All 43 came again after 39 minutes with Gadgetbridge, and the only finished one from the past after 10 seconds with Mi Fitness. | Seen, Mi Fitness |
 | Summary of the day | It is gone. A new one of today is made for each transfer. | Seen, Mi Fitness |
-| Sleep | A finished night is gone (one case). A night that the band marks as not finished comes again, and is finished in a later transfer. | Seen |
+| Sleep | A finished night is gone (12 cases). A night that the band marks as not finished comes again, and is finished in a later transfer. | Seen |
 
 **It is most likely a ring buffer:** in all lists of three different bands from December, there were exactly 43 files with data of
 each minute, which are 125 kB or 7 days and 4 hours. A band that Mi Fitness read in May had 43, too. So the oldest one
@@ -170,8 +170,11 @@ Fitness from May 2026, with 10,320 minutes of this band:
 - **Brisk walks count:** in the logs from December, there was one walk with at least 100 steps in each of 5 minutes. It had
   115 steps a minute, and 4 of its 5 minutes were active. The first one was not.
 - **Calories:** the calories in Mi Fitness are the sum of byte 2.
-- **How much movement:** of the minutes with 3, 93% had steps, 78 on average. During sleep, about 98% were 0.
-- **Kind of sport:** always 0 so far, since there was no workout.
+- **How much movement:** it rises from 0 to 3. Of the minutes with 0, 1% had steps, with 1 5%, with 2 22%, and with 3 80%
+  (27,287 minutes of two bands in December). During sleep, about 98% were 0.
+- **Kind of sport:** the lowest 5 bits of the sport code of the workout that runs, as in `XiaomiWorkoutType`. Running (1) gives 1,
+  walking (2) 2, frisbee (807) 7, bowling (612) 4, sit-ups (318) 30. Different sports can have the same value. This is true for all 12
+  minutes that the [event log](#event-log) covers. Without a workout, it is 0.
 - **"Total calories":** other projects call bits 15 to 10 of bytes 7 to 8 so. But they are only a counter that goes on by
   the active calories of each minute. This was true for 10,319 minutes. The other one was at the end of the data.
 
@@ -238,9 +241,11 @@ than 90% of the file. The third night had no packets of type `01`, and Mi Fitnes
 | `0A` | **Movements** in 10 minutes, 4 bytes for each: start second (byte 0, and as upper bits the upper half of byte 3), length in seconds (byte 1), probably strength (byte 2) | Was taken for the breathing rate, see B16 | Sure for the start: it rises in all 368 cases and is never over 597 |
 | `0B` | More about the same movements, 8 bytes for each: start second (byte 0, upper 2 bits of byte 5), then probably the position of the arm | No | Sure for the start: all 327 are also in `0A`. The rest is a guess. |
 | `10`, `11` | Summary and sleep stages | Yes | Code |
-| `02`, `03` | Fell asleep, woke up. No content. | No | Code |
-| `09`, `0C`, `0D`, `0E`, `0F`, `12` | Unknown. The two bytes for the length are probably flags, since no content follows. | No | Seen, Code |
-| `65` | Unknown. Always `01 02 07 04`, once for each part of a night. | No | Seen, Code |
+| `02`, `03` | Fell asleep, woke up. No content. `03` has a flag of 1, 6 or 9 with an unknown meaning. | No | Code |
+| `0E` | **Woke up**, if its flag is 3. In 12 nights, 19 of 24 are within 90 seconds of the start of a time awake or the end of the night. By chance, it would be 1 in 200. One with flag 1 usually follows after 4 to 26 minutes, its meaning is unknown. | No | Likely |
+| `0C`, `0D`, `12` | At the start of each part of a night. The flags were always 1, 1 and 0, so these are probably settings. | No | Guess |
+| `09` | Unknown, with flag 1 or 0. The two bytes for the length are probably flags, since no content follows. | No | Seen, Code |
+| `65` | Always `01 02 07 04`, once for each part of a night, also in 12 nights of two bands. Probably a version number, 1.2.7.4. | No | Guess |
 
 The packets `00`, `0A` and `0B` go on for up to 40 minutes after waking up.
 
@@ -309,32 +314,35 @@ Each line is `group,event,time,values`:
 
 ## What is still unknown
 
+These are questions about the band, not tests. Nothing in the app depends on them. On 1 January 2027, the ones that could be answered
+from the existing logs were answered: 376 files of two bands. What is left needs something new, or is not worth it (🔴).
+
 The app checks some of these [by itself](FORK.md#automatic-checks) and writes the results to the log.
 
 | # | Question | How to find out | Useful? |
 |---|---|---|---|
 | U1 | ✅ **Mostly answered:** workout files. Jump rope, freestyle, running and walking are known, and can be read. Still open: other sports, such as cycling. | Record another sport (checked by the app: `workouts`). Nice to have. | 🟢 |
 | U2 | ✅ **Answered:** the band goes back to the slow connection 6 to 8 seconds after a transfer ([more](BAND-9-ACTIVE.md#how-often-phone-and-band-talk)). | – | – |
-| U3 | ✅ **Mostly answered:** finished nights are gone after they are confirmed, others stay. Still open: is it always like this? | More mornings with two transfers (checked by the app: `files` and `sleep`) | 🟡 |
+| U3 | ✅ **Answered:** a finished night is gone after it was confirmed (12 cases). Nights were listed again 3 times, most likely since they were not finished: 2 nights came in two versions. | – | – |
 | U4 | ✅ **Mostly answered:** alarms can be set, changed, turned off and deleted. Still open: does the band report it when an alarm changes? `17/7` probably doesn't mean this. | Change an alarm on the band while it is connected, then the log (checked by the app: `alarms`) | 🟢 |
 | U5 | ✅ **Answered:** Gadgetbridge can ask for all files at once. The band also stays on the fast connection if the app asks for it ([measured](FORK.md#fast-connection-for-transfers)). | – | – |
-| U6 | Levels 4 and 5 of the intensity | Walk briskly for 5 minutes (checked by the app: `intensity`) | 🟡 |
-| U7 | "How much movement" of a minute: difference between 1 and 2 | A day with rough notes | 🟡 |
-| U8 | Codes of the event log, except for the ones above | Do one thing at a time on the band and write down the time | 🟡 |
+| U6 | ✅ **Mostly answered:** levels 4 and 5 of the intensity never came in 27,287 minutes, not even while running. | A much harder workout. Nice to have. | 🔴 |
+| U7 | ✅ **Answered:** "how much movement" of a minute is a scale, see [data of each minute](#data-of-each-minute). | – | – |
+| U8 | Codes of the event log, except for the ones above. An alarm that rings seems to have no event of its own (one case). | Do one thing at a time on the band and write down the time | 🟡 |
 | U9 | Is `8/4` really a request for a single file, and what is different from `8/3`? | More logs of Mi Fitness | 🟡 |
 | U10 | Field 5 in `8/1`: Mi Fitness sends 2, Gadgetbridge 0 | Send 2 and compare the lists | 🟡 |
 | U11 | `8/51`: are the kinds 3 and 4 active minutes and standing? | Compare with the band after a sync with Mi Fitness | 🟡 |
 | U12 | Sleep packets `0A` and `0B`: strength of a movement, position of the arm | Lie still in known positions | 🔴 |
-| U13 | Sleep packets `09`, `0C`, `0D`, `0E`, `0F`, `12` and `65` | Compare many nights | 🔴 |
+| U13 | Sleep packet `09`, flag 1 of `0E`, and the flags of `03`. The others are mostly clear now, see [packets in the sleep files](#packets-in-the-sleep-files). | Compare more nights | 🔴 |
 | U14 | Values for snoring. No night had any. | A night with snoring | 🔴 |
 | U15 | How Mi Fitness calculates the breathing quality | Compare many nights. It would stay a guess. | 🔴 |
-| U16 | Data of each minute: energy status, and the extra byte. Always 0 so far. | Wait for other values | 🔴 |
+| U16 | Data of each minute: energy status, and the extra byte. Always 0 in 27,287 more minutes, so this band most likely never uses them. | – | 🔴 |
 | U17 | Set up after a reset: `1/17`, `1/18`, `1/19`, `1/25` | Logs of Mi Fitness exist. Not needed, since Gadgetbridge uses the key of Mi Fitness. | 🔴 |
 | U18 | Features in Xiaomi's list that are "not clear", see [above](#features-according-to-xiaomi) | Look for them on the band | 🔴 |
 | U19 | Which calories the band shows | Compare the calories of a day in the app with the number on the band | 🟡 |
 | U20 | Other types of `2/80` than 2 | Logs of Mi Fitness | 🔴 |
 | U21 | Bluetooth service `0000aa01-…` | – | 🔴 |
-| U22 | The byte after the ID of sleep files and summaries of the day | Compare many files | 🔴 |
+| U22 | The byte after the ID of summaries of the day. In 80 of them, its upper half had all 16 values about equally often. It is not a simple checksum and does not follow from the time, so it is probably left over from memory. | – | 🔴 |
 | U23 | Why does the band ignore the first commands on some connects? On 23 December it was 4 of 23, and on 26 and 27 December 12 of 12, with two different bands. | Not needed anymore: `xiaomi-first-commands-first` sends them before all others, so that repeating them takes about 0.4 seconds and not 2 (checked by the app: `first commands`) | 🔴 |
 | U24 | What do the bits of the ability value (field 2 of the answer `1/27` at the login) mean? This band sends `0x4613C` and no second or third value. The Mi Band 10 Pro has all of these bits and 18 more, and sends three values, according to [#7752](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7752). | Compare the values of many models. The device report could contain them. | 🟡 |
 
