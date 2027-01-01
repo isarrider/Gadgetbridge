@@ -1,12 +1,13 @@
 # Show the last charge and the remaining battery time of a device
 
-The device details now show when the device was last charged, and about how long the battery will last.
+The battery page now shows when the device was last charged, and about how long the battery will last.
 
-- The last charge is shown for devices that send it. This adds it for Xiaomi.
-- The remaining time is estimated from the battery levels that are already stored, so it works without support from the device. It appears once the level has dropped at least twice and by 5% in total.
-- Only for devices with a single battery. No changes to the database.
+- Both are calculated from the battery levels that are already stored, so this works without support from the device, and for each battery of a device.
+- The last charge is the time when the level last went up.
+- The remaining time appears once the level has dropped by more than 5% since the last charge. It is hidden while charging.
+- No changes to the database.
 
-Tested with the Xiaomi Smart Band 9 Active, in my own build. Not tested with other brands.
+Tested with unit tests and made-up data. This version has not been tested on a phone yet.
 
 I used AI (Claude) to write this. It includes unit tests.
 

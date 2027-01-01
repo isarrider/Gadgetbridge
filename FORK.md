@@ -15,7 +15,7 @@ Each change has its own branch, based on the official `master`.
 |---|---|---|
 | [Battery level and time after connecting](#battery-level-and-time-after-connecting) | `xiaomi-ble-v2-tx-window` | Submitted as [#7718](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7718) |
 | [Size, speed and remaining time of transfers](#size-speed-and-remaining-time-of-transfers) | `transfer-details`, `general-battery-transfer-details` | Submitted as [#7746](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7746) |
-| [Last charge and remaining battery time](#last-charge-and-remaining-battery-time) | `battery-last-charge`, `general-battery-transfer-details` | Submitted as [#7745](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7745) |
+| [Last charge and remaining battery time](#last-charge-and-remaining-battery-time) | `battery-last-charge`, `battery-page-tiles`, `general-battery-transfer-details` | Submitted as [#7745](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7745). Moved to the battery page on 1 January 2027, as the official project asked. |
 | [Alarms](#alarms) | `xiaomi-alarm-slots` | [#7809](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7809), open |
 | [Time right after connecting](#time-right-after-connecting) | `xiaomi-first-commands` | Planned, as part of #7718 |
 | [Heart rate and SpO₂ during sleep](#heart-rate-and-spo-during-sleep) | `xiaomi-sleep-heart-rate-spo2` (for the official project), `xiaomi-sleep-vitals`, `xiaomi-sleep-value-times` | Prepared, but probably not worth it, see below |
@@ -100,12 +100,20 @@ compare transfers of a similar size.
 
 ### Last charge and remaining battery time
 
-- **Last charged:** for all devices that send this time: Xiaomi, Amazfit and older Mi Bands. Only seen on the Smart
+**On the battery page** (tap on the battery level of a device), for all devices and each of their batteries. This is the version
+for the official project:
+
+- **Last charged:** when the stored level last went up. If the phone was not connected while charging, this is when it connected again.
+- **Remaining time:** for example "about 6 days", from the levels of up to 90 days. It starts at the first drop after the
+  charge, since the device may still be on the charger before that. It appears when the level has dropped by more than 5 percent,
+  and is hidden while charging.
+
+**In the device details**, only in this fork:
+
+- **Last charged:** the exact time, for all devices that send it: Xiaomi, Amazfit and older Mi Bands. Only seen on the Smart
   Band 9 Active so far. It sends the time with every battery level, but not while it is charging.
-- **Remaining battery time:** for all devices with a single battery, for example "about 6 days". It uses the levels that
-  the app stores anyway. It appears after the level has dropped at least twice and by 5 percent, because most devices
-  don't say how full they were after the charge. It is hidden while charging.
-- An official pull request must not have the following two, since they are only in this fork so far:
+- **Remaining battery time:** the same calculation as on the battery page, for devices with a single battery.
+- Also only in this fork:
   - The last charge and the last transfer are kept after a restart of the app, in the settings of the device. The
     remaining time comes back with the next battery level.
   - Times look like `2026-12-25 13:24:56`, and don't follow the language of the phone.
