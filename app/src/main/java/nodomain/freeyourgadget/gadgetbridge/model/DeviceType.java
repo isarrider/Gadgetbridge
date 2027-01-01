@@ -113,6 +113,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.earfun.EarFunFreePro3Coordin
 import nodomain.freeyourgadget.gadgetbridge.devices.eightbitdo.EightBitDoMicroCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.evenrealities.G1DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.femometer.FemometerVinca2DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.onestep.OneStepDmt4735bDeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.fitcloud.ak102.Ak102Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.fitcloud.ak75.Ak75ProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.fitcloud.ak86.Ak86Coordinator;
@@ -478,6 +479,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.huawei.huaweiwatchfit3.Huawe
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.huaweiwatchfit4pro.HuaweiWatchFit4ProCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.huaweiwatchfit5.HuaweiWatchFit5Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.huaweiwatchfit5pro.HuaweiWatchFit5ProCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.huaweiwatchair.HuaweiWatchAirCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.huaweiwatchgt.HuaweiWatchGTCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.huaweiwatchgt2.HuaweiWatchGT2Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.huaweiwatchgt2e.HuaweiWatchGT2eCoordinator;
@@ -675,6 +677,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.SoundcoreLifeTuneC
 import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.SoundcoreLifeTuneXRCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.SoundcoreMotion300Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.SoundcoreMotionPlusCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.SoundcoreQ20iCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.SoundcoreQ30Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.SoundcoreR50iNCCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.soundcore.SoundcoreSpaceOneCoordinator;
@@ -1252,6 +1255,7 @@ public enum DeviceType {
     SOUNDCORE_MOTION300(SoundcoreMotion300Coordinator::new),
     SOUNDCORE_MOTION_PLUS(SoundcoreMotionPlusCoordinator::new),
     SOUNDCORE_Q30(SoundcoreQ30Coordinator::new),
+    SOUNDCORE_Q20I(SoundcoreQ20iCoordinator::new),
     SOUNDCORE_SPACE_ONE(SoundcoreSpaceOneCoordinator::new),
     SOUNDCORE_LIFE_TUNE(SoundcoreLifeTuneCoordinator::new),
     SOUNDCORE_LIFE_TUNE_XR(SoundcoreLifeTuneXRCoordinator::new),
@@ -1338,6 +1342,7 @@ public enum DeviceType {
     HUAWEIWATCHFIT4PRO(HuaweiWatchFit4ProCoordinator::new),
     HUAWEIWATCHFIT5(HuaweiWatchFit5Coordinator::new),
     HUAWEIWATCHFIT5PRO(HuaweiWatchFit5ProCoordinator::new),
+    HUAWEIWATCHAIR(HuaweiWatchAirCoordinator::new),
     HUAWEIWATCHULTIMATE(HuaweiWatchUltimateCoordinator::new),
     HUAWEIWATCHULTIMATE2(HuaweiWatchUltimate2Coordinator::new),
     HUAWEIWATCH3(HuaweiWatch3Coordinator::new),
@@ -1393,6 +1398,7 @@ public enum DeviceType {
     WITHINGS_SCANWATCH_LIGHT(WithingsScanwatchLightDeviceCoordinator::new),
     SONY_WENA_3(SonyWena3Coordinator::new),
     FEMOMETER_VINCA2(FemometerVinca2DeviceCoordinator::new),
+    ONE_STEP_DMT_4735B(OneStepDmt4735bDeviceCoordinator::new),
     PIXOO(PixooCoordinator::new),
     WEARFIT_HK8_PRO(WearFitCoordinator::new),
     WEARFIT_X9_ULTRA(WearfitX9UltraCoordinator::new),
