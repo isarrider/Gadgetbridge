@@ -20,8 +20,8 @@ Each change has its own branch, based on the official `master`.
 | [Time right after connecting](#time-right-after-connecting) | `xiaomi-first-commands` | Planned, as part of #7718 |
 | [Heart rate and SpO₂ during sleep](#heart-rate-and-spo-during-sleep) | `xiaomi-sleep-heart-rate-spo2` (for the official project), `xiaomi-sleep-vitals`, `xiaomi-sleep-value-times` | Prepared, but probably not worth it, see below |
 | [Breathing rate and heart rate variability during sleep](#breathing-rate-and-heart-rate-variability-during-sleep) | `xiaomi-sleep-breathing-rate`, `xiaomi-sleep-hrv`, together in `sleep-heartbeats` | Works in 12 nights from two bands. Breathing rate submitted as [#7820](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7820), open |
-| [Movement during sleep](#movement-during-sleep) | `xiaomi-sleep-movement` | The band sent the data in 12 nights. Only the look of the chart is not checked yet. |
-| [Settings for SpO₂ and alerts](#settings-for-spo-and-alerts) | `xiaomi-settings-without-stress` | Prepared. Needs a test: change one of the settings on a band |
+| [Movement during sleep](#movement-during-sleep) | `xiaomi-sleep-movement` | Works: the band sent the data in 12 nights, and the chart was checked with made-up data. |
+| [Settings for SpO₂ and alerts](#settings-for-spo-and-alerts) | `xiaomi-settings-without-stress` | Prepared. The app tests it by itself at the next refresh, see [Tests](#tests) |
 | [Shorter transfers](#shorter-transfers) | `reuse-finished-files`, `xiaomi-duplicate-files` | Works: many files are read from the phone at each refresh. The second one is part of `xiaomi-faster-transfers-official`. |
 | [Faster transfers](#faster-transfers) | `xiaomi-request-files-together`, for the official project `xiaomi-faster-transfers-official` (also has the fast connection and the duplicate files) | Works with two bands. The version for the official project is ready, but not sent. |
 | [Fast connection for transfers](#fast-connection-for-transfers) | `xiaomi-fast-connection`, `xiaomi-fast-connection-again` | Works with two bands |
@@ -37,10 +37,11 @@ Each change has its own branch, based on the official `master`.
 | No empty minutes of the future | `xiaomi-future-minutes`, `xiaomi-future-minutes-upstream` | Works on two bands. Submitted as [#7764](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7764) |
 | Log line for the remaining battery time | `battery-estimate-log` | Stays in this fork |
 | Signal strength of each transfer in the log | `xiaomi-signal-strength` | Stays in this fork. Works on two bands. |
-| Signal strength in the device details and in a chart | `signal-strength-chart` | Stays in this fork. The values work. Only the look of the chart is not checked yet. |
+| Signal strength in the device details and in a chart | `signal-strength-chart` | Stays in this fork. Works. The chart was checked with made-up data. |
 | Recording a workout in the Band test | `band-test-workout` | Not needed anymore, replaced by the [Tests tab](#tests) |
 | Alarms in the Band test without questions, brisk walks as an automatic check | `alarm-check-automatic`, `walk-check` | Stay in this fork. Work. |
 | [Updates](#updates) | `fork-updater`, `fork-updater-built-in`, `publish-builds` | Stays in this fork. Tested on 30 December: the check at the start and the one from the menu both work. |
+| Test of the settings for heart rate and SpO₂ | `settings-test` | Stays in this fork. Not run on a band yet. |
 | Tab with all tests of the band | `tests-tab` | Stays in this fork. Works. It replaces the Band test. |
 | Alarms if there is none on the band yet | `alarms-empty-list` | Tested on 30 December, works. Belongs to `xiaomi-alarm-slots`, since without it the app offers no alarm at all on such a band. |
 | Turning off an alarm | `alarm-off-forms`, `alarm-off-delete`, `alarm-off-default` | Tested on 31 December, works on both bands. The band ignores the usual message, so the app deletes the alarm and creates it again turned off. Belongs to `xiaomi-alarm-slots`. |
@@ -48,7 +49,7 @@ Each change has its own branch, based on the official `master`.
 | A separate profile for each band | `user-profile-for-each-band`, `user-profile-year`, for the official project `user-profile-year-official` | Works on two bands. Submitted as [#7783](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7783) |
 | Curves of jump rope workouts | `xiaomi-jump-rope-v5` (also for the official project) | Works |
 | Pulse curve of freestyle workouts | `xiaomi-freestyle-v3-heart-rate` (also for the official project) | Works |
-| Year of birth instead of a date in "About you" | `about-you-year` | Stays in this fork, other devices may use the exact birthday. Only the look is not checked yet. |
+| Year of birth instead of a date in "About you" | `about-you-year` | Stays in this fork, other devices may use the exact birthday. Checked with made-up data. |
 | Save the log to a file | `debug-save-log`, `save-log-to-file` | Works. **In the official version** since 31 December 2026: [#7765](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7765) |
 | The last transfer is still shown after the app was closed | `xiaomi-remember-last-transfer` | Not offered yet, belongs to #7746 |
 | Dates like 2026-12-25 13:24:56 in the device details | `xiaomi-iso-times` | Stays in this fork |
@@ -57,8 +58,9 @@ Each change has its own branch, based on the official `master`.
 | [Device details open by default](#device-details-open-by-default) | `device-details-default` | Stays in this fork |
 | [Workflows to build and sync](#workflows) | `master` | Stays in this fork |
 
-**Tests:** on 1 January 2027, all tests in the [Tests tab](#tests) have worked on at least one band. What is still open is in the
-table: one setting to change, and three screens to look at.
+**Tests:** on 1 January 2027, all tests in the [Tests tab](#tests) have worked on at least one band. The only
+one that is still open was added after that: if the app can change the alerts for heart rate and SpO₂. It runs by itself at the
+next refresh. The signal chart, the movement in the sleep chart and the year of birth were checked in pictures with made-up data.
 
 The app is built from `nightly-with-band-fix`. It contains all of the changes above, with
 `device-details-default` in place of `device-details-remember`: the two are the same, except for what is
@@ -237,7 +239,7 @@ screens.
 |---|---|---|
 | Just do it, the app notices | Record a new sport, refresh from another room, measure the heart rate on the band | Do it at any time, then refresh |
 | Needs your answer | Alarms, steps and active minutes | Tap Start and answer. The question also comes as a notification. |
-| Runs by itself | Answer after connecting, alarms (set, change, delete), transfer speed, signal, lost connections, missing minutes, steps, sleep values, event log, brisk walks, workouts, battery use | Nothing, checked at each refresh |
+| Runs by itself | Answer after connecting, alarms (set, change, delete), settings (alerts for heart rate and SpO₂), transfer speed, signal, lost connections, missing minutes, steps, sleep values, event log, brisk walks, workouts, battery use | Nothing, checked at each refresh |
 
 - **Worked, not needed anymore:** the first two groups have to work once, with any of the bands. What runs by itself has to
   work on 3 days, and separately for each band. The app still watches it, and shows it as a problem if it fails later.
@@ -250,6 +252,12 @@ The tests of the alarms only use free alarms, so the own ones stay as they are. 
 next day after a refresh, and deletes it about 15 seconds later. A message shows when it starts and when it is finished, so
 leave Bluetooth on until then. Two bands are tested one after the other. It is repeated after an update of the app or the band. If the
 connection ends in between, the alarm is deleted after the next connection.
+
+After that, the app also tests the settings. It sets the alert for a high heart rate to 150 and the one for low SpO₂ to 80 %, the
+same way as the settings page does (140 and 85 % if these were set already). It reads both back, checks that nothing else has
+changed, and sends the old settings. They are stored before, so if the connection ends in between, they come back after the next
+connection, unless they were changed by hand since then. This is done only once for each band and version of its software. After
+a problem, a new version of the app tries it again.
 
 ### Device details as a table
 
