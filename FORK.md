@@ -19,7 +19,7 @@ Each change has its own branch, based on the official `master`.
 | [Alarms](#alarms) | `xiaomi-alarm-slots` | [#7809](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7809), open |
 | [Time right after connecting](#time-right-after-connecting) | `xiaomi-first-commands` | Planned, as part of #7718 |
 | [Heart rate and SpO₂ during sleep](#heart-rate-and-spo-during-sleep) | `xiaomi-sleep-heart-rate-spo2` (for the official project), `xiaomi-sleep-vitals`, `xiaomi-sleep-value-times` | Prepared, but probably not worth it, see below |
-| [Breathing rate and heart rate variability during sleep](#breathing-rate-and-heart-rate-variability-during-sleep) | `xiaomi-sleep-breathing-rate`, `xiaomi-sleep-hrv`, together in `sleep-heartbeats` | Prepared, needs a test |
+| [Breathing rate and heart rate variability during sleep](#breathing-rate-and-heart-rate-variability-during-sleep) | `xiaomi-sleep-breathing-rate`, `xiaomi-sleep-hrv`, together in `sleep-heartbeats` | Works in 12 nights from two bands. Breathing rate submitted as [#7820](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7820), open |
 | [Movement during sleep](#movement-during-sleep) | `xiaomi-sleep-movement` | Needs a test |
 | [Settings for SpO₂ and alerts](#settings-for-spo-and-alerts) | `xiaomi-settings-without-stress` | Prepared, needs a test |
 | [Shorter transfers](#shorter-transfers) | `reuse-finished-files`, `xiaomi-duplicate-files` | Being tested. The second one is prepared. |
@@ -49,8 +49,8 @@ Each change has its own branch, based on the official `master`.
 | Curves of jump rope workouts | `xiaomi-jump-rope-v5` (also for the official project) | Works |
 | Pulse curve of freestyle workouts | `xiaomi-freestyle-v3-heart-rate` (also for the official project) | Works |
 | Year of birth instead of a date in "About you" | `about-you-year` | Stays in this fork, other devices may use the exact birthday. Needs a test. |
-| Save the log to a file | `debug-save-log`, `save-log-to-file` | Works. Submitted as [#7765](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7765) |
-| [Device details as a table](#device-details-as-a-table) | `device-details-table` | Submitted as [#7740](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7740) |
+| Save the log to a file | `debug-save-log`, `save-log-to-file` | Works. **In the official version** since 1 January 2027: [#7765](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7765) |
+| [Device details as a table](#device-details-as-a-table) | `device-details-table` | **In the official version** since 1 January 2027: [#7740](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7740) |
 | [Remember open device details](#remember-open-device-details) | `device-details-remember` | Planned |
 | [Device details open by default](#device-details-open-by-default) | `device-details-default` | Stays in this fork |
 | [Workflows to build and sync](#workflows) | `master` | Stays in this fork |
