@@ -27,6 +27,7 @@ import androidx.annotation.Nullable;
 import org.junit.Before;
 import org.junit.Test;
 
+import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.DeviceType;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.AdvancedMonitoring;
@@ -169,6 +170,29 @@ public class XiaomiSettingsTestTest extends TestBase {
         assertEquals(Outcome.PROBLEM, simulation.run());
         assertEquals("This also changed other settings", simulation.test.getProblem());
         assertEquals(settings(0, 0), simulation.onBand);
+    }
+
+    /** The app sends 0 for an alert that is off, and the band can keep any limit for it. */
+    @Test
+    public void limitOfAnAlertThatIsOffDoesntMatter() {
+        final Settings before = settings(0, 0);
+        final HeartRate otherLimits = before.heartRate().toBuilder().setAlarmHighThreshold(150)
+                .setHeartRateAlarmLow(HeartRateAlarmLow.newBuilder().setAlarmLowEnabled(false).setAlarmLowThreshold(40)).build();
+        assertTrue(before.isSame(new Settings(otherLimits, before.spo2())));
+        assertTrue(before.isSameExceptLimits(new Settings(otherLimits, before.spo2())));
+
+        final HeartRate lowAlert = before.heartRate().toBuilder()
+                .setHeartRateAlarmLow(HeartRateAlarmLow.newBuilder().setAlarmLowEnabled(true).setAlarmLowThreshold(40)).build();
+        assertFalse(before.isSame(new Settings(lowAlert, before.spo2())));
+        assertFalse(before.isSame(settings(150, 0)));
+        assertFalse(before.isSame(settings(0, 80)));
+    }
+
+    @Test
+    public void unreadableOldSettingsAreRemoved() {
+        GBApplication.getDeviceSpecificSharedPrefs(device.getAddress()).edit().putString("xiaomi_tests_settings_old", "FF").commit();
+        assertNull(XiaomiSettingsTest.loadOld(device));
+        assertFalse(XiaomiSettingsTest.hasOld(device));
     }
 
     /** Whenever the connection ends, the next test brings the old settings back. */

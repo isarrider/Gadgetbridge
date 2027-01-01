@@ -211,7 +211,6 @@ public class XiaomiHealthService extends AbstractXiaomiService {
                 return;
             case CMD_CONFIG_SPO2_GET:
                 handleSpo2Config(cmd.getHealth().getSpo2());
-                getSupport().getBandChecks().onSpo2Settings(cmd.getHealth().getSpo2());
                 return;
             case CMD_CONFIG_SPO2_SET:
                 LOG.debug("Got spo2 set ack, status={}", cmd.getStatus());
@@ -221,7 +220,6 @@ public class XiaomiHealthService extends AbstractXiaomiService {
                 return;
             case CMD_CONFIG_HEART_RATE_GET:
                 handleHeartRateConfig(cmd.getHealth().getHeartRate());
-                getSupport().getBandChecks().onHeartRateSettings(cmd.getHealth().getHeartRate());
                 return;
             case CMD_CONFIG_STANDING_REMINDER_GET:
                 handleStandingReminderConfig(cmd.getHealth().getStandingReminder());

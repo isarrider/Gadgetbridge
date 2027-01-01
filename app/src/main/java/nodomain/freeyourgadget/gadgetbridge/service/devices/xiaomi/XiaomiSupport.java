@@ -292,6 +292,7 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
         final AbstractXiaomiService service = mServiceMap.get(cmd.getType());
         if (service != null) {
             service.handleCommand(cmd);
+            bandChecks.onCommandHandled(cmd);
             return;
         }
 
