@@ -349,7 +349,7 @@ public class BatteryInfoChartFragment extends AbstractGBFragment {
             binding.batteryLastCharged.setText(DateUtils.formatDateTime(
                     requireContext(),
                     lastCharge,
-                    DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_ABBREV_MONTH
+                    DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_ABBREV_MONTH | DateUtils.FORMAT_NO_YEAR
             ));
         }
 
