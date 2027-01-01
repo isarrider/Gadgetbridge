@@ -145,6 +145,7 @@ public class PicturesTest extends TestBase {
         GBApplication.getDeviceSpecificSharedPrefs(band.getAddress()).edit().putBoolean("feat_sleep_breathing_score", true).commit();
 
         Shadows.shadowOf(getContext().getPackageManager()).addActivityIfNotPresent(new ComponentName(getContext(), Host.class));
+        org.robolectric.shadows.ShadowPausedAsyncTask.overrideExecutor(Runnable::run);
         final Host host = Robolectric.buildActivity(Host.class).setup().get();
         final Fragment fragment = new SleepDailyFragment();
         host.getSupportFragmentManager().beginTransaction().add(android.R.id.content, fragment).commitNow();
@@ -173,7 +174,7 @@ public class PicturesTest extends TestBase {
                 idle();
                 for (final Fragment dialog : settings.getParentFragmentManager().getFragments()) {
                     if (dialog instanceof DialogFragment d && d.getDialog() != null) {
-                        save(d.getDialog().getWindow().getDecorView(), "5year", 520);
+                        save(d.getDialog().getWindow().getDecorView(), "5year", 420);
                     }
                 }
             }
