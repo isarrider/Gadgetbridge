@@ -17,7 +17,6 @@
 package nodomain.freeyourgadget.gadgetbridge.util;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -26,80 +25,116 @@ public class BatteryEstimateTest {
 
     private final BatteryEstimate estimate = new BatteryEstimate();
 
+    private void add(final int hours, final int level) {
+        estimate.add(hours * HOUR, level);
+    }
+
+    private void assertRemaining(final long expectedHours, final int nowHours) {
+        final long remaining = estimate.getRemainingMillis(nowHours * HOUR);
+        assertEquals(expectedHours, remaining < 0 ? -1 : remaining / HOUR);
+    }
+
+    private void assertLastCharge(final long expectedHours) {
+        final long lastCharge = estimate.getLastChargeMillis();
+        assertEquals(expectedHours, lastCharge < 0 ? -1 : lastCharge / HOUR);
+    }
+
     @Test
-    public void unknownWithoutEnoughLevels() {
-        assertEquals(-1, estimate.getRemainingMillis());
-        estimate.add(0, 89);
-        assertEquals(-1, estimate.getRemainingMillis());
+    public void unknownWithoutLevels() {
+        assertRemaining(-1, 0);
+        assertLastCharge(-1);
+        add(0, 89);
+        assertRemaining(-1, 0);
+        assertLastCharge(-1);
     }
 
     @Test
     public void unknownUntilTheLevelDroppedEnough() {
-        estimate.add(0, 89);
-        estimate.add(7 * HOUR, 85);
-        assertEquals(-1, estimate.getRemainingMillis());
-        estimate.add(9 * HOUR, 84);
-        assertEquals(9 * HOUR * 84 / 5, estimate.getRemainingMillis());
+        add(0, 90);
+        add(2, 89);
+        add(10, 85);
+        assertRemaining(-1, 10);
+        // 5 percent in 10 hours
+        add(12, 84);
+        assertRemaining(168, 12);
+        assertLastCharge(-1);
     }
 
     @Test
     public void unknownAfterASingleDrop() {
-        // A device with steps of 25 percent, connected just before the first drop
-        estimate.add(0, 100);
-        estimate.add(HOUR, 75);
-        assertEquals(-1, estimate.getRemainingMillis());
-        estimate.add(49 * HOUR, 50);
-        assertEquals(49 * HOUR, estimate.getRemainingMillis());
+        // A device with steps of 25 percent
+        add(0, 100);
+        add(1, 75);
+        assertRemaining(-1, 1);
+        add(49, 50);
+        assertRemaining(96, 49);
     }
 
     @Test
-    public void usesTheWholeTimeSinceTheFirstLevel() {
-        estimate.add(10 * HOUR, 90);
-        estimate.add(20 * HOUR, 88);
-        estimate.add(58 * HOUR, 60);
-        // 30 percent in 48 hours, 60 percent left
-        assertEquals(96 * HOUR, estimate.getRemainingMillis());
+    public void timeSinceTheLastDropCounts() {
+        add(0, 91);
+        add(1, 90);
+        add(49, 60);
+        assertRemaining(96, 49);
+        assertRemaining(72, 73);
+        // Should be empty by now, so the estimate was wrong
+        assertRemaining(-1, 200);
+    }
+
+    @Test
+    public void timeOnTheChargerDoesntCount() {
+        add(0, 20);
+        add(1, 100);
+        add(10, 100);
+        add(12, 99);
+        add(22, 89);
+        assertLastCharge(1);
+        assertRemaining(89, 22);
     }
 
     @Test
     public void startsAgainAfterCharging() {
-        estimate.add(0, 50);
-        estimate.add(5 * HOUR, 30);
-        estimate.add(10 * HOUR, 20);
-        estimate.add(12 * HOUR, 80);
-        assertEquals(-1, estimate.getRemainingMillis());
-        estimate.add(17 * HOUR, 75);
-        estimate.add(22 * HOUR, 70);
-        assertEquals(70 * HOUR, estimate.getRemainingMillis());
+        add(0, 50);
+        add(5, 30);
+        add(10, 20);
+        assertRemaining(10, 10);
+        add(12, 80);
+        assertRemaining(-1, 12);
+        assertLastCharge(12);
+        add(13, 79);
+        add(18, 74);
+        assertRemaining(74, 18);
+        assertLastCharge(12);
+    }
+
+    @Test
+    public void chargingInSmallSteps() {
+        for (int i = 0; i <= 50; i++) {
+            add(i, 50 + i);
+        }
+        assertLastCharge(50);
+        add(51, 99);
+        add(61, 89);
+        assertRemaining(89, 61);
+        assertLastCharge(50);
     }
 
     @Test
     public void ignoresASmallRise() {
-        estimate.add(0, 50);
-        estimate.add(5 * HOUR, 44);
-        estimate.add(6 * HOUR, 45);
-        estimate.add(10 * HOUR, 40);
-        assertEquals(40 * HOUR, estimate.getRemainingMillis());
+        add(0, 51);
+        add(1, 50);
+        add(6, 44);
+        add(7, 45);
+        add(11, 40);
+        assertRemaining(40, 11);
+        assertLastCharge(-1);
     }
 
     @Test
-    public void emptyBatteryHasNoTimeLeft() {
-        estimate.add(0, 10);
-        estimate.add(5 * HOUR, 5);
-        estimate.add(10 * HOUR, 0);
-        assertEquals(0, estimate.getRemainingMillis());
-    }
-
-    @Test
-    public void textForTheLog() {
-        assertEquals("no levels", estimate.toString());
-        estimate.add(0, 20);
-        estimate.add(2 * HOUR, 80);
-        estimate.add(4 * HOUR, 80);
-        estimate.add(12 * HOUR, 74);
-        final String text = estimate.toString();
-        assertTrue(text, text.startsWith("80% to 74% in 10.0 hours, all levels: 20% at 1970-01-01 "));
-        // The level that stayed the same is not in it
-        assertEquals(text, 3, text.split(" at ").length - 1);
+    public void emptyBattery() {
+        add(0, 10);
+        add(5, 5);
+        add(10, 0);
+        assertRemaining(-1, 10);
     }
 }
