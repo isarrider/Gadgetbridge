@@ -49,7 +49,9 @@ Each change has its own branch, based on the official `master`.
 | Curves of jump rope workouts | `xiaomi-jump-rope-v5` (also for the official project) | Works |
 | Pulse curve of freestyle workouts | `xiaomi-freestyle-v3-heart-rate` (also for the official project) | Works |
 | Year of birth instead of a date in "About you" | `about-you-year` | Stays in this fork, other devices may use the exact birthday. Needs a test. |
-| Save the log to a file | `debug-save-log`, `save-log-to-file` | Works. **In the official version** since 1 January 2027: [#7765](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7765) |
+| Save the log to a file | `debug-save-log`, `save-log-to-file` | Works. **In the official version** since 31 December 2026: [#7765](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7765) |
+| The last transfer is still shown after the app was closed | `xiaomi-remember-last-transfer` | Not offered yet, belongs to #7746 |
+| Dates like 2026-12-25 13:24:56 in the device details | `xiaomi-iso-times` | Stays in this fork |
 | [Device details as a table](#device-details-as-a-table) | `device-details-table` | **In the official version** since 1 January 2027: [#7740](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7740) |
 | [Remember open device details](#remember-open-device-details) | `device-details-remember` | Planned |
 | [Device details open by default](#device-details-open-by-default) | `device-details-default` | Stays in this fork |
