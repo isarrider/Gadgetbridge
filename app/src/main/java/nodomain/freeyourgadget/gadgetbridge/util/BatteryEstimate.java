@@ -17,46 +17,58 @@
 package nodomain.freeyourgadget.gadgetbridge.util;
 
 /**
- * Estimates how long a battery lasts, from the levels that were seen since the last charge.
+ * Finds out from the stored levels of a battery when it was charged, and how long it will last.
  * <p>
- * It does not assume that the battery was full after the last charge, since most devices don't report
- * that. So there is no estimate until the level has dropped enough.
- * <p>
- * Has no Android dependencies, the caller passes the times in.
+ * The time in which the level stays at its highest value after a charge is not used, since the device may still be on the
+ * charger. So it needs at least two drops of the level.
  */
 public class BatteryEstimate {
     /** The level is a whole number, so the estimate from a smaller drop could be far off. */
     static final int MIN_DROP_PERCENT = 5;
-    /** Some devices only know a few levels. After a single drop, nobody knows how long the first level lasted. */
-    static final int MIN_DROPS = 2;
 
-    private long firstMillis = -1;
-    private int firstLevel;
-    private long lastMillis;
-    private int lastLevel;
-    private int drops;
+    private boolean hasLevel;
+    private boolean charging;
+    /// The lowest level since the last charge
+    private int level;
+    private long lastChargeMillis = -1;
+    private long firstDropMillis = -1;
+    private int firstDropLevel;
+    private long lastDropMillis;
 
     /** Adds a level. They have to be added in the order of their time. */
-    public void add(final long millis, final int level) {
-        // A level can go up by one without charging, for example when the battery gets warmer
-        if (firstMillis < 0 || level > lastLevel + 1) {
-            firstMillis = millis;
-            firstLevel = level;
-            drops = 0;
-        } else if (level < lastLevel) {
-            drops++;
+    public void add(final long millis, final int newLevel) {
+        if (!hasLevel) {
+            hasLevel = true;
+            level = newLevel;
+        } else if (newLevel > level + 1 || charging && newLevel > level) {
+            // A level can go up by one without charging, for example when the battery gets warmer
+            charging = true;
+            level = newLevel;
+            lastChargeMillis = millis;
+            firstDropMillis = -1;
+        } else if (newLevel < level) {
+            charging = false;
+            level = newLevel;
+            lastDropMillis = millis;
+            if (firstDropMillis < 0) {
+                firstDropMillis = millis;
+                firstDropLevel = newLevel;
+            }
         }
-        lastMillis = millis;
-        lastLevel = level;
     }
 
-    /** @return the time from the last level until the battery is empty, or -1 if unknown. */
-    public long getRemainingMillis() {
-        final int drop = firstLevel - lastLevel;
-        final long duration = lastMillis - firstMillis;
-        if (firstMillis < 0 || drop < MIN_DROP_PERCENT || drops < MIN_DROPS || duration <= 0) {
+    /** @return when the level went up the last time, or -1 if it never did. */
+    public long getLastChargeMillis() {
+        return lastChargeMillis;
+    }
+
+    /** @return the time from now until the battery is empty, or -1 if unknown. */
+    public long getRemainingMillis(final long nowMillis) {
+        final int drop = firstDropLevel - level;
+        if (firstDropMillis < 0 || drop < MIN_DROP_PERCENT) {
             return -1;
         }
-        return duration * lastLevel / drop;
+        final long remaining = (lastDropMillis - firstDropMillis) * level / drop - (nowMillis - lastDropMillis);
+        return remaining > 0 ? remaining : -1;
     }
 }

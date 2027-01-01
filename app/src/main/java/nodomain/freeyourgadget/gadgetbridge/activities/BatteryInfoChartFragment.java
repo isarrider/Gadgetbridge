@@ -22,6 +22,7 @@ import android.graphics.Color;
 import android.os.AsyncTask;
 import android.os.Bundle;
 import android.text.format.DateFormat;
+import android.text.format.DateUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -59,6 +60,8 @@ import nodomain.freeyourgadget.gadgetbridge.database.DBAccess;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
 import nodomain.freeyourgadget.gadgetbridge.databinding.FragmentBatteryChartBinding;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
+import nodomain.freeyourgadget.gadgetbridge.model.BatteryState;
+import nodomain.freeyourgadget.gadgetbridge.util.BatteryEstimate;
 import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.preferences.DevicePrefs;
 
@@ -66,6 +69,8 @@ public class BatteryInfoChartFragment extends AbstractGBFragment {
     private static final Logger LOG = LoggerFactory.getLogger(BatteryInfoChartFragment.class);
     private static final String PREF_SELECTED_METRICS_PREFIX = "chart_battery_selected_metrics_";
     private static final String STATE_SELECTED_METRICS = "selectedMetrics";
+    /// The last charge and the remaining time don't depend on the time span of the chart
+    private static final long ESTIMATE_HISTORY_MILLIS = 90 * DateUtils.DAY_IN_MILLIS;
 
     private FragmentBatteryChartBinding binding;
 
@@ -335,6 +340,31 @@ public class BatteryInfoChartFragment extends AbstractGBFragment {
         return addedAny;
     }
 
+    private void showEstimate(final BatteryEstimate estimate, final boolean charging) {
+        final long now = System.currentTimeMillis();
+
+        final long lastCharge = estimate.getLastChargeMillis();
+        binding.batteryLastChargedCard.setVisibility(lastCharge >= 0 ? View.VISIBLE : View.GONE);
+        if (lastCharge >= 0) {
+            binding.batteryLastCharged.setText(DateUtils.formatDateTime(
+                    requireContext(),
+                    lastCharge,
+                    DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_ABBREV_MONTH
+            ));
+        }
+
+        final long remaining = charging ? -1 : estimate.getRemainingMillis(now);
+        binding.batteryRemainingTimeCard.setVisibility(remaining >= 0 ? View.VISIBLE : View.GONE);
+        if (remaining >= 0) {
+            final int hours = (int) Math.max(1, remaining / DateUtils.HOUR_IN_MILLIS);
+            final int days = Math.round(hours / 24f);
+            // Days are too coarse for the last two days
+            binding.batteryRemainingTime.setText(hours >= 48
+                    ? getResources().getQuantityString(R.plurals.battery_about_days, days, days)
+                    : getResources().getQuantityString(R.plurals.battery_about_hours, hours, hours));
+        }
+    }
+
     @SuppressLint("StaticFieldLeak")
     private class RefreshTask extends DBAccess {
         private final GBDevice device;
@@ -347,6 +377,7 @@ public class BatteryInfoChartFragment extends AbstractGBFragment {
         private Set<BatteryMetric> loadedMetrics = EnumSet.noneOf(BatteryMetric.class);
         private final Map<BatteryMetric, List<BatteryMetric.Sample>> samplesByMetric = new EnumMap<>(BatteryMetric.class);
         private final Map<BatteryMetric, BatteryMetric.Sample> latestSampleByMetric = new EnumMap<>(BatteryMetric.class);
+        private final BatteryEstimate estimate = new BatteryEstimate();
 
         RefreshTask(final String task, final Context context, final GBDevice device, final int batteryIndex, final int tsFrom, final int tsTo, final Set<BatteryMetric> requestedMetrics) {
             super(task, context, false);
@@ -378,6 +409,13 @@ public class BatteryInfoChartFragment extends AbstractGBFragment {
             for (final BatteryMetric metric : loadedMetrics) {
                 samplesByMetric.put(metric, metric.loadSamples(handler, device, batteryIndex, tsFrom * 1000L, tsTo * 1000L));
             }
+
+            final long now = System.currentTimeMillis();
+            for (final BatteryMetric.Sample sample : BatteryMetric.LEVEL.loadSamples(handler, device, batteryIndex, now - ESTIMATE_HISTORY_MILLIS, now)) {
+                if (sample.value() >= 0 && sample.value() <= 100) {
+                    estimate.add(sample.timestampSeconds() * 1000L, (int) Math.round(sample.value()));
+                }
+            }
         }
 
         @Override
@@ -394,6 +432,8 @@ public class BatteryInfoChartFragment extends AbstractGBFragment {
 
             rebuildChips(availableMetrics);
             renderChart();
+            final BatteryState state = device.getBatteryState(batteryIndex);
+            showEstimate(estimate, state == BatteryState.BATTERY_CHARGING || state == BatteryState.BATTERY_CHARGING_FULL);
         }
 
         private void renderChart() {
