@@ -3,7 +3,8 @@
 #
 # It is deliberately cautious:
 #   - all checks come first, so nothing is sent to Codeberg if one of them fails
-#   - it never force-pushes, so a branch on Codeberg is never replaced
+#   - it never replaces a branch on Codeberg, except with the mode "Replace the branch", for example after
+#     squashing the commits. That needs the ID of the commit that is there now, and fails if it is another one
 #   - it refuses branches that contain the workflows or notes of this fork
 #   - it doesn't open a second pull request for the same branch
 
@@ -29,6 +30,10 @@ fail() {
 
 text_file=.github/codeberg/$BRANCH.md
 [[ -f $text_file ]] || fail "There is no text for this branch: $text_file is missing on master."
+
+if [[ $MODE == "Replace the branch" ]]; then
+    [[ ${REPLACES:-} =~ ^[0-9a-f]{40}$ ]] || fail "To replace the branch, the full ID of the commit that is on Codeberg now is needed."
+fi
 
 title=$(head -n 1 "$text_file" | sed 's/^# *//')
 [[ -n $title ]] || fail "The first line of $text_file must be the title."
@@ -93,7 +98,11 @@ printf '#!/bin/sh\nprintf "%%s\\n" "$CODEBERG_TOKEN"\n' > "$askpass"
 chmod 700 "$askpass"
 
 push_url=${CODEBERG_PUSH_URL:-${CODEBERG_URL/:\/\//:\/\/$CODEBERG_USER@}}
-GIT_ASKPASS=$askpass GIT_TERMINAL_PROMPT=0 git push "$push_url/$FORK.git" "$commit:refs/heads/$BRANCH" \
+lease=()
+if [[ $MODE == "Replace the branch" ]]; then
+    lease=("--force-with-lease=refs/heads/$BRANCH:$REPLACES")
+fi
+GIT_ASKPASS=$askpass GIT_TERMINAL_PROMPT=0 git push "${lease[@]}" "$push_url/$FORK.git" "$commit:refs/heads/$BRANCH" \
     || fail "Codeberg did not accept the branch. Either the token is wrong or expired, or the branch there has other commits."
 
 compare_url=$CODEBERG_URL/$UPSTREAM/compare/master...$CODEBERG_USER:$BRANCH

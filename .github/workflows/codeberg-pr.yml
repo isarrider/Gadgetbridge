@@ -25,7 +25,11 @@ on:
         options:
           - Open the PR
           - Only copy the branch
+          - Replace the branch
           - Check only
+      replaces:
+        description: Only for "Replace the branch" - the full ID of the commit that is on Codeberg now
+        default: ""
       tested:
         description: I have tested this on my band
         type: boolean
@@ -59,5 +63,6 @@ jobs:
           BRANCH: ${{ inputs.branch }}
           MODE: ${{ inputs.mode }}
           TESTED: ${{ inputs.tested }}
+          REPLACES: ${{ inputs.replaces }}
           CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
         run: bash .github/scripts/codeberg-pr.sh
