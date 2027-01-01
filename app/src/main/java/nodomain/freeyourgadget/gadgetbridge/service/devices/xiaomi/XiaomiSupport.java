@@ -59,6 +59,8 @@ import nodomain.freeyourgadget.gadgetbridge.model.NotificationSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.Reminder;
 import nodomain.freeyourgadget.gadgetbridge.model.WorldClock;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.sleepasandroid.SleepAsAndroidAction;
+import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.HeartRate;
+import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.SpO2;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.XiaomiProto;
 import nodomain.freeyourgadget.gadgetbridge.service.AbstractBluetoothDeviceSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.SleepAsAndroidAlarmController;
@@ -290,6 +292,7 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
         final AbstractXiaomiService service = mServiceMap.get(cmd.getType());
         if (service != null) {
             service.handleCommand(cmd);
+            bandChecks.onCommandHandled(cmd);
             return;
         }
 
@@ -581,6 +584,24 @@ public class XiaomiSupport extends AbstractBluetoothDeviceSupport {
         final XiaomiSupport support = reference != null ? reference.get() : null;
         if (support != null) {
             support.scheduleService.requestAlarms();
+        }
+    }
+
+    /** Only for {@link XiaomiSettingsTest} */
+    static void requestSettingsForTest(final String address) {
+        final WeakReference<XiaomiSupport> reference = CONNECTED.get(address);
+        final XiaomiSupport support = reference != null ? reference.get() : null;
+        if (support != null) {
+            support.healthService.requestSettingsForTest();
+        }
+    }
+
+    /** Only for {@link XiaomiSettingsTest} */
+    static void sendSettingsForTest(final String address, final HeartRate heartRate, final SpO2 spo2) {
+        final WeakReference<XiaomiSupport> reference = CONNECTED.get(address);
+        final XiaomiSupport support = reference != null ? reference.get() : null;
+        if (support != null) {
+            support.healthService.sendSettingsForTest(heartRate, spo2);
         }
     }
 

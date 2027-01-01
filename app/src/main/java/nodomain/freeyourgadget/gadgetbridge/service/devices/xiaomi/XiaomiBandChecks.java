@@ -48,7 +48,9 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.Alarms;
+import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.XiaomiProto;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiActivityFileId;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.services.XiaomiHealthService;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.SignalHistory;
 import nodomain.freeyourgadget.gadgetbridge.util.TransferStats;
@@ -377,6 +379,20 @@ public class XiaomiBandChecks {
         alarmChecks++;
         alarmCheckPending = true;
         return true;
+    }
+
+    /** The settings that the band has reported, after the app has stored them */
+    void onCommandHandled(final XiaomiProto.Command cmd) {
+        if (cmd.getType() != XiaomiHealthService.COMMAND_TYPE) {
+            return;
+        }
+        if (cmd.getHealth().hasSpo2()) {
+            XiaomiSettingsTest.onSpo2(deviceSupplier.get(), cmd.getHealth().getSpo2());
+        }
+        if (cmd.getHealth().hasHeartRate()) {
+            XiaomiSettingsTest.onHeartRate(deviceSupplier.get(), cmd.getHealth().getHeartRate());
+            XiaomiAlarmSlotTest.onSettings(deviceSupplier.get());
+        }
     }
 
     public synchronized void onAlarms(final Alarms newAlarms) {

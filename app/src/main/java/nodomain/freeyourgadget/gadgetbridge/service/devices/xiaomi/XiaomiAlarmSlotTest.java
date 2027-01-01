@@ -43,7 +43,8 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.XiaomiBandFea
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 
 /**
- * FOR THIS FORK ONLY: tests the alarms without the user, once for each version of the app and of the band.
+ * FOR THIS FORK ONLY: tests the alarms without the user, once for each version of the app and of the band. It also starts
+ * {@link XiaomiSettingsTest}, so that only one of them runs at a time.
  * <p>
  * The connection can end at any time. So the alarms of a test are remembered before they are sent, and deleted after the next
  * connection if they are still there. This is also true for the test that rings.
@@ -76,6 +77,10 @@ public final class XiaomiAlarmSlotTest {
     }
 
     private static boolean isNeeded(final GBDevice device) {
+        return isAlarmTestNeeded(device) || XiaomiSettingsTest.isNeeded(device);
+    }
+
+    private static boolean isAlarmTestNeeded(final GBDevice device) {
         final boolean isTested = getVersion(device).equals(getPrefs(device).getString(PREF_TESTED_VERSION, null));
         return !isTested || !getLeftAlarms(device).isEmpty();
     }
@@ -89,6 +94,13 @@ public final class XiaomiAlarmSlotTest {
     /** Called each time the band has sent its alarms. */
     static void onAlarms(final GBDevice device) {
         if (!getLeftAlarms(device).isEmpty() && !XiaomiBandFeatureTest.isRunning()) {
+            startLater(device);
+        }
+    }
+
+    /** Called each time the band has sent its settings. */
+    static void onSettings(final GBDevice device) {
+        if (XiaomiSettingsTest.hasOld(device) && testedBand == null) {
             startLater(device);
         }
     }
@@ -121,23 +133,30 @@ public final class XiaomiAlarmSlotTest {
         final String name = device.getAliasOrName();
         testedBand = name;
         XiaomiTests.notifyChanged();
-        GB.toast("Testing the alarms of " + name + ". Please leave Bluetooth on until it is finished.", Toast.LENGTH_LONG, GB.INFO);
+        GB.toast("Testing " + name + ". Please leave Bluetooth on until it is finished.", Toast.LENGTH_LONG, GB.INFO);
 
-        final XiaomiBandFeatureTest test = new XiaomiBandFeatureTest(new NoUi(), new XiaomiBandAccess(device), Part.ALARM_SLOT);
-        final String version = getVersion(device);
         new Thread(() -> {
             try {
-                test.run();
-                onFinished(device, test.getOutcome(), test.getProblem(), test.getEndReason(), version);
+                if (XiaomiSettingsTest.isNeeded(device)) {
+                    XiaomiSettingsTest.run(device);
+                }
+                if (isAlarmTestNeeded(device)) {
+                    final XiaomiBandFeatureTest test = new XiaomiBandFeatureTest(new NoUi(), new XiaomiBandAccess(device), Part.ALARM_SLOT);
+                    final String version = getVersion(device);
+                    test.run();
+                    onFinished(device, test.getOutcome(), test.getProblem(), test.getEndReason(), version);
+                }
             } finally {
+                // Something is left if one of them could not be finished
+                final boolean endedEarly = isNeeded(device);
                 handler.post(() -> {
                     testedBand = null;
                     XiaomiTests.notifyChanged();
-                    final String result = test.getOutcome() == XiaomiBandFeatureTest.Outcome.ENDED ? " ended too early" : " is finished";
-                    GB.toast("The alarm test of " + name + result + (WAITING.isEmpty() ? "." : ". The next band follows."), Toast.LENGTH_LONG, GB.INFO);
+                    final String result = endedEarly ? " ended too early" : " is finished";
+                    GB.toast("The test of " + name + result + (WAITING.isEmpty() ? "." : ". The next band follows."), Toast.LENGTH_LONG, GB.INFO);
                 });
             }
-        }, "alarm-slot-test").start();
+        }, "band-test").start();
     }
 
     @VisibleForTesting

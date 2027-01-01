@@ -263,7 +263,7 @@ public class XiaomiTestsFragment extends Fragment {
         final String testedBand = XiaomiAlarmSlotTest.getTestedBand();
         return "\nBuild " + ForkUpdateChecker.INSTANCE.getInstalled(requireContext()) + "."
                 + (newer == 0 ? "" : " Build " + newer + " is available, please install it before testing.")
-                + (testedBand == null ? "" : "\nTesting the alarms of " + testedBand + " now, please leave Bluetooth on.");
+                + (testedBand == null ? "" : "\nTesting " + testedBand + " now, please leave Bluetooth on.");
     }
 
     private static void showOpen(final MaterialButton header, final boolean isOpen) {

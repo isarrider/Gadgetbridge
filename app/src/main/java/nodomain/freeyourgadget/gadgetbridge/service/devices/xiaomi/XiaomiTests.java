@@ -83,6 +83,9 @@ public final class XiaomiTests {
         ALARM_SLOT(Group.BY_ITSELF, "Alarms: set, change and delete", "Waits for the next refresh", null,
                 "After a refresh, the app sets an alarm for the next day in a free slot, turns it off, changes it, and deletes it. After each "
                         + "step it asks the band for its alarms. This takes about 15 seconds, and is repeated after an update of the app or the band."),
+        SETTINGS(Group.BY_ITSELF, "Settings: heart rate and SpO₂ alerts", "Waits for the next refresh", null,
+                "After a refresh, the app changes two alerts on the band for a few seconds, reads them back, and then restores your settings. If the "
+                        + "connection ends in between, they are restored after the next one. This is only done once for each band."),
         SPEED(Group.BY_ITSELF, "Transfer speed", "Waits for the next refresh", null, "If all files arrived, and how fast."),
         SIGNAL(Group.BY_ITSELF, "Signal strength", "Waits for the next refresh", null, "How strong the phone receives the band."),
         LOST(Group.BY_ITSELF, "Lost connections", "Waits for the next connection", null,
@@ -116,8 +119,8 @@ public final class XiaomiTests {
         }
 
         private int getNeededDays() {
-            // The app repeats the alarms only after an update, so waiting for more days would take forever
-            return group == Group.BY_ITSELF && this != ALARM_SLOT ? DAYS_BY_ITSELF : 1;
+            // The app repeats these two only after an update, so waiting for more days would take forever
+            return group == Group.BY_ITSELF && this != ALARM_SLOT && this != SETTINGS ? DAYS_BY_ITSELF : 1;
         }
     }
 
@@ -218,6 +221,8 @@ public final class XiaomiTests {
         }
         if (test == Test.ALARM_SLOT) {
             XiaomiAlarmSlotTest.reset(device);
+        } else if (test == Test.SETTINGS) {
+            XiaomiSettingsTest.reset(device);
         }
     }
 
