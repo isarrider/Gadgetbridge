@@ -1,7 +1,7 @@
 # Notes about the Xiaomi Smart Band 9 Active
 
 What is known about the band (model M2435B1, internal name N69, firmware 2.4.152), which bugs in
-Gadgetbridge affect it, and how the open questions can be answered. As of 27 December 2026.
+Gadgetbridge affect it, and how the open questions can be answered. As of 1 January 2027.
 
 **How sure is it?**
 
@@ -15,8 +15,8 @@ Commands, files and everything that is still unknown are in [PROTOCOL.md](PROTOC
 
 ## Bugs
 
-Most of them are fixed in branches of this fork, see the last column. None of these fixes was tested on a real
-band yet.
+Most of them are fixed in branches of this fork, see the last column. Which of them
+were tested on a real band is in [FORK.md](FORK.md#what-is-different-from-the-official-version).
 
 ### Affect this band
 

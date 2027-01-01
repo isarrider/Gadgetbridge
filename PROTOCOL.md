@@ -313,10 +313,10 @@ The app checks some of these [by itself](FORK.md#automatic-checks) and writes th
 
 | # | Question | How to find out | Useful? |
 |---|---|---|---|
-| U1 | Workout files (jump rope, freestyle, running and walking are known now): which versions, and does Gadgetbridge read them right? | Record a workout, then send the log (checked by the app: `workouts`) | 🟢 |
+| U1 | ✅ **Mostly answered:** workout files. Jump rope, freestyle, running and walking are known, and can be read. Still open: other sports, such as cycling. | Record another sport (checked by the app: `workouts`). Nice to have. | 🟢 |
 | U2 | ✅ **Answered:** the band goes back to the slow connection 6 to 8 seconds after a transfer ([more](BAND-9-ACTIVE.md#how-often-phone-and-band-talk)). | – | – |
 | U3 | ✅ **Mostly answered:** finished nights are gone after they are confirmed, others stay. Still open: is it always like this? | More mornings with two transfers (checked by the app: `files` and `sleep`) | 🟡 |
-| U4 | Fields of an alarm. Does the band report it when an alarm changes? `17/7` probably doesn't mean this. | Change an alarm on the band while it is connected, then the log (checked by the app: `alarms`) | 🟢 |
+| U4 | ✅ **Mostly answered:** alarms can be set, changed, turned off and deleted. Still open: does the band report it when an alarm changes? `17/7` probably doesn't mean this. | Change an alarm on the band while it is connected, then the log (checked by the app: `alarms`) | 🟢 |
 | U5 | ✅ **Answered:** Gadgetbridge can ask for all files at once. The band also stays on the fast connection if the app asks for it ([measured](FORK.md#fast-connection-for-transfers)). | – | – |
 | U6 | Levels 4 and 5 of the intensity | Walk briskly for 5 minutes (checked by the app: `intensity`) | 🟡 |
 | U7 | "How much movement" of a minute: difference between 1 and 2 | A day with rough notes | 🟡 |

@@ -20,14 +20,14 @@ Each change has its own branch, based on the official `master`.
 | [Time right after connecting](#time-right-after-connecting) | `xiaomi-first-commands` | Planned, as part of #7718 |
 | [Heart rate and SpO₂ during sleep](#heart-rate-and-spo-during-sleep) | `xiaomi-sleep-heart-rate-spo2` (for the official project), `xiaomi-sleep-vitals`, `xiaomi-sleep-value-times` | Prepared, but probably not worth it, see below |
 | [Breathing rate and heart rate variability during sleep](#breathing-rate-and-heart-rate-variability-during-sleep) | `xiaomi-sleep-breathing-rate`, `xiaomi-sleep-hrv`, together in `sleep-heartbeats` | Works in 12 nights from two bands. Breathing rate submitted as [#7820](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7820), open |
-| [Movement during sleep](#movement-during-sleep) | `xiaomi-sleep-movement` | Needs a test |
-| [Settings for SpO₂ and alerts](#settings-for-spo-and-alerts) | `xiaomi-settings-without-stress` | Prepared, needs a test |
-| [Shorter transfers](#shorter-transfers) | `reuse-finished-files`, `xiaomi-duplicate-files` | Being tested. The second one is prepared. |
+| [Movement during sleep](#movement-during-sleep) | `xiaomi-sleep-movement` | The band sent the data in 12 nights. Only the look of the chart is not checked yet. |
+| [Settings for SpO₂ and alerts](#settings-for-spo-and-alerts) | `xiaomi-settings-without-stress` | Prepared. Needs a test: change one of the settings on a band |
+| [Shorter transfers](#shorter-transfers) | `reuse-finished-files`, `xiaomi-duplicate-files` | Works: many files are read from the phone at each refresh. The second one is part of `xiaomi-faster-transfers-official`. |
 | [Faster transfers](#faster-transfers) | `xiaomi-request-files-together`, for the official project `xiaomi-faster-transfers-official` (also has the fast connection and the duplicate files) | Works with two bands. The version for the official project is ready, but not sent. |
 | [Fast connection for transfers](#fast-connection-for-transfers) | `xiaomi-fast-connection`, `xiaomi-fast-connection-again` | Works with two bands |
 | [Active minutes](#active-minutes) | `xiaomi-active-minutes-official` (for the official project), `xiaomi-activity-intensity`, `xiaomi-unknown-minute-value` | Works. Submitted as [#7799](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7799) |
 | [Small fixes](#small-fixes) | `xiaomi-small-fixes`, `xiaomi-manual-heart-rate`, `xiaomi-password-not-in-log` | Partly submitted: heart rates measured by hand as [#7735](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7735), password in the log as [#7739](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7739). Hidden charts prepared in `band-9-active-empty-charts`. |
-| [Reminders](#reminders) | `xiaomi-reminders-unchanged`, `xiaomi-weekly-reminders` | Partly submitted: unchanged reminders as [#7743](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7743). The weekday needs a test on a watch with reminders first. |
+| [Reminders](#reminders) | `xiaomi-reminders-unchanged`, `xiaomi-weekly-reminders` | Partly submitted: unchanged reminders as [#7743](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7743). The weekday can only be tested on a watch with reminders, and there is none here. |
 | [Event log](#event-log) | `xiaomi-event-log`, `xiaomi-event-log-request` | Not decided |
 | Sleep on the band | `xiaomi-sleep-result`, `xiaomi-sleep-result-timezone`, removed in `remove-send-sleep` | Removed on 30 December, since the band shows its sleep without the app |
 | [Guided test](#tests) | `xiaomi-band-feature-test`, `xiaomi-band-test-choose-band` | Stays in this fork |
@@ -37,9 +37,9 @@ Each change has its own branch, based on the official `master`.
 | No empty minutes of the future | `xiaomi-future-minutes`, `xiaomi-future-minutes-upstream` | Works on two bands. Submitted as [#7764](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7764) |
 | Log line for the remaining battery time | `battery-estimate-log` | Stays in this fork |
 | Signal strength of each transfer in the log | `xiaomi-signal-strength` | Stays in this fork. Works on two bands. |
-| Signal strength in the device details and in a chart | `signal-strength-chart` | Needs a test |
-| Recording a workout in the Band test | `band-test-workout` | Stays in this fork. Needs a test. |
-| Alarms in the Band test without questions, brisk walks as an automatic check | `alarm-check-automatic`, `walk-check` | Stay in this fork. Need a test. |
+| Signal strength in the device details and in a chart | `signal-strength-chart` | Stays in this fork. The values work. Only the look of the chart is not checked yet. |
+| Recording a workout in the Band test | `band-test-workout` | Not needed anymore, replaced by the [Tests tab](#tests) |
+| Alarms in the Band test without questions, brisk walks as an automatic check | `alarm-check-automatic`, `walk-check` | Stay in this fork. Work. |
 | [Updates](#updates) | `fork-updater`, `fork-updater-built-in`, `publish-builds` | Stays in this fork. Tested on 30 December: the check at the start and the one from the menu both work. |
 | Tab with all tests of the band | `tests-tab` | Stays in this fork. Works. It replaces the Band test. |
 | Alarms if there is none on the band yet | `alarms-empty-list` | Tested on 30 December, works. Belongs to `xiaomi-alarm-slots`, since without it the app offers no alarm at all on such a band. |
@@ -48,7 +48,7 @@ Each change has its own branch, based on the official `master`.
 | A separate profile for each band | `user-profile-for-each-band`, `user-profile-year`, for the official project `user-profile-year-official` | Works on two bands. Submitted as [#7783](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7783) |
 | Curves of jump rope workouts | `xiaomi-jump-rope-v5` (also for the official project) | Works |
 | Pulse curve of freestyle workouts | `xiaomi-freestyle-v3-heart-rate` (also for the official project) | Works |
-| Year of birth instead of a date in "About you" | `about-you-year` | Stays in this fork, other devices may use the exact birthday. Needs a test. |
+| Year of birth instead of a date in "About you" | `about-you-year` | Stays in this fork, other devices may use the exact birthday. Only the look is not checked yet. |
 | Save the log to a file | `debug-save-log`, `save-log-to-file` | Works. **In the official version** since 31 December 2026: [#7765](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7765) |
 | The last transfer is still shown after the app was closed | `xiaomi-remember-last-transfer` | Not offered yet, belongs to #7746 |
 | Dates like 2026-12-25 13:24:56 in the device details | `xiaomi-iso-times` | Stays in this fork |
@@ -57,8 +57,8 @@ Each change has its own branch, based on the official `master`.
 | [Device details open by default](#device-details-open-by-default) | `device-details-default` | Stays in this fork |
 | [Workflows to build and sync](#workflows) | `master` | Stays in this fork |
 
-The changes from "Alarms" to "Sleep on the band" are **not all tested on a real band yet**, see the table. The
-[guided test](#tests) checks them.
+**Tests:** on 1 January 2027, all tests in the [Tests tab](#tests) have worked on at least one band. What is still open is in the
+table: one setting to change, and three screens to look at.
 
 The app is built from `nightly-with-band-fix`. It contains all of the changes above, with
 `device-details-default` in place of `device-details-remember`: the two are the same, except for what is
