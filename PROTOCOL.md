@@ -323,12 +323,12 @@ The app checks some of these [by itself](FORK.md#automatic-checks) and writes th
 |---|---|---|---|
 | U1 | ✅ **Mostly answered:** workout files. Jump rope, freestyle, running and walking are known, and can be read. Still open: other sports, such as cycling. | Record another sport (checked by the app: `workouts`). Nice to have. | 🟢 |
 | U2 | ✅ **Answered:** the band goes back to the slow connection 6 to 8 seconds after a transfer ([more](BAND-9-ACTIVE.md#how-often-phone-and-band-talk)). | – | – |
-| U3 | ✅ **Answered:** a finished night is gone after it was confirmed (12 cases). One that is not finished comes again (3 cases). | – | – |
+| U3 | ✅ **Answered:** a finished night is gone after it was confirmed (12 cases). Nights were listed again 3 times, most likely since they were not finished: 2 nights came in two versions. | – | – |
 | U4 | ✅ **Mostly answered:** alarms can be set, changed, turned off and deleted. Still open: does the band report it when an alarm changes? `17/7` probably doesn't mean this. | Change an alarm on the band while it is connected, then the log (checked by the app: `alarms`) | 🟢 |
 | U5 | ✅ **Answered:** Gadgetbridge can ask for all files at once. The band also stays on the fast connection if the app asks for it ([measured](FORK.md#fast-connection-for-transfers)). | – | – |
 | U6 | ✅ **Mostly answered:** levels 4 and 5 of the intensity never came in 27,287 minutes, not even while running. | A much harder workout. Nice to have. | 🔴 |
 | U7 | ✅ **Answered:** "how much movement" of a minute is a scale, see [data of each minute](#data-of-each-minute). | – | – |
-| U8 | Codes of the event log, except for the ones above. An alarm that rings and is stopped has no event of its own. | Do one thing at a time on the band and write down the time | 🟡 |
+| U8 | Codes of the event log, except for the ones above. An alarm that rings seems to have no event of its own (one case). | Do one thing at a time on the band and write down the time | 🟡 |
 | U9 | Is `8/4` really a request for a single file, and what is different from `8/3`? | More logs of Mi Fitness | 🟡 |
 | U10 | Field 5 in `8/1`: Mi Fitness sends 2, Gadgetbridge 0 | Send 2 and compare the lists | 🟡 |
 | U11 | `8/51`: are the kinds 3 and 4 active minutes and standing? | Compare with the band after a sync with Mi Fitness | 🟡 |
