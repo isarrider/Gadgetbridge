@@ -7,7 +7,7 @@ The battery page now shows when the device was last charged, and about how long 
 - The remaining time appears once the level has dropped by more than 5% since the last charge. It is hidden while charging.
 - No changes to the database.
 
-Tested with unit tests and made-up data. This version has not been tested on a phone yet.
+The remaining time was tested on a phone with the levels of a Xiaomi Smart Band 9 Active, in my own build. The last charge was only tested with unit tests and made-up data so far. Not tested with other brands.
 
 I used AI (Claude) to write this. It includes unit tests.
 
