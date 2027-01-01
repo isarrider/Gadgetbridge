@@ -78,8 +78,17 @@ final class XiaomiSettingsTest {
             return withoutLimit(heartRate).equals(withoutLimit(other.heartRate)) && withoutLimit(spo2).equals(withoutLimit(other.spo2));
         }
 
+        /** The limit of an alert that is off doesn't matter, and the band may keep another one than the app has sent. */
+        boolean isSame(final Settings other) {
+            return isSameExceptLimits(other) && getHeartRateLimit() == other.getHeartRateLimit() && getSpo2Limit() == other.getSpo2Limit();
+        }
+
         private static HeartRate withoutLimit(final HeartRate settings) {
-            return settings.toBuilder().clearAlarmHighEnabled().clearAlarmHighThreshold().build();
+            final HeartRate.Builder builder = settings.toBuilder().clearAlarmHighEnabled().clearAlarmHighThreshold();
+            if (!settings.getHeartRateAlarmLow().getAlarmLowEnabled()) {
+                builder.clearHeartRateAlarmLow();
+            }
+            return builder.build();
         }
 
         private static SpO2 withoutLimit(final SpO2 settings) {
@@ -183,7 +192,7 @@ final class XiaomiSettingsTest {
                 band.send(old);
             }
         }
-        if (read().equals(old)) {
+        if (read().isSame(old)) {
             check(true, "The old settings are back", "");
             band.setOld(null);
         } else {
@@ -206,7 +215,7 @@ final class XiaomiSettingsTest {
             final Settings wanted = new Settings(heartRate ? old.heartRate : now.heartRate, spo2 ? old.spo2 : now.spo2);
             waitForTransfer();
             band.send(wanted);
-            if (!read().equals(wanted)) {
+            if (!read().isSame(wanted)) {
                 throw new EndedException("The settings from before the last test are not back. Please check the alerts for heart rate and SpO₂.");
             }
         }
@@ -317,6 +326,7 @@ final class XiaomiSettingsTest {
             return new Settings(HeartRate.parseFrom(GB.hexStringToByteArray(parts[0])), SpO2.parseFrom(GB.hexStringToByteArray(parts[1])));
         } catch (final InvalidProtocolBufferException | RuntimeException e) {
             LOG.error("Failed to read the old settings", e);
+            storeOld(device, null);
             return null;
         }
     }
