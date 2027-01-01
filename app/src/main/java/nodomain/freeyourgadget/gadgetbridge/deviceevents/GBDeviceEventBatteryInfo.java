@@ -25,6 +25,7 @@ import android.content.Intent;
 import android.os.AsyncTask;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 import androidx.core.app.NotificationCompat;
 
 import org.slf4j.Logger;
@@ -160,21 +161,23 @@ public class GBDeviceEventBatteryInfo extends GBDeviceEvent {
 
     private static void removeIfNoBatteryNotifying(final Context context,
                                                    final GBDevice device) {
-        boolean activeNotification = false;
+        if (!isAnyBatteryNotifying(device)) {
+            GB.removeNotification(getNotificationId(device), context);
+        }
+    }
 
+    /** Whether any battery of the device is low or full, so that its notification has to stay. */
+    @VisibleForTesting
+    static boolean isAnyBatteryNotifying(final GBDevice device) {
         final DevicePrefs devicePrefs = GBApplication.getDevicePrefs(device);
         final int batteryCount = device.getDeviceCoordinator().getBatteryCount(device);
 
         for (int batteryIndex = 0; batteryIndex < batteryCount; batteryIndex++) {
-            if (shouldHaveNotification(devicePrefs, device, batteryIndex) > 0) {
-                activeNotification = true;
-                break;
+            if (shouldHaveNotification(devicePrefs, device, batteryIndex) != 0) {
+                return true;
             }
         }
-
-        if (!activeNotification) {
-            GB.removeNotification(getNotificationId(device), context);
-        }
+        return false;
     }
 
     /**
