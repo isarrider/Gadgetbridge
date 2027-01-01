@@ -50,8 +50,8 @@ public class PicturesTest extends TestBase {
             sample.setLevel(level);
             new BatteryLevelProvider(device, daoSession).persistSamples(sample, getContext());
         }
-        device.setBatteryLevel(level);
-        device.setBatteryState(state);
+        device.setBatteryLevel(level, 0);
+        device.setBatteryState(state, 0);
         final Intent intent = new Intent(getContext(), BatteryInfoActivity.class).putExtra(GBDevice.EXTRA_DEVICE, device);
         final View view = Robolectric.buildActivity(BatteryInfoActivity.class, intent).setup().get().findViewById(android.R.id.content);
         for (int i = 0; i < 2; i++) {
