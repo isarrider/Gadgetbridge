@@ -9,7 +9,7 @@ This is my personal copy of [Gadgetbridge](https://codeberg.org/Freeyourgadget/G
 and the account of the manufacturer. I use it to build and test changes for the **Xiaomi Smart Band 9 Active**, and offer the
 useful ones to the official project. It is not an official Gadgetbridge repository.
 
-**All changes together: about 10,100 lines of code and 6,400 lines of tests.**
+**All changes together: about 10,200 lines of code and 6,400 lines of tests.**
 
 **[Download](https://github.com/isarrider/Gadgetbridge/releases)** · **[How the changes work](https://github.com/isarrider/Gadgetbridge/blob/master/FORK.md)** · **[Notes about the band](https://github.com/isarrider/Gadgetbridge/blob/master/BAND-9-ACTIVE.md)** · **[Protocol of the band](https://github.com/isarrider/Gadgetbridge/blob/master/PROTOCOL.md)** · **[Official README](https://github.com/isarrider/Gadgetbridge/blob/master/README.md)**
 
@@ -30,7 +30,7 @@ useful ones to the official project. It is not an official Gadgetbridge reposito
 | 🟡 open | [#7764](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7764) | No empty minutes of the future in the charts | 🟢 36 | 90 | – | [`xiaomi-future-minutes-upstream`](https://github.com/isarrider/Gadgetbridge/tree/xiaomi-future-minutes-upstream) |
 | 🟡 open | [#7757](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7757) | Report of what a Xiaomi device supports, for developers, without personal data | 🟢 560 | 170 | – | [`device-report-upstream`](https://github.com/isarrider/Gadgetbridge/tree/device-report-upstream) |
 | 🟡 open | [#7746](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7746) | Size, speed and remaining time of transfers | 🟢 420 | 450 | – | [`transfer-details`](https://github.com/isarrider/Gadgetbridge/tree/transfer-details) |
-| 🟡 open | [#7745](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7745) | Last charge and remaining battery time | 🟢 250 | 230 | – | [`battery-last-charge`](https://github.com/isarrider/Gadgetbridge/tree/battery-last-charge) |
+| 🟡 open | [#7745](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7745) | Last charge and remaining battery time, on the battery page | 🟢 230 | 140 | – | [`battery-last-charge`](https://github.com/isarrider/Gadgetbridge/tree/battery-last-charge) |
 | 🟡 open | [#7743](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7743) | Unchanged reminders are not sent again | 🟢 5 | 150 | – | [`xiaomi-reminders-unchanged`](https://github.com/isarrider/Gadgetbridge/tree/xiaomi-reminders-unchanged) |
 | 🟡 open | [#7739](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7739) | The password of the device is no longer written to the log | 🟢 24 | 60 | – | [`xiaomi-password-not-in-log`](https://github.com/isarrider/Gadgetbridge/tree/xiaomi-password-not-in-log) |
 | 🟡 open | [#7735](https://codeberg.org/Freeyourgadget/Gadgetbridge/pulls/7735) | Heart rates measured by hand are shown in the charts | 🟢 31 | 90 | – | [`xiaomi-manual-heart-rate`](https://github.com/isarrider/Gadgetbridge/tree/xiaomi-manual-heart-rate) |
