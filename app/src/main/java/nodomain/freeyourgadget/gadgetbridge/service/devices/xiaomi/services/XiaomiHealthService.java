@@ -211,6 +211,7 @@ public class XiaomiHealthService extends AbstractXiaomiService {
                 return;
             case CMD_CONFIG_SPO2_GET:
                 handleSpo2Config(cmd.getHealth().getSpo2());
+                getSupport().getBandChecks().onSpo2Settings(cmd.getHealth().getSpo2());
                 return;
             case CMD_CONFIG_SPO2_SET:
                 LOG.debug("Got spo2 set ack, status={}", cmd.getStatus());
@@ -220,6 +221,7 @@ public class XiaomiHealthService extends AbstractXiaomiService {
                 return;
             case CMD_CONFIG_HEART_RATE_GET:
                 handleHeartRateConfig(cmd.getHealth().getHeartRate());
+                getSupport().getBandChecks().onHeartRateSettings(cmd.getHealth().getHeartRate());
                 return;
             case CMD_CONFIG_STANDING_REMINDER_GET:
                 handleStandingReminderConfig(cmd.getHealth().getStandingReminder());
@@ -645,6 +647,26 @@ public class XiaomiHealthService extends AbstractXiaomiService {
         );
 
         getSupport().evaluateGBDeviceEvent(eventUpdatePreferences);
+    }
+
+    /** Only for the test of the settings */
+    public void requestSettingsForTest() {
+        getSupport().sendCommand("get heart rate config", COMMAND_TYPE, CMD_CONFIG_HEART_RATE_GET);
+        getSupport().sendCommand("get spo2 config", COMMAND_TYPE, CMD_CONFIG_SPO2_GET);
+    }
+
+    /** Only for the test of the settings: sends them exactly as the device has reported them. */
+    public void sendSettingsForTest(final HeartRate heartRate, final SpO2 spo2) {
+        getSupport().sendCommand("set old heart rate config", XiaomiProto.Command.newBuilder()
+                .setType(COMMAND_TYPE)
+                .setSubtype(CMD_CONFIG_HEART_RATE_SET)
+                .setHealth(Health.newBuilder().setHeartRate(heartRate))
+                .build());
+        getSupport().sendCommand("set old spo2 config", XiaomiProto.Command.newBuilder()
+                .setType(COMMAND_TYPE)
+                .setSubtype(CMD_CONFIG_SPO2_SET)
+                .setHealth(Health.newBuilder().setSpo2(spo2))
+                .build());
     }
 
     public void setHeartRateConfig() {

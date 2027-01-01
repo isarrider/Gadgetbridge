@@ -48,6 +48,8 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.Alarms;
+import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.HeartRate;
+import nodomain.freeyourgadget.gadgetbridge.proto.xiaomi.SpO2;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.XiaomiActivityFileId;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.SignalHistory;
@@ -377,6 +379,15 @@ public class XiaomiBandChecks {
         alarmChecks++;
         alarmCheckPending = true;
         return true;
+    }
+
+    public void onHeartRateSettings(final HeartRate settings) {
+        XiaomiSettingsTest.onHeartRate(deviceSupplier.get(), settings);
+        XiaomiAlarmSlotTest.onSettings(deviceSupplier.get());
+    }
+
+    public void onSpo2Settings(final SpO2 settings) {
+        XiaomiSettingsTest.onSpo2(deviceSupplier.get(), settings);
     }
 
     public synchronized void onAlarms(final Alarms newAlarms) {

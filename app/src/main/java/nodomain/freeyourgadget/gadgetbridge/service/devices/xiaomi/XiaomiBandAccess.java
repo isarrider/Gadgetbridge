@@ -67,7 +67,7 @@ final class XiaomiBandAccess implements XiaomiBandFeatureTest.Band {
      * The device manager replaces the devices, so look it up again each time. It does so on the main
      * thread, and the list can change or be empty while it is read here. Then the last one has to do.
      */
-    private GBDevice device() {
+    GBDevice device() {
         try {
             for (final GBDevice candidate : GBApplication.app().getDeviceManager().getDevices()) {
                 if (address.equals(candidate.getAddress())) {
